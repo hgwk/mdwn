@@ -152,6 +152,20 @@ export function useDocumentSessions() {
     return saveDocuments(documentsRef.current.filter(matches).map((document) => document.path))
   }, [saveDocuments])
 
+  /** The editor flushes a change into React state just after a save has
+      reported a clean buffer, so a single pass can miss the newest edit
+      entirely. Anything that then reads the file - duplicate, rename, move,
+      trash, close - has to settle the buffer first, or it acts on the bytes
+      from before the edit. */
+  const settleMatching = useCallback(async (matches: (document: DocumentSession) => boolean) => {
+    const outstanding = () => documentsRef.current.some((document) => matches(document) && document.dirty)
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (!(await saveMatching(matches))) return false
+      if (!outstanding()) return true
+    }
+    return !outstanding()
+  }, [saveMatching])
+
   const suspendAndWaitForSaves = useCallback(async (paths: string[]) => {
     for (const path of paths) suspendedPaths.current.add(path)
     while (true) {
@@ -292,7 +306,7 @@ export function useDocumentSessions() {
 
   return {
     documents, documentsRef, setDocuments, replaceDocuments, updateDocument,
-    saveDocument, saveDocuments, saveMatching, saveOnce, suspendAndWaitForSaves,
+    saveDocument, saveDocuments, saveMatching, settleMatching, saveOnce, suspendAndWaitForSaves,
     capturePersisted, suspendAndRollbackSaves,
     saveState, saveErrors, saveFailures, dismissSaveErrors,
     conflict, resolveConflict, missingPath, restoreDocument, saveIssueBusy,

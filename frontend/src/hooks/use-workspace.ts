@@ -119,11 +119,7 @@ export function useWorkspace() {
         ? remaining[Math.min(closingIndex, remaining.length - 1)]?.path ?? null
         : current)
     }
-    // The editor can flush a change into state just after a save reported a
-    // clean buffer, so save again for that late arrival.
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      if (!sessions.documentsRef.current.find((document) => document.path === path)?.dirty) break
-      if (await sessions.saveDocument(path)) continue
+    if (!(await sessions.settleMatching((document) => document.path === path))) {
       // The save cannot succeed - a read-only file, a vanished one. Closing used
       // to do nothing at all here, with no explanation and no way out, so ask.
       try {
@@ -137,9 +133,8 @@ export function useWorkspace() {
       }
       return
     }
-    if (sessions.documentsRef.current.find((document) => document.path === path)?.dirty) return
     drop()
-  }, [runGuarded, sessions.documentsRef, sessions.replaceDocuments, sessions.saveDocument])
+  }, [runGuarded, sessions.documentsRef, sessions.replaceDocuments, sessions.settleMatching])
   const createDocument = useCallback(async (parent: string, name: string) => {
     try {
       const document = await CreateDocument(parent, name)
@@ -154,14 +149,8 @@ export function useWorkspace() {
   }, [sessions.replaceDocuments, setSnapshot])
   const duplicateDocument = useCallback(async (path: string) => {
     try {
-      // Duplicate reads the file, so the buffer has to be on disk first. The
-      // editor can flush its change into state just after a save reported a
-      // clean buffer, which used to copy the bytes from before the edit.
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        if (!(await sessions.saveDocument(path))) return
-        if (!sessions.documentsRef.current.find((entry) => entry.path === path)?.dirty) break
-      }
-      if (sessions.documentsRef.current.find((entry) => entry.path === path)?.dirty) return
+      // Duplicate reads the file, so the buffer has to be on disk first.
+      if (!(await sessions.settleMatching((entry) => entry.path === path))) return
       const document = await DuplicateDocument(path)
       if (snapshotRef.current) setSnapshot(await ReopenWorkspace(snapshotRef.current.path))
       sessions.replaceDocuments((current) => [...current, { ...document, dirty: false }])
@@ -170,7 +159,7 @@ export function useWorkspace() {
     } catch (cause) {
       setOperationError(String(cause))
     }
-  }, [sessions.documentsRef, sessions.replaceDocuments, sessions.saveDocument, setSnapshot])
+  }, [sessions.replaceDocuments, sessions.settleMatching, setSnapshot])
   const applyPathChange = useCallback((result: RenameResult) => {
     setSnapshot(result.workspace)
     sessions.replaceDocuments((current) => current.map((document) => {
@@ -181,7 +170,7 @@ export function useWorkspace() {
   }, [sessions.replaceDocuments, setSnapshot])
   const renameEntry = useCallback(async (path: string, name: string) => {
     try {
-      if (!(await sessions.saveMatching((document) => isSameOrDescendant(document.path, path)))) throw new Error("open documents could not be saved before rename")
+      if (!(await sessions.settleMatching((document) => isSameOrDescendant(document.path, path)))) throw new Error("open documents could not be saved before rename")
       const result = await RenameEntry(path, name)
       applyPathChange(result)
       setOperationError(null)
@@ -190,7 +179,7 @@ export function useWorkspace() {
       setOperationError(String(cause))
       throw cause
     }
-  }, [applyPathChange, sessions.saveMatching])
+  }, [applyPathChange, sessions.settleMatching])
 
   const createFolder = useCallback(async (parent: string, name: string) => {
     try { setSnapshot(await CreateFolder(parent, name)); setOperationError(null) }
@@ -199,7 +188,7 @@ export function useWorkspace() {
 
   const moveEntry = useCallback(async (path: string, targetFolder: string) => {
     try {
-      if (!(await sessions.saveMatching((document) => isSameOrDescendant(document.path, path)))) throw new Error("open documents could not be saved before move")
+      if (!(await sessions.settleMatching((document) => isSameOrDescendant(document.path, path)))) throw new Error("open documents could not be saved before move")
       const result = await MoveEntry(path, targetFolder)
       applyPathChange(result)
       setOperationError(null)
@@ -208,9 +197,15 @@ export function useWorkspace() {
       setOperationError(String(cause))
       throw cause
     }
-  }, [applyPathChange, sessions.saveMatching])
+  }, [applyPathChange, sessions.settleMatching])
 
-  const trashEntry = useCallback((path: string) => runGuarded(
+  const trashEntry = useCallback(async (path: string) => {
+    // Trashing asks before it acts, but the editor may not have flushed its
+    // change into state yet, in which case nothing looks dirty and the prompt
+    // is skipped - sending the bytes from before the edit to Trash. Yield once
+    // so the pending edit is visible to the guard.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    return runGuarded(
     { title: "Save changes before moving to Trash?", description: "Open documents inside this item have unsaved changes." },
     (document) => isSameOrDescendant(document.path, path),
     async () => {
@@ -221,10 +216,11 @@ export function useWorkspace() {
       setOperationError(null)
       return result
     },
-  ).catch((cause) => {
-    if (!(cause instanceof ActionCancelled)) setOperationError(String(cause))
-    throw cause
-  }), [runGuarded, sessions.documentsRef, sessions.setDocuments, setSnapshot])
+    ).catch((cause) => {
+      if (!(cause instanceof ActionCancelled)) setOperationError(String(cause))
+      throw cause
+    })
+  }, [runGuarded, sessions.documentsRef, sessions.setDocuments, setSnapshot])
 
   const setFinderLabel = useCallback(async (path: string, label: number) => {
     try { setSnapshot(await SetFinderLabel(path, label)); setOperationError(null) }

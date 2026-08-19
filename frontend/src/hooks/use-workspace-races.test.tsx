@@ -150,3 +150,41 @@ describe("duplicating while an edit is still settling", () => {
     expect(saveOrder).toBeLessThan(duplicateOrder)
   })
 })
+
+describe("acting on a document while an edit is still settling", () => {
+  beforeEach(resetBindings)
+
+  it("still asks before trashing an edit that was mid-flight", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false })
+
+    act(() => {
+      void view.result.current.trashEntry(document.path)
+      view.result.current.updateDocument(document.path, "landed late")
+    })
+
+    // Without the barrier nothing looked dirty, the prompt was skipped and the
+    // pre-edit file went to Trash.
+    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
+    expect(bindings.TrashEntry).not.toHaveBeenCalled()
+  })
+
+  it("renames only after the edit has reached the file", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    bindings.SaveDocument.mockResolvedValue({ ...document, content: "landed late", version: "v2" })
+    bindings.RenameEntry.mockResolvedValue({ workspace, oldPath: document.path, newPath: "/w/renamed.md", isDir: false })
+
+    await act(async () => {
+      const renaming = view.result.current.renameEntry(document.path, "renamed.md")
+      view.result.current.updateDocument(document.path, "landed late")
+      await renaming
+    })
+
+    expect(bindings.SaveDocument).toHaveBeenCalledWith(document.path, "landed late", "v1")
+    expect(bindings.SaveDocument.mock.invocationCallOrder[0]).toBeLessThan(bindings.RenameEntry.mock.invocationCallOrder[0])
+  })
+})
