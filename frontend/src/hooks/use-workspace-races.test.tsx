@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+import { act, renderHook, waitFor } from "@testing-library/react"
+import { beforeEach, describe, expect, it } from "vitest"
+import { bindings, deferred, document, openDocument, resetBindings, workspace } from "./use-workspace.test-support"
+const { useWorkspace } = await import("@/hooks/use-workspace")
+
+describe("workspace lifecycle races", () => {
+  beforeEach(resetBindings)
+
+  it("waits for an in-flight save before completing Discard", async () => {
+    const saving = deferred<typeof document>()
+    let diskContent = document.content
+    bindings.SaveDocument.mockReturnValueOnce(saving.promise).mockImplementation(async (_path, content) => {
+      diskContent = content
+      return { ...document, content, version: "v3" }
+    })
+    bindings.QuitApplication.mockResolvedValue(undefined)
+    const view = await openDocument(useWorkspace)
+
+    act(() => { void view.result.current.saveOnce(document.path) })
+    await waitFor(() => expect(bindings.SaveDocument).toHaveBeenCalledOnce())
+    act(() => { void view.result.current.quitApplication() })
+    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
+    let resolving!: Promise<void>
+    act(() => { resolving = view.result.current.resolveUnsavedAction("discard") })
+    expect(bindings.QuitApplication).not.toHaveBeenCalled()
+
+    await act(async () => {
+      diskContent = "edited in memory"
+      saving.resolve({ ...document, content: "edited in memory", version: "v2" })
+      await resolving
+    })
+    expect(bindings.QuitApplication).toHaveBeenCalledOnce()
+    expect(bindings.SaveDocument).toHaveBeenNthCalledWith(2, document.path, document.content, "v2")
+    expect(diskContent).toBe(document.content)
+  })
+
+  it("serializes keep-mine behind an in-flight save for the same path", async () => {
+    bindings.SaveDocument.mockRejectedValueOnce(new Error("document changed on disk"))
+    const view = await openDocument(useWorkspace)
+    bindings.ReadDocument.mockResolvedValue({ ...document, content: "outside", version: "v2" })
+    await act(async () => { await view.result.current.saveDocument(document.path) })
+    await waitFor(() => expect(view.result.current.conflict).not.toBeNull())
+
+    const retry = deferred<typeof document>()
+    bindings.SaveDocument.mockReturnValueOnce(retry.promise).mockResolvedValueOnce({ ...document, version: "v4" })
+    act(() => { void view.result.current.saveOnce(document.path) })
+    await waitFor(() => expect(bindings.SaveDocument).toHaveBeenCalledTimes(2))
+    let resolving!: Promise<void>
+    act(() => { resolving = view.result.current.resolveConflict("keepMine") })
+    expect(bindings.SaveDocument).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      retry.resolve({ ...document, content: "edited in memory", version: "v3" })
+      await resolving
+    })
+    expect(bindings.SaveDocument).toHaveBeenNthCalledWith(3, document.path, "edited in memory", "v2")
+  })
+
+  it("ignores a document read that finishes after the workspace changes", async () => {
+    const reading = deferred<typeof document>()
+    bindings.ReadDocument.mockReturnValue(reading.promise)
+    const view = renderHook(() => useWorkspace())
+    let opening!: Promise<void>
+    act(() => { opening = view.result.current.openDocument(document.path) })
+
+    const other = { path: "/other", name: "other", entries: [] }
+    bindings.OpenWorkspace.mockResolvedValue(other)
+    bindings.ReopenWorkspace.mockResolvedValue(other)
+    await act(async () => { await view.result.current.openWorkspace() })
+    await act(async () => {
+      reading.resolve(document)
+      await opening
+    })
+
+    expect(view.result.current.snapshot?.path).toBe("/other")
+    expect(view.result.current.documents).toEqual([])
+    expect(view.result.current.activePath).toBeNull()
+  })
+
+  it("does not change a later tab selection when an earlier close finishes", async () => {
+    const second = { ...document, path: "/w/two.md", name: "two.md" }
+    bindings.ReadDocument.mockImplementation(async (path: string) => path === second.path ? second : document)
+    const view = renderHook(() => useWorkspace())
+    await act(async () => {
+      await view.result.current.openDocument(document.path)
+      await view.result.current.openDocument(second.path)
+      view.result.current.activateDocument(document.path)
+      view.result.current.updateDocument(document.path, "edited")
+    })
+    const saving = deferred<typeof document>()
+    bindings.SaveDocument.mockReturnValue(saving.promise)
+    let closing!: Promise<void>
+    act(() => { closing = view.result.current.closeDocument(document.path) })
+    await waitFor(() => expect(bindings.SaveDocument).toHaveBeenCalledOnce())
+    act(() => view.result.current.activateDocument(second.path))
+
+    await act(async () => {
+      saving.resolve({ ...document, content: "edited", version: "v2" })
+      await closing
+    })
+    expect(view.result.current.activePath).toBe(second.path)
+  })
+
+  it("executes a guarded action only once when resolve is pressed twice", async () => {
+    const saving = deferred<typeof document>()
+    bindings.SaveDocument.mockReturnValue(saving.promise)
+    bindings.TrashEntry.mockResolvedValue({ path: "/w", workspace })
+    const view = await openDocument(useWorkspace)
+    let trashing!: Promise<unknown>
+    act(() => { trashing = view.result.current.trashEntry("/w") })
+    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
+
+    let first!: Promise<void>
+    let second!: Promise<void>
+    act(() => {
+      first = view.result.current.resolveUnsavedAction("save")
+      second = view.result.current.resolveUnsavedAction("save")
+    })
+    await waitFor(() => expect(bindings.SaveDocument).toHaveBeenCalledOnce())
+    await act(async () => {
+      saving.resolve({ ...document, content: "edited in memory", version: "v2" })
+      await Promise.all([first, second, trashing])
+    })
+    expect(bindings.TrashEntry).toHaveBeenCalledOnce()
+  })
+})

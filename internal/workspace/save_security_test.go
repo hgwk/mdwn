@@ -39,7 +39,12 @@ func TestVerifySaveSourceRejectsContentAndIdentityChanges(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "note.md")
 	mustWrite(t, path, "before")
-	source, err := openSaveSource(path)
+	directory, err := openStableDirectory(root, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	source, err := openSaveSource(directory, "note.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +52,7 @@ func TestVerifySaveSourceRejectsContentAndIdentityChanges(t *testing.T) {
 	if err = os.WriteFile(path, []byte("changed"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err = verifySaveSource(path, source); !errors.Is(err, ErrConflict) {
+	if err = validateDisplacedSource(directory, "note.md", source); !errors.Is(err, ErrConflict) {
 		t.Fatalf("content change was not rejected: %v", err)
 	}
 
@@ -56,7 +61,7 @@ func TestVerifySaveSourceRejectsContentAndIdentityChanges(t *testing.T) {
 	if err = os.Rename(replacement, path); err != nil {
 		t.Fatal(err)
 	}
-	if err = verifySaveSource(path, source); !errors.Is(err, ErrConflict) {
+	if err = validateDisplacedSource(directory, "note.md", source); !errors.Is(err, ErrConflict) {
 		t.Fatalf("inode replacement was not rejected: %v", err)
 	}
 }

@@ -9,22 +9,39 @@ import (
 )
 
 type saveSource struct {
-	file    *os.File
-	info    os.FileInfo
-	content []byte
+	file        *os.File
+	info        os.FileInfo
+	content     []byte
+	metadataKey string
 }
 
-func (s *Service) Save(path, content, expectedVersion string) (Document, error) {
+func (s *Service) Save(path, content, expectedVersion string) (document Document, err error) {
 	resolved, err := s.resolveMarkdown(path)
 	if err != nil {
 		return Document{}, err
 	}
-	source, err := openSaveSource(resolved)
+	defer func() {
+		if err != nil {
+			err = sanitizedSaveError(err, resolved)
+		}
+	}()
+	directory, base, err := s.openPathDirectory(resolved)
+	if err != nil {
+		return Document{}, err
+	}
+	defer directory.Close()
+	source, err := openSaveSource(directory, base)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Document{}, err
 	}
 	if source != nil {
 		defer source.file.Close()
+		// An empty expected version is the compare-and-create operation used to
+		// restore a deleted document. Never let it replace a file recreated at
+		// the same path between the missing check and this call.
+		if expectedVersion == "" {
+			return Document{}, ErrConflict
+		}
 		if err = lockForSave(source.file); err != nil {
 			return Document{}, err
 		}
@@ -32,35 +49,38 @@ func (s *Service) Save(path, content, expectedVersion string) (Document, error) 
 		if expectedVersion != "" && versionOf(source.content) != expectedVersion {
 			return Document{}, ErrConflict
 		}
+		if source.info.Mode().Perm()&0o200 == 0 {
+			return Document{}, ErrReadOnly
+		}
 	} else if expectedVersion != "" {
 		return Document{}, ErrMissing
 	}
-
-	// An atomic rename only needs a writable directory, so it would happily
-	// replace a file the reader marked read-only. Honour the mark instead.
-	if source != nil && source.info.Mode().Perm()&0o200 == 0 {
-		return Document{}, fmt.Errorf("%q is %w", filepath.Base(resolved), ErrReadOnly)
-	}
-
-	temporary, err := writeSaveCandidate(resolved, content, source)
+	candidate, candidateName, err := writeSaveCandidate(directory, content, source)
 	if err != nil {
-		return Document{}, saveRefusal(err, resolved)
-	}
-	defer os.Remove(temporary)
-	if err = verifySaveSource(resolved, source); err != nil {
 		return Document{}, err
 	}
-	if err = os.Rename(temporary, resolved); err != nil {
-		return Document{}, saveRefusal(err, resolved)
+	defer func() { _ = directory.remove(candidateName) }()
+	if err = candidate.Close(); err != nil {
+		return Document{}, err
 	}
-	if err = syncDirectory(filepath.Dir(resolved)); err != nil {
+	if source == nil {
+		err = commitNewSave(directory, candidateName, base)
+	} else {
+		err = commitExistingSave(directory, candidateName, base, func(displaced string) error {
+			return validateDisplacedSource(directory, displaced, source)
+		})
+	}
+	if err != nil {
+		return Document{}, err
+	}
+	if err = directory.sync(); err != nil {
 		return Document{}, err
 	}
 	return documentFrom(resolved, []byte(content)), nil
 }
 
-func openSaveSource(path string) (*saveSource, error) {
-	file, err := os.Open(path)
+func openSaveSource(directory *saveDirectory, name string) (*saveSource, error) {
+	file, err := directory.openFile(name, false)
 	if err != nil {
 		return nil, err
 	}
@@ -74,80 +94,78 @@ func openSaveSource(path string) (*saveSource, error) {
 		file.Close()
 		return nil, err
 	}
-	return &saveSource{file: file, info: info, content: content}, nil
+	metadataKey, err := saveMetadataFingerprint(file)
+	if err != nil {
+		file.Close()
+		return nil, err
+	}
+	return &saveSource{file: file, info: info, content: content, metadataKey: metadataKey}, nil
 }
 
-func writeSaveCandidate(path, content string, source *saveSource) (string, error) {
-	file, err := os.CreateTemp(filepath.Dir(path), ".mdwn-save-*")
+func writeSaveCandidate(directory *saveDirectory, content string, source *saveSource) (*os.File, string, error) {
+	file, name, err := directory.createCandidate()
 	if err != nil {
-		return "", err
+		return nil, "", err
 	}
-	temporary := file.Name()
 	ok := false
 	defer func() {
-		_ = file.Close()
 		if !ok {
-			_ = os.Remove(temporary)
+			file.Close()
+			_ = directory.remove(name)
 		}
 	}()
 	if _, err = file.WriteString(content); err != nil {
-		return "", err
+		return nil, "", err
 	}
 	if source != nil {
 		if err = file.Chmod(source.info.Mode()); err != nil {
-			return "", err
+			return nil, "", err
 		}
-		if err = copySaveMetadata(path, temporary); err != nil {
-			return "", err
+		if err = copySaveMetadata(source.file, file); err != nil {
+			return nil, "", err
 		}
 	}
 	if err = file.Sync(); err != nil {
-		return "", err
-	}
-	if err = file.Close(); err != nil {
-		return "", err
+		return nil, "", err
 	}
 	ok = true
-	return temporary, nil
+	return file, name, nil
 }
 
-func verifySaveSource(path string, source *saveSource) error {
-	if source == nil {
-		if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
-			return nil
-		} else if err != nil {
-			return err
-		}
-		return ErrConflict
+func validateDisplacedSource(directory *saveDirectory, name string, source *saveSource) error {
+	current, err := openSaveSource(directory, name)
+	if errors.Is(err, os.ErrNotExist) {
+		return ErrMissing
 	}
-	current, err := openSaveSource(path)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return ErrMissing
-		}
 		return err
 	}
 	defer current.file.Close()
+	writable, err := directory.openFile(name, true)
+	if err != nil {
+		if errors.Is(err, os.ErrPermission) {
+			return ErrReadOnly
+		}
+		return err
+	}
+	writable.Close()
+	if current.info.Mode().Perm()&0o200 == 0 {
+		return ErrReadOnly
+	}
 	if !os.SameFile(source.info, current.info) || versionOf(source.content) != versionOf(current.content) {
+		return ErrConflict
+	}
+	if source.info.Mode() != current.info.Mode() || source.metadataKey != current.metadataKey {
 		return ErrConflict
 	}
 	return nil
 }
 
-func syncDirectory(path string) error {
-	directory, err := os.Open(path)
-	if err != nil {
-		return err
+func sanitizedSaveError(err error, resolved string) error {
+	for _, sentinel := range []error{ErrConflict, ErrMissing, ErrReadOnly} {
+		if errors.Is(err, sentinel) {
+			return sentinel
+		}
 	}
-	defer directory.Close()
-	return directory.Sync()
-}
-
-// saveRefusal keeps the temporary file MDWN writes behind an atomic save out
-// of anything the reader sees, and says what to do about a locked file.
-func saveRefusal(err error, resolved string) error {
-	if errors.Is(err, os.ErrPermission) {
-		return fmt.Errorf("%q cannot be written here", filepath.Base(resolved))
-	}
-	return err
+	return fmt.Errorf("%q cannot be written here", filepath.Base(resolved))
 }

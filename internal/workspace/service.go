@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -70,7 +71,17 @@ func (s *Service) Read(path string) (Document, error) {
 	if err != nil {
 		return Document{}, err
 	}
-	data, err := os.ReadFile(resolved)
+	directory, base, err := s.openPathDirectory(resolved)
+	if err != nil {
+		return Document{}, err
+	}
+	defer directory.Close()
+	file, err := directory.openFile(base, false)
+	if err != nil {
+		return Document{}, err
+	}
+	defer file.Close()
+	data, err := io.ReadAll(file)
 	if err != nil {
 		return Document{}, err
 	}
@@ -91,7 +102,12 @@ func (s *Service) Create(parent, name string) (Document, error) {
 	if err != nil {
 		return Document{}, err
 	}
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	directory, base, err := s.openPathDirectory(path)
+	if err != nil {
+		return Document{}, err
+	}
+	defer directory.Close()
+	file, err := directory.createFile(base, 0o644)
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return Document{}, fmt.Errorf("%q already exists", filepath.Base(path))
@@ -119,47 +135,43 @@ func (s *Service) resolveWithinRoot(path string) (string, error) {
 	if s.root == "" {
 		return "", errors.New("no workspace is open")
 	}
-	resolved, err := canonicalPath(path)
+	absolute, err := filepath.Abs(path)
 	if err != nil {
 		return "", err
 	}
-	relative, err := filepath.Rel(s.rootReal, resolved)
+	relative, err := filepath.Rel(s.root, absolute)
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return "", errors.New("path is outside the workspace")
 	}
-	absolute, err := filepath.Abs(path)
-	if err != nil {
+	if err = rejectSymlinkComponents(s.root, relative); err != nil {
 		return "", err
 	}
-	requestedRelative, requestedErr := filepath.Rel(s.root, absolute)
-	if requestedErr == nil && requestedRelative == relative {
-		// Preserve the caller-visible spelling when only an ancestor of the
-		// workspace (for example macOS /var -> /private/var) is a symlink.
-		return absolute, nil
-	}
-	return resolved, nil
+	return absolute, nil
 }
 
-// canonicalPath resolves every existing path component. A missing final
-// component is allowed for exclusive creates, but its parent must exist so a
-// symlink cannot redirect the create outside the workspace.
-func canonicalPath(path string) (string, error) {
-	absolute, err := filepath.Abs(path)
-	if err != nil {
-		return "", err
+// rejectSymlinkComponents makes the file tree and operations agree: symbolic
+// links below the workspace root are neither displayed nor followed. The final
+// component may be absent for an exclusive create.
+func rejectSymlinkComponents(root, relative string) error {
+	current := root
+	parts := strings.Split(filepath.Clean(relative), string(filepath.Separator))
+	for index, part := range parts {
+		if part == "." || part == "" {
+			continue
+		}
+		current = filepath.Join(current, part)
+		info, err := os.Lstat(current)
+		if errors.Is(err, os.ErrNotExist) && index == len(parts)-1 {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return errors.New("symbolic links are not supported")
+		}
 	}
-	resolved, err := filepath.EvalSymlinks(absolute)
-	if err == nil {
-		return resolved, nil
-	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return "", err
-	}
-	parent, parentErr := filepath.EvalSymlinks(filepath.Dir(absolute))
-	if parentErr != nil {
-		return "", parentErr
-	}
-	return filepath.Join(parent, filepath.Base(absolute)), nil
+	return nil
 }
 
 func documentFrom(path string, content []byte) Document {
@@ -183,6 +195,9 @@ func scanDirectory(root, directory string) ([]Entry, error) {
 	entries := make([]Entry, 0, len(dirEntries))
 	for _, item := range dirEntries {
 		if strings.HasPrefix(item.Name(), ".") {
+			continue
+		}
+		if item.Type()&os.ModeSymlink != 0 {
 			continue
 		}
 		path := filepath.Join(directory, item.Name())

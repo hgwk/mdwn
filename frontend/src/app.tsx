@@ -12,7 +12,7 @@ import { SaveAlert } from "@/components/save-alert"
 import { SaveIndicator } from "@/components/save-indicator"
 import { ShortcutGuide } from "@/components/shortcut-guide"
 import { RenameEntryDialog } from "@/components/rename-entry-dialog"
-import { TabBar } from "@/components/tab-bar"
+import { DOCUMENT_PANEL_ID, documentTabId, TabBar } from "@/components/tab-bar"
 import { TrashEntryDialog } from "@/components/trash-entry-dialog"
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog"
 import { Button } from "@/components/ui/button"
@@ -201,6 +201,7 @@ export function App() {
         error={workspace.error}
         conflict={workspace.conflict}
         missingPath={workspace.missingPath}
+        busy={workspace.saveIssueBusy}
         onResolve={(choice) => void workspace.resolveConflict(choice)}
         onRestore={() => void workspace.restoreDocument()}
         onDismiss={workspace.dismissError}
@@ -233,7 +234,12 @@ export function App() {
           />
         )}
 
-        <section className="flex min-w-0 flex-1 flex-col">
+        <section
+          id={DOCUMENT_PANEL_ID}
+          role="tabpanel"
+          aria-labelledby={activeDocument ? documentTabId(activeDocument.path) : undefined}
+          className="flex min-w-0 flex-1 flex-col"
+        >
           {activeDocument ? (
             <MarkdownEditor
               key={activeDocument.path}
@@ -277,7 +283,11 @@ export function App() {
         recoverable={trashSupport.recoverable}
       />
       <ShortcutGuide visible={commandGuideVisible} />
-      <UnsavedChangesDialog action={workspace.unsavedAction} onResolve={(choice) => void workspace.resolveUnsavedAction(choice)} />
+      <UnsavedChangesDialog
+        action={workspace.unsavedAction}
+        resolving={workspace.resolvingUnsaved}
+        onResolve={(choice) => void workspace.resolveUnsavedAction(choice)}
+      />
     </main>
   )
 }

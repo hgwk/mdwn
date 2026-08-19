@@ -4,10 +4,11 @@ import type { UnsavedAction } from "@/hooks/use-workspace"
 
 interface UnsavedChangesDialogProps {
   action: UnsavedAction | null
+  resolving: boolean
   onResolve: (choice: "save" | "discard" | "cancel") => void
 }
 
-export function UnsavedChangesDialog({ action, onResolve }: UnsavedChangesDialogProps) {
+export function UnsavedChangesDialog({ action, resolving, onResolve }: UnsavedChangesDialogProps) {
   const names = action?.documentNames.join(", ")
   return (
     <AlertDialog open={Boolean(action)}>
@@ -19,9 +20,9 @@ export function UnsavedChangesDialog({ action, onResolve }: UnsavedChangesDialog
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel render={<Button variant="outline" />} onClick={() => onResolve("cancel")}>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="outline" onClick={() => onResolve("discard")}>Discard</AlertDialogAction>
-          <AlertDialogAction onClick={() => onResolve("save")}>Save</AlertDialogAction>
+          <AlertDialogCancel disabled={resolving} render={<Button variant="outline" />} onClick={() => onResolve("cancel")}>Cancel</AlertDialogCancel>
+          <AlertDialogAction disabled={resolving} variant="outline" onClick={() => onResolve("discard")}>Discard</AlertDialogAction>
+          <AlertDialogAction disabled={resolving} onClick={() => onResolve("save")}>{resolving ? "Working…" : "Save"}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

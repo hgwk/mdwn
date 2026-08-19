@@ -1,33 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ChooseFinderIcon, CreateDocument, CreateFolder, DuplicateDocument, MoveEntry, OpenFile, OpenWorkspace, QuitApplication, ReadDocument, RenameEntry, ReopenWorkspace, ResetFinderIcon, SetFinderLabel, TrashEntry } from "../../wailsjs/go/main/App"
 import { useDocumentSessions } from "@/hooks/use-document-sessions"
+import { ActionCancelled, useUnsavedGuard } from "@/hooks/use-unsaved-guard"
 import { isSameOrDescendant, pathName, remapPath } from "@/lib/remap-path"
-import type { DocumentSession, RenameResult, WorkspaceSnapshot } from "@/types"
+import type { RenameResult, WorkspaceSnapshot } from "@/types"
 export type { Conflict } from "@/hooks/use-document-sessions"
+export type { UnsavedAction } from "@/hooks/use-unsaved-guard"
 const recentWorkspaceKey = "mdwn.recent-workspace"
-export interface UnsavedAction {
-  title: string
-  description: string
-  documentNames: string[]
-}
-type UnsavedChoice = "save" | "discard" | "cancel"
-type GuardedAction = {
-  affected: (document: DocumentSession) => boolean
-  run: () => Promise<unknown>
-  resolve: (value: unknown) => void
-  reject: (cause: unknown) => void
-}
-class ActionCancelled extends Error {}
 export function useWorkspace() {
   const sessions = useDocumentSessions()
   const [snapshot, setSnapshotState] = useState<WorkspaceSnapshot | null>(null)
   const [activePath, setActivePath] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [operationError, setOperationError] = useState<string | null>(null)
-  const [unsavedAction, setUnsavedAction] = useState<UnsavedAction | null>(null)
   const snapshotRef = useRef<WorkspaceSnapshot | null>(null)
-  const guardedAction = useRef<GuardedAction | null>(null)
+  const workspaceGeneration = useRef(0)
+  const { unsavedAction, resolvingUnsaved, runGuarded, resolveUnsavedAction } = useUnsavedGuard(sessions)
   const setSnapshot = useCallback((next: WorkspaceSnapshot | null) => {
+    if (snapshotRef.current?.path !== next?.path) workspaceGeneration.current += 1
     snapshotRef.current = next
     setSnapshotState(next)
   }, [])
@@ -38,47 +28,6 @@ export function useWorkspace() {
     setOperationError(null)
     localStorage.setItem(recentWorkspaceKey, next.path)
   }, [sessions.setDocuments, setSnapshot])
-  const runGuarded = useCallback(<T,>(
-    action: Omit<UnsavedAction, "documentNames">,
-    affected: (document: DocumentSession) => boolean,
-    run: () => Promise<T>,
-  ): Promise<T> => {
-    const dirty = sessions.documentsRef.current.filter((document) => document.dirty && affected(document))
-    if (!dirty.length) return run()
-    if (guardedAction.current) return Promise.reject(new ActionCancelled("another action is awaiting confirmation"))
-    setUnsavedAction({ ...action, documentNames: dirty.map((document) => document.name) })
-    return new Promise<T>((resolve, reject) => {
-      guardedAction.current = { affected, run, resolve: (value) => resolve(value as T), reject }
-    })
-  }, [sessions.documentsRef])
-  const resolveUnsavedAction = useCallback(async (choice: UnsavedChoice) => {
-    const pending = guardedAction.current
-    if (!pending) return
-    if (choice === "cancel") {
-      guardedAction.current = null
-      setUnsavedAction(null)
-      pending.reject(new ActionCancelled("action cancelled"))
-      return
-    }
-    if (choice === "save") {
-      const paths = sessions.documentsRef.current
-        .filter((document) => document.dirty && pending.affected(document))
-        .map((document) => document.path)
-      if (!(await sessions.saveDocuments(paths))) {
-        guardedAction.current = null
-        setUnsavedAction(null)
-        pending.reject(new Error("one or more documents could not be saved"))
-        return
-      }
-    }
-    guardedAction.current = null
-    setUnsavedAction(null)
-    try {
-      pending.resolve(await pending.run())
-    } catch (cause) {
-      pending.reject(cause)
-    }
-  }, [sessions.documentsRef, sessions.saveDocuments])
   const openWorkspace = useCallback(async () => {
     setBusy(true)
     try {
@@ -108,15 +57,18 @@ export function useWorkspace() {
     return () => { cancelled = true }
   }, [applySnapshot, sessions.documentsRef])
   const openDocument = useCallback(async (path: string) => {
+    const generation = workspaceGeneration.current
     setActivePath(path)
     if (sessions.documentsRef.current.some((document) => document.path === path)) return
     try {
       const document = await ReadDocument(path)
+      if (workspaceGeneration.current !== generation) return
       sessions.replaceDocuments((current) => current.some((item) => item.path === path)
         ? current
         : [...current, { ...document, dirty: false }])
       setOperationError(null)
     } catch (cause) {
+      if (workspaceGeneration.current !== generation) return
       setOperationError(String(cause))
       setActivePath((current) => current === path ? null : current)
     }
@@ -171,8 +123,10 @@ export function useWorkspace() {
     }
     if (sessions.documentsRef.current.find((document) => document.path === path)?.dirty) return
     const remaining = sessions.replaceDocuments((current) => current.filter((document) => document.path !== path))
-    if (activePath === path) setActivePath(remaining[Math.min(closingIndex, remaining.length - 1)]?.path ?? null)
-  }, [activePath, sessions.documentsRef, sessions.replaceDocuments, sessions.saveDocument])
+    setActivePath((current) => current === path
+      ? remaining[Math.min(closingIndex, remaining.length - 1)]?.path ?? null
+      : current)
+  }, [sessions.documentsRef, sessions.replaceDocuments, sessions.saveDocument])
   const createDocument = useCallback(async (parent: string, name: string) => {
     try {
       const document = await CreateDocument(parent, name)
@@ -288,6 +242,7 @@ export function useWorkspace() {
     // retrying them, and the messages name their file.
     error: (activePath ? sessions.saveFailures[activePath] : undefined) ?? sessions.saveErrors[0] ?? operationError,
     unsavedAction,
+    resolvingUnsaved,
     resolveUnsavedAction,
     dismissError,
     openWorkspace,

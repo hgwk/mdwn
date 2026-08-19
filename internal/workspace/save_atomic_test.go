@@ -1,0 +1,161 @@
+package workspace
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+func TestAtomicCommitRollsBackAChangeMadeAfterCandidateCreation(t *testing.T) {
+	root := t.TempDir()
+	mustWrite(t, filepath.Join(root, "note.md"), "before")
+	directory, err := openStableDirectory(root, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	source, err := openSaveSource(directory, "note.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer source.file.Close()
+	candidate, name, err := writeSaveCandidate(directory, "local", source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidate.Close()
+	defer directory.remove(name)
+	if err = os.WriteFile(filepath.Join(root, "note.md"), []byte("external"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err = commitExistingSave(directory, name, "note.md", func(displaced string) error {
+		return validateDisplacedSource(directory, displaced, source)
+	})
+	if !errors.Is(err, ErrConflict) {
+		t.Fatalf("expected rollback conflict, got %v", err)
+	}
+	assertFileContent(t, filepath.Join(root, "note.md"), "external")
+}
+
+func TestAtomicCommitRechecksReadOnlyMode(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "note.md")
+	mustWrite(t, path, "before")
+	directory, err := openStableDirectory(root, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	source, err := openSaveSource(directory, "note.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer source.file.Close()
+	candidate, name, err := writeSaveCandidate(directory, "local", source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidate.Close()
+	defer directory.remove(name)
+	if err = os.Chmod(path, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	err = commitExistingSave(directory, name, "note.md", func(displaced string) error {
+		return validateDisplacedSource(directory, displaced, source)
+	})
+	if !errors.Is(err, ErrReadOnly) {
+		t.Fatalf("expected read-only rollback, got %v", err)
+	}
+	assertFileContent(t, path, "before")
+}
+
+func TestStableDirectoryDoesNotFollowAReplacementSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows uses reparse-point validation rather than descriptor-relative paths")
+	}
+	root := t.TempDir()
+	original := filepath.Join(root, "docs")
+	if err := os.Mkdir(original, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := openStableDirectory(root, "docs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	moved := filepath.Join(root, "moved")
+	outside := t.TempDir()
+	if err = os.Rename(original, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(outside, original); err != nil {
+		t.Fatal(err)
+	}
+	file, err := directory.createFile("safe.md", 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file.Close()
+	if _, err = os.Stat(filepath.Join(moved, "safe.md")); err != nil {
+		t.Fatalf("stable directory did not retain the original folder: %v", err)
+	}
+	if _, err = os.Stat(filepath.Join(outside, "safe.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("replacement symlink escaped the workspace: %v", err)
+	}
+}
+
+func TestTreeAndOperationsConsistentlyRejectSymlinkDocuments(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink creation requires privileges on Windows")
+	}
+	root := t.TempDir()
+	target := filepath.Join(root, "target.md")
+	mustWrite(t, target, "target")
+	link := filepath.Join(root, "link.md")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	snapshot, err := service.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Tree) != 1 || snapshot.Tree[0].Name != "target.md" {
+		t.Fatalf("symlink was exposed in the tree: %#v", snapshot.Tree)
+	}
+	if _, err = service.Read(link); err == nil || !strings.Contains(err.Error(), "symbolic links") {
+		t.Fatalf("symlink read should be rejected plainly: %v", err)
+	}
+}
+
+func TestEverySaveErrorHidesCandidateNames(t *testing.T) {
+	err := sanitizedSaveError(errors.New("sync /private/tmp/.mdwn-save-secret: no space left"), "/notes/readme.md")
+	if strings.Contains(err.Error(), ".mdwn-save-") || err.Error() != `"readme.md" cannot be written here` {
+		t.Fatalf("temporary path leaked: %v", err)
+	}
+}
+
+func TestRestoreDoesNotOverwriteARecreatedFile(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "note.md")
+	mustWrite(t, path, "recreated elsewhere")
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Save(path, "buffer copy", ""); !errors.Is(err, ErrConflict) {
+		t.Fatalf("compare-and-create should reject a recreated path: %v", err)
+	}
+	assertFileContent(t, path, "recreated elsewhere")
+}
+
+func assertFileContent(t *testing.T, path, expected string) {
+	t.Helper()
+	content, err := os.ReadFile(path)
+	if err != nil || string(content) != expected {
+		t.Fatalf("unexpected content: %v %q", err, content)
+	}
+}

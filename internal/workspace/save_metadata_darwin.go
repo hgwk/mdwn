@@ -4,29 +4,38 @@ package workspace
 
 /*
 #include <copyfile.h>
+#include <sys/acl.h>
 #include <stdlib.h>
 
-int mdwnCopyACL(const char *source, const char *destination) {
-    return copyfile(source, destination, NULL, COPYFILE_ACL);
+int mdwnCopyACLFD(int source, int destination) {
+    return fcopyfile(source, destination, NULL, COPYFILE_ACL);
 }
+
+char *mdwnACLText(int fd) {
+    acl_t acl = acl_get_fd_np(fd, ACL_TYPE_EXTENDED);
+    if (acl == NULL) return NULL;
+    char *text = acl_to_text(acl, NULL);
+    acl_free(acl);
+    return text;
+}
+
+void mdwnACLFree(char *text) { if (text != NULL) acl_free(text); }
 */
 import "C"
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
-	"unsafe"
+	"os"
+	"sort"
 
 	"golang.org/x/sys/unix"
 )
 
-func copySaveMetadata(source, destination string) error {
-	cSource := C.CString(source)
-	cDestination := C.CString(destination)
-	defer C.free(unsafe.Pointer(cSource))
-	defer C.free(unsafe.Pointer(cDestination))
-	if result := C.mdwnCopyACL(cSource, cDestination); result != 0 {
+func copySaveMetadata(source, destination *os.File) error {
+	if result := C.mdwnCopyACLFD(C.int(source.Fd()), C.int(destination.Fd())); result != 0 {
 		return fmt.Errorf("copy file ACL: status %d", int(result))
 	}
 	names, err := extendedAttributeNames(source)
@@ -38,20 +47,45 @@ func copySaveMetadata(source, destination string) error {
 		if valueErr != nil {
 			return valueErr
 		}
-		if valueErr = unix.Setxattr(destination, name, value, 0); valueErr != nil {
+		if valueErr = unix.Fsetxattr(int(destination.Fd()), name, value, 0); valueErr != nil {
 			return valueErr
 		}
 	}
-	return nil
+	return copySaveOwnership(source, destination)
 }
 
-func extendedAttributeNames(path string) ([]string, error) {
-	size, err := unix.Listxattr(path, nil)
+func saveMetadataFingerprint(file *os.File) (string, error) {
+	names, err := extendedAttributeNames(file)
+	if err != nil {
+		return "", err
+	}
+	sort.Strings(names)
+	hash := sha256.New()
+	for _, name := range names {
+		value, valueErr := extendedAttribute(file, name)
+		if valueErr != nil {
+			return "", valueErr
+		}
+		hash.Write([]byte(name))
+		hash.Write([]byte{0})
+		hash.Write(value)
+		hash.Write([]byte{0})
+	}
+	acl := C.mdwnACLText(C.int(file.Fd()))
+	if acl != nil {
+		hash.Write([]byte(C.GoString(acl)))
+		C.mdwnACLFree(acl)
+	}
+	return fmt.Sprintf("%x", hash.Sum(nil)), nil
+}
+
+func extendedAttributeNames(file *os.File) ([]string, error) {
+	size, err := unix.Flistxattr(int(file.Fd()), nil)
 	if err != nil || size == 0 {
 		return nil, err
 	}
 	buffer := make([]byte, size)
-	size, err = unix.Listxattr(path, buffer)
+	size, err = unix.Flistxattr(int(file.Fd()), buffer)
 	if err != nil {
 		return nil, err
 	}
@@ -65,8 +99,8 @@ func extendedAttributeNames(path string) ([]string, error) {
 	return names, nil
 }
 
-func extendedAttribute(path, name string) ([]byte, error) {
-	size, err := unix.Getxattr(path, name, nil)
+func extendedAttribute(file *os.File, name string) ([]byte, error) {
+	size, err := unix.Fgetxattr(int(file.Fd()), name, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -74,9 +108,9 @@ func extendedAttribute(path, name string) ([]byte, error) {
 		return nil, nil
 	}
 	buffer := make([]byte, size)
-	size, err = unix.Getxattr(path, name, buffer)
+	size, err = unix.Fgetxattr(int(file.Fd()), name, buffer)
 	if errors.Is(err, unix.ERANGE) {
-		return extendedAttribute(path, name)
+		return extendedAttribute(file, name)
 	}
 	return buffer[:size], err
 }

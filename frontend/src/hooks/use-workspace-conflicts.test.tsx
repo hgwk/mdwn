@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+import { act, renderHook, waitFor } from "@testing-library/react"
+import { beforeEach, describe, expect, it } from "vitest"
+import { bindings, document, openDocument, resetBindings } from "./use-workspace.test-support"
+const { useWorkspace } = await import("@/hooks/use-workspace")
+
+describe("a document that changed on disk", () => {
+  beforeEach(resetBindings)
+
+  it("offers the version on disk instead of a bare failure", async () => {
+    bindings.SaveDocument.mockRejectedValue(new Error("document changed on disk"))
+    const view = await openDocument(useWorkspace)
+    bindings.ReadDocument.mockResolvedValue({ ...document, content: "changed elsewhere", version: "v2" })
+
+    await act(async () => { await view.result.current.saveDocument(document.path) })
+
+    await waitFor(() => expect(view.result.current.conflict).toEqual({
+      path: document.path,
+      diskContent: "changed elsewhere",
+      diskVersion: "v2",
+    }))
+  })
+
+  it("keeps my version by saving over the file when I choose to", async () => {
+    bindings.SaveDocument.mockRejectedValueOnce(new Error("document changed on disk"))
+    const view = await openDocument(useWorkspace)
+    bindings.ReadDocument.mockResolvedValue({ ...document, content: "changed elsewhere", version: "v2" })
+    await act(async () => { await view.result.current.saveDocument(document.path) })
+    await waitFor(() => expect(view.result.current.conflict).not.toBeNull())
+
+    bindings.SaveDocument.mockResolvedValue({ ...document, content: "edited in memory", version: "v3" })
+    await act(async () => { await view.result.current.resolveConflict("keepMine") })
+
+    expect(bindings.SaveDocument).toHaveBeenLastCalledWith(document.path, "edited in memory", "v2")
+    expect(view.result.current.conflict).toBeNull()
+    expect(view.result.current.documents[0]?.dirty).toBe(false)
+  })
+
+  it("takes the version on disk and drops my edit when I choose to", async () => {
+    bindings.SaveDocument.mockRejectedValue(new Error("document changed on disk"))
+    const view = await openDocument(useWorkspace)
+    bindings.ReadDocument.mockResolvedValue({ ...document, content: "changed elsewhere", version: "v2" })
+    await act(async () => { await view.result.current.saveDocument(document.path) })
+    await waitFor(() => expect(view.result.current.conflict).not.toBeNull())
+
+    await act(async () => { await view.result.current.resolveConflict("useDisk") })
+
+    expect(view.result.current.documents[0]?.content).toBe("changed elsewhere")
+    expect(view.result.current.documents[0]?.dirty).toBe(false)
+    expect(view.result.current.conflict).toBeNull()
+  })
+})
+
+describe("a document deleted while it was open", () => {
+  beforeEach(resetBindings)
+
+  it("offers to write the buffer back, because it is the only copy left", async () => {
+    bindings.SaveDocument.mockRejectedValueOnce(new Error("document is no longer on disk"))
+    const view = await openDocument(useWorkspace)
+
+    await act(async () => { await view.result.current.saveDocument(document.path) })
+    await waitFor(() => expect(view.result.current.missingPath).toBe(document.path))
+
+    bindings.ReadDocument.mockRejectedValue(new Error("document is no longer on disk"))
+    bindings.SaveDocument.mockResolvedValue({ ...document, content: "edited in memory", version: "v9" })
+    await act(async () => { await view.result.current.restoreDocument() })
+
+    expect(bindings.SaveDocument).toHaveBeenLastCalledWith(document.path, "edited in memory", "")
+    expect(view.result.current.missingPath).toBeNull()
+    expect(view.result.current.documents[0]?.dirty).toBe(false)
+  })
+
+  it("does not overwrite a file recreated at the missing path", async () => {
+    bindings.SaveDocument.mockRejectedValueOnce(new Error("document is no longer on disk"))
+    const view = await openDocument(useWorkspace)
+    await act(async () => { await view.result.current.saveDocument(document.path) })
+    await waitFor(() => expect(view.result.current.missingPath).toBe(document.path))
+
+    bindings.ReadDocument.mockResolvedValue({ ...document, content: "new file", version: "new-v1" })
+    await act(async () => { await view.result.current.restoreDocument() })
+
+    expect(bindings.SaveDocument).toHaveBeenCalledTimes(1)
+    expect(view.result.current.conflict).toEqual({
+      path: document.path,
+      diskContent: "new file",
+      diskVersion: "new-v1",
+    })
+  })
+})
+
+describe("closing a document while an edit is still settling", () => {
+  beforeEach(resetBindings)
+
+  it("closes it instead of doing nothing at all", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    bindings.SaveDocument.mockResolvedValue({ ...document, content: "landed late", version: "v2" })
+
+    await act(async () => {
+      const closing = view.result.current.closeDocument(document.path)
+      view.result.current.updateDocument(document.path, "landed late")
+      await closing
+    })
+
+    expect(view.result.current.documents).toHaveLength(0)
+  })
+})
+
+describe("closing a document whose save fails", () => {
+  beforeEach(resetBindings)
+
+  it("keeps the document open so the edit is not discarded", async () => {
+    bindings.SaveDocument.mockRejectedValue(new Error("permission denied"))
+    const view = await openDocument(useWorkspace)
+
+    await act(async () => { await view.result.current.closeDocument(document.path) })
+
+    await waitFor(() => expect(view.result.current.saveState).toBe("Save failed"))
+    expect(view.result.current.documents.map((entry: { path: string }) => entry.path)).toContain(document.path)
+    expect(view.result.current.documents[0]?.content).toBe("edited in memory")
+  })
+})
