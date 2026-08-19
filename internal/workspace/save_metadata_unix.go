@@ -3,9 +3,21 @@
 package workspace
 
 import (
+	"errors"
 	"os"
 	"syscall"
 )
+
+// tolerableOwnershipError reports a chown failure that must not stop a save.
+// Preserving the owner is best effort: a document the reader can write but does
+// not own - one in a shared folder, or from another account - cannot be chowned
+// back without privileges, and refusing the whole save over that would put a
+// field Unix rewrites on any rename-based save ahead of the content itself.
+func tolerableOwnershipError(err error) bool {
+	return errors.Is(err, os.ErrPermission) ||
+		errors.Is(err, syscall.ENOTSUP) ||
+		errors.Is(err, syscall.EINVAL)
+}
 
 func copySaveOwnership(source, destination *os.File) error {
 	info, err := source.Stat()
@@ -16,5 +28,8 @@ func copySaveOwnership(source, destination *os.File) error {
 	if !ok {
 		return nil
 	}
-	return destination.Chown(int(stat.Uid), int(stat.Gid))
+	if err := destination.Chown(int(stat.Uid), int(stat.Gid)); err != nil && !tolerableOwnershipError(err) {
+		return err
+	}
+	return nil
 }
