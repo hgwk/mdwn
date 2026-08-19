@@ -1,4 +1,5 @@
 import { X } from "lucide-react"
+import { useEffect, useRef } from "react"
 
 import { cn } from "@/lib/utils"
 import type { DocumentSession } from "@/types"
@@ -11,8 +12,24 @@ interface TabBarProps {
 }
 
 export function TabBar({ documents, activePath, onActivate, onClose }: TabBarProps) {
+  const strip = useRef<HTMLDivElement>(null)
+
+  // The strip scrolls once a handful of documents are open, and opening one
+  // from the tree does not move it, so the tab you are editing can sit off
+  // screen with no way to reach it in a window that has no scrollbar. A tab
+  // that was just appended has no geometry yet, so wait for layout before
+  // asking the browser to reveal it.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      strip.current
+        ?.querySelector('[role="tab"][aria-selected="true"]')
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [activePath, documents.length])
+
   return (
-    <div className="flex min-w-0 flex-1 self-stretch overflow-x-auto" role="tablist">
+    <div ref={strip} className="flex min-w-0 flex-1 self-stretch overflow-x-auto" role="tablist">
       {documents.map((document) => {
         const active = activePath === document.path
         return (
