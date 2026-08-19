@@ -46,7 +46,7 @@ func (s *Service) Duplicate(path string) (Document, error) {
 			continue
 		}
 		if createErr != nil {
-			return Document{}, createErr
+			return Document{}, entryRefusal(createErr, filepath.Base(candidate))
 		}
 		if _, createErr = file.Write(content); createErr != nil {
 			return Document{}, discardDuplicate(file, candidate, createErr)

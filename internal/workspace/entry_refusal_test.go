@@ -74,3 +74,31 @@ func TestCreateFolderRefusesAnUnwritableParentPlainly(t *testing.T) {
 		t.Fatalf("got %q", err.Error())
 	}
 }
+
+func TestDuplicateRefusesAnUnwritableFolderPlainly(t *testing.T) {
+	root := resolvedTempDir(t)
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "note.md")
+	if err := os.WriteFile(path, []byte("# Note\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(root, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(root, 0o755) })
+
+	_, err := service.Duplicate(path)
+
+	if err == nil {
+		t.Fatal("expected a refusal")
+	}
+	if strings.Contains(err.Error(), root) {
+		t.Fatalf("leaks an absolute path: %v", err)
+	}
+	if err.Error() != `"note copy.md" cannot be created here` {
+		t.Fatalf("got %q", err.Error())
+	}
+}

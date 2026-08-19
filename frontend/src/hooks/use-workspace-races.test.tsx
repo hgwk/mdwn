@@ -125,3 +125,28 @@ describe("workspace lifecycle races", () => {
     expect(bindings.TrashEntry).toHaveBeenCalledOnce()
   })
 })
+
+describe("duplicating while an edit is still settling", () => {
+  beforeEach(resetBindings)
+
+  it("copies what the reader can see, not the stale file", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    bindings.SaveDocument.mockResolvedValue({ ...document, content: "landed late", version: "v2" })
+    bindings.DuplicateDocument.mockResolvedValue({ ...document, path: "/w/note copy.md", name: "note copy.md", version: "copy-v1" })
+
+    // The editor flushes its change into state in the same tick as the
+    // shortcut, so the buffer looks clean when the duplicate starts.
+    await act(async () => {
+      const duplicating = view.result.current.duplicateDocument(document.path)
+      view.result.current.updateDocument(document.path, "landed late")
+      await duplicating
+    })
+
+    expect(bindings.SaveDocument).toHaveBeenCalledWith(document.path, "landed late", "v1")
+    const saveOrder = bindings.SaveDocument.mock.invocationCallOrder[0]
+    const duplicateOrder = bindings.DuplicateDocument.mock.invocationCallOrder[0]
+    expect(saveOrder).toBeLessThan(duplicateOrder)
+  })
+})

@@ -4,6 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { MarkdownEditor } from "@/components/markdown-editor"
 
+/** This file carries MDWN's product boundary: the bytes on disk are the source
+    of truth, so the formatted view must never be able to write. Milkdown's
+    serializer normalizes valid Markdown - list markers, hard breaks, reference
+    links - so the guard is that the preview cannot emit a change at all, and is
+    not editable. A round-trip assertion cannot guard this: the preview keeps its
+    source as a plain field outside the document model, so comparing it to the
+    input passes no matter what the serializer would have done. */
 describe("the formatted editor", () => {
   afterEach(cleanup)
 

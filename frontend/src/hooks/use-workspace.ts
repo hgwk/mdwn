@@ -154,7 +154,14 @@ export function useWorkspace() {
   }, [sessions.replaceDocuments, setSnapshot])
   const duplicateDocument = useCallback(async (path: string) => {
     try {
-      if (!(await sessions.saveDocument(path))) return
+      // Duplicate reads the file, so the buffer has to be on disk first. The
+      // editor can flush its change into state just after a save reported a
+      // clean buffer, which used to copy the bytes from before the edit.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        if (!(await sessions.saveDocument(path))) return
+        if (!sessions.documentsRef.current.find((entry) => entry.path === path)?.dirty) break
+      }
+      if (sessions.documentsRef.current.find((entry) => entry.path === path)?.dirty) return
       const document = await DuplicateDocument(path)
       if (snapshotRef.current) setSnapshot(await ReopenWorkspace(snapshotRef.current.path))
       sessions.replaceDocuments((current) => [...current, { ...document, dirty: false }])
@@ -163,7 +170,7 @@ export function useWorkspace() {
     } catch (cause) {
       setOperationError(String(cause))
     }
-  }, [sessions.replaceDocuments, sessions.saveDocument, setSnapshot])
+  }, [sessions.documentsRef, sessions.replaceDocuments, sessions.saveDocument, setSnapshot])
   const applyPathChange = useCallback((result: RenameResult) => {
     setSnapshot(result.workspace)
     sessions.replaceDocuments((current) => current.map((document) => {
