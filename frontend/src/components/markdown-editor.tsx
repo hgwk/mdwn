@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useState, useEffect, useRef } from "react"
 
 import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
 import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
@@ -27,22 +27,30 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
   const previewRef = useRef<MarkdownPreview | null>(null)
   const latestContentRef = useRef(content)
   latestContentRef.current = content
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     if (!host.current) return
     let disposed = false
     let preview: MarkdownPreview | null = null
 
-    void createMarkdownPreview(host.current, content).then((instance) => {
-      if (disposed) {
-        void instance.destroy()
-        return
+    // Without this, a preview that fails to start leaves an empty pane and an
+    // unhandled rejection: the document looks like it lost its text. The source
+    // view still holds it, so say what happened and point there.
+    void (async () => {
+      try {
+        const instance = await createMarkdownPreview(host.current!, content)
+        if (disposed) {
+          void instance.destroy()
+          return
+        }
+        preview = instance
+        previewRef.current = instance
+        instance.update(latestContentRef.current)
+      } catch {
+        if (!disposed) setFailed(true)
       }
-
-      preview = instance
-      previewRef.current = instance
-      instance.update(latestContentRef.current)
-    })
+    })()
 
     return () => {
       disposed = true
@@ -54,6 +62,14 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
   useEffect(() => {
     previewRef.current?.update(content)
   }, [content])
+
+  if (failed) {
+    return (
+      <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">
+        The formatted view could not be opened. Your text is unchanged - switch to the source view to read and edit it.
+      </div>
+    )
+  }
 
   return <div ref={host} className="milkdown-editor min-h-0 flex-1 overflow-y-auto" />
 }

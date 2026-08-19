@@ -2,6 +2,7 @@
 import { cleanup, render, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import * as createEditor from "@/editor/create-editor"
 import { MarkdownEditor } from "@/components/markdown-editor"
 
 /** This file carries MDWN's product boundary: the bytes on disk are the source
@@ -36,5 +37,16 @@ describe("the formatted editor", () => {
     await waitFor(() => expect(view.container.textContent).toContain("latest value"))
     expect(view.container.textContent).not.toContain("stale initial value")
     expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it("says so when the preview cannot be opened, rather than showing nothing", async () => {
+    const failing = vi.spyOn(createEditor, "createMarkdownPreview")
+    failing.mockImplementation(() => { throw new Error("the preview could not start") })
+
+    const view = render(<MarkdownEditor content="# hidden" onChange={() => {}} mode="formatted" />)
+
+    // A blank pane with no explanation reads as a document that lost its text.
+    await waitFor(() => expect(view.container.textContent).toMatch(/could not be opened/i))
+    failing.mockRestore()
   })
 })
