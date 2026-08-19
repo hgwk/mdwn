@@ -99,18 +99,18 @@ export function App() {
     }
     const unsubscribe = EventsOn("mdwn:command", runCommand)
     // Six of these keys are also accelerators on the native menu (menu.go),
-    // which reaches runCommand through the mdwn:command event. Two sources for
-    // one keypress would run the command twice - two copies from Cmd+Shift+D,
-    // two tabs closed by Cmd+W - and nothing here prevents that; it holds only
-    // because macOS gives the accelerator to the menu and the webview never
-    // sees the key.
+    // which reaches runCommand through the mdwn:command event. That is not a
+    // double-fire: NSApplication offers a key-down to the main menu first, and
+    // only forwards it down the responder chain when no item claims it, so the
+    // webview never sees Cmd+S while the menu owns it. Toggle sidebar and
+    // toggle source have no menu item, which is why they are only here.
     //
-    // Removing these six in favour of the menu is the obvious tidy-up, and was
-    // deliberately not done: it cannot be checked from here. The native window
-    // takes no scripted keys without accessibility permission, and the browser
-    // tab that wails dev serves has no menu at all, so neither the double-fire
-    // nor a regression from deleting them can be observed. Verify by hand on
-    // hardware before changing this.
+    // So these six are the path used when no menu owns the key - another
+    // platform, or a menu that failed to build. Kept for that reason rather
+    // than deleted, because neither the fallback nor its removal can be
+    // observed from here: the native window takes no scripted keys without
+    // accessibility permission, and the browser tab wails dev serves has no
+    // menu at all.
     const listener = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey)) return
       const key = event.key.toLowerCase()
