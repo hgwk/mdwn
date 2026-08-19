@@ -98,6 +98,19 @@ export function App() {
       }
     }
     const unsubscribe = EventsOn("mdwn:command", runCommand)
+    // Six of these keys are also accelerators on the native menu (menu.go),
+    // which reaches runCommand through the mdwn:command event. Two sources for
+    // one keypress would run the command twice - two copies from Cmd+Shift+D,
+    // two tabs closed by Cmd+W - and nothing here prevents that; it holds only
+    // because macOS gives the accelerator to the menu and the webview never
+    // sees the key.
+    //
+    // Removing these six in favour of the menu is the obvious tidy-up, and was
+    // deliberately not done: it cannot be checked from here. The native window
+    // takes no scripted keys without accessibility permission, and the browser
+    // tab that wails dev serves has no menu at all, so neither the double-fire
+    // nor a regression from deleting them can be observed. Verify by hand on
+    // hardware before changing this.
     const listener = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey)) return
       const key = event.key.toLowerCase()

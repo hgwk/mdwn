@@ -373,3 +373,31 @@ describe("choosing Save in a prompt for a document that cannot be saved", () => 
     expect(bindings.TrashEntry).not.toHaveBeenCalled()
   })
 })
+
+describe("opening a file from another folder while a buffer cannot be saved", () => {
+  beforeEach(resetBindings)
+
+  it("keeps the workspace rather than switching away from work it cannot write", async () => {
+    bindings.OpenWorkspace.mockResolvedValue(workspace)
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openWorkspace() })
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    bindings.SaveDocument.mockRejectedValue(new Error('"note.md" is read-only'))
+    await act(async () => { view.result.current.updateDocument(document.path, "hours of work") })
+    bindings.OpenFile.mockResolvedValue({
+      workspace: { path: "/other", name: "other", entries: [] },
+      document: { path: "/other/opened.md", name: "opened.md", content: "opened", version: "x1" },
+    })
+
+    // Switching folders replaces every open document, so a save that cannot
+    // land must stop it - otherwise the whole workspace of unsaved work goes.
+    act(() => { void view.result.current.openFile("/other/opened.md").catch(() => undefined) })
+    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
+    await act(async () => { await view.result.current.resolveUnsavedAction("save") })
+
+    expect(view.result.current.snapshot?.path).toBe("/w")
+    expect(view.result.current.documents[0]).toMatchObject({ content: "hours of work", dirty: true })
+    await waitFor(() => expect(view.result.current.actionError).toMatch(/note\.md/))
+  })
+})
