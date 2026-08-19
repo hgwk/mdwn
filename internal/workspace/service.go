@@ -44,7 +44,7 @@ var ErrSelectionCancelled = errors.New("selection cancelled")
 // that is not valid UTF-8 with U+FFFD, so the original byte is gone before the
 // editor ever sees it and the first autosave writes the replacement over the
 // file. Refusing to open it is what keeps those bytes intact.
-var ErrNotUTF8 = errors.New("is not UTF-8 text, so it cannot be opened without changing the file")
+var ErrNotUTF8 = errors.New("is not UTF-8 text, so MDWN cannot work with it without changing the file")
 
 type Service struct {
 	root      string

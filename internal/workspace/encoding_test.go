@@ -65,3 +65,44 @@ func TestReadKeepsUnusualButValidUTF8(t *testing.T) {
 		}
 	}
 }
+
+// Read refuses these bytes, so every other door that hands a Document to the
+// reader has to refuse them too. Duplicate read the file itself and skipped the
+// check: it returned the U+FFFD-replaced text with the *original* bytes' hash as
+// the version, so the hash matched the file on disk and the next save was
+// accepted rather than reported as a conflict. In the running app that turned
+// the copy into replacement characters while the original stayed intact.
+func TestDuplicateRefusesAFileThatIsNotUTF8(t *testing.T) {
+	root := resolvedTempDir(t)
+	path := filepath.Join(root, "latin1.md")
+	if err := os.WriteFile(path, []byte("# Caf\xe9\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := service.Duplicate(path); err == nil {
+		t.Fatal("duplicated a file that is not UTF-8 text")
+	} else if !strings.Contains(err.Error(), "is not UTF-8 text") {
+		t.Fatalf("unexpected refusal: %v", err)
+	} else if !strings.Contains(err.Error(), "latin1.md") {
+		t.Fatalf("refusal does not name the document: %v", err)
+	}
+
+	// Refusing has to happen before anything is created, or the reader is left
+	// with a copy they were told does not exist.
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		names := make([]string, 0, len(entries))
+		for _, entry := range entries {
+			names = append(names, entry.Name())
+		}
+		t.Fatalf("refused duplicate still left files behind: %v", names)
+	}
+}

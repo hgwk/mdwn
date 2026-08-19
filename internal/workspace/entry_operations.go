@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 )
 
 // entryRefusal keeps MDWN's absolute paths out of anything the reader sees and
@@ -32,6 +33,13 @@ func (s *Service) Duplicate(path string) (Document, error) {
 	content, err := os.ReadFile(resolved)
 	if err != nil {
 		return Document{}, entryRefusal(err, filepath.Base(resolved))
+	}
+	// Read refuses these bytes, so this door has to as well - and before
+	// creating anything, so a refused duplicate leaves no file behind. Passing
+	// them on would hand back replacement characters carrying the original
+	// bytes' hash, which matches the file and so lets the next save through.
+	if !utf8.Valid(content) {
+		return Document{}, fmt.Errorf("%q %w", filepath.Base(resolved), ErrNotUTF8)
 	}
 	extension := filepath.Ext(resolved)
 	stem := strings.TrimSuffix(filepath.Base(resolved), extension)
