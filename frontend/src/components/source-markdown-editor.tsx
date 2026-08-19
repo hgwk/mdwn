@@ -31,9 +31,10 @@ export function SourceMarkdownEditor({ content, onChange }: SourceMarkdownEditor
           syntaxHighlighting(inkHighlightStyle),
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
           EditorState.tabSize.of(2),
+          EditorState.lineSeparator.of(lineSeparatorOf(content)),
           EditorView.lineWrapping,
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) onChangeRef.current(update.state.doc.toString())
+            if (update.docChanged) onChangeRef.current(documentText(update.state))
           }),
           sourceTheme,
         ],
@@ -49,11 +50,30 @@ export function SourceMarkdownEditor({ content, onChange }: SourceMarkdownEditor
 
   useEffect(() => {
     const editor = view.current
-    if (!editor || editor.state.doc.toString() === content) return
+    if (!editor || documentText(editor.state) === content) return
     editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: content } })
   }, [content])
 
   return <div ref={host} className="min-h-0 flex-1 overflow-hidden" />
+}
+
+/** CodeMirror splits a document on any of \n, \r\n and \r and rejoins it with
+    \n, so a file authored on Windows came back out of the editor with every line
+    ending changed. Autosave then wrote that back: opening such a file rewrote it,
+    with no edit and no prompt. Pinning the separator to the one the file uses
+    makes the round trip exact - CodeMirror then splits on only that string, so any
+    other stray carriage return survives as a literal character inside its line -
+    and a newline the user types matches the rest of the file. The facet governs
+    only how the text is split, so reading it back has to name the separator too:
+    Text.toString() always rejoins with \n. */
+function documentText(state: EditorState): string {
+  return state.doc.sliceString(0, state.doc.length, state.lineBreak)
+}
+
+function lineSeparatorOf(content: string): string {
+  if (content.includes("\r\n")) return "\r\n"
+  if (content.includes("\r")) return "\r"
+  return "\n"
 }
 
 /** CodeMirror's stock palette is full of blues and purples. The workspace is
