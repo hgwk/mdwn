@@ -350,3 +350,26 @@ describe("a quit requested while another prompt is open", () => {
     expect(view.result.current.actionError).toBeNull()
   })
 })
+
+describe("choosing Save in a prompt for a document that cannot be saved", () => {
+  beforeEach(resetBindings)
+
+  it("names the document that blocked the action", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    bindings.SaveDocument.mockRejectedValue(new Error('"note.md" is read-only'))
+    await act(async () => { view.result.current.updateDocument(document.path, "cannot be written") })
+
+    act(() => { void view.result.current.trashEntry(document.path).catch(() => undefined) })
+    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
+
+    await act(async () => { await view.result.current.resolveUnsavedAction("save") })
+
+    // The reader already knows a save failed; what they need is which file
+    // stopped the thing they asked for.
+    await waitFor(() => expect(view.result.current.actionError).toMatch(/note\.md/))
+    expect(bindings.TrashEntry).not.toHaveBeenCalled()
+  })
+})

@@ -74,7 +74,14 @@ export function useUnsavedGuard(sessions: Sessions) {
         if (!(await sessions.saveDocuments(paths))) {
           guardedAction.current = null
           setUnsavedAction(null)
-          pending.reject(new Error("one or more documents could not be saved"))
+          // The banner above already says why the save failed. What is missing
+          // is which document stopped the action the reader asked for.
+          const blocking = sessions.documentsRef.current
+            .filter((document) => paths.includes(document.path) && document.dirty)
+            .map((document) => `“${document.name}”`)
+          pending.reject(new Error(blocking.length
+            ? `${blocking.join(", ")} could not be saved, so nothing was changed.`
+            : "A document could not be saved, so nothing was changed."))
           return
         }
       } else {
