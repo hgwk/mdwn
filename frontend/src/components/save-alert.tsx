@@ -1,0 +1,47 @@
+import { X } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import type { Conflict } from "@/hooks/use-workspace"
+
+interface SaveAlertProps {
+  error: string | null
+  conflict: Conflict | null
+  onResolve: (choice: "keepMine" | "useDisk") => void
+  onDismiss: () => void
+}
+
+/** A failed save used to leave nothing on screen but the word "Save failed".
+    This says what happened and, when the file moved under us, offers the two
+    ways out instead of leaving the edit stranded in memory. */
+export function SaveAlert({ error, conflict, onResolve, onDismiss }: SaveAlertProps) {
+  if (!error && !conflict) return null
+
+  return (
+    <div
+      role="alert"
+      className="flex shrink-0 items-center gap-3 border-b bg-muted px-4 py-2 text-[11px] leading-5"
+    >
+      <span aria-hidden className="size-1.5 shrink-0 bg-destructive" />
+      {conflict ? (
+        <>
+          <span className="min-w-0 flex-1">
+            This file changed on disk since you opened it. Saving now would overwrite the other change.
+          </span>
+          <Button size="xs" variant="outline" onClick={() => onResolve("keepMine")}>
+            Keep my version
+          </Button>
+          <Button size="xs" variant="outline" onClick={() => onResolve("useDisk")}>
+            Use the version on disk
+          </Button>
+        </>
+      ) : (
+        <>
+          <span className="min-w-0 flex-1 text-destructive">{error?.replace(/^Error:\s*/, "")}</span>
+          <Button size="icon-xs" variant="ghost" aria-label="Dismiss" onClick={onDismiss}>
+            <X />
+          </Button>
+        </>
+      )}
+    </div>
+  )
+}

@@ -145,3 +145,33 @@ func TestRenameDoesNotOverwrite(t *testing.T) {
 		t.Fatal("expected existing destination to be rejected")
 	}
 }
+
+func TestOpenSkipsDependencyDirectories(t *testing.T) {
+	root := t.TempDir()
+	mustWrite(t, filepath.Join(root, "note.md"), "# Note\n")
+	mustWrite(t, filepath.Join(root, "node_modules", "pkg", "README.md"), "# Dep\n")
+	mustWrite(t, filepath.Join(root, "vendor", "lib", "README.md"), "# Vendored\n")
+
+	snapshot, err := NewService().Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range snapshot.Tree {
+		if entry.Name == "node_modules" || entry.Name == "vendor" {
+			t.Fatalf("dependency directory was scanned: %#v", snapshot.Tree)
+		}
+	}
+	if len(snapshot.Tree) != 1 || snapshot.Tree[0].Name != "note.md" {
+		t.Fatalf("unexpected tree: %#v", snapshot.Tree)
+	}
+}
+
+func mustWrite(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -6,6 +6,16 @@ import type { DocumentSession, RenameResult, WorkspaceSnapshot } from "@/types"
 
 const recentWorkspaceKey = "mdwn.recent-workspace"
 
+export interface Conflict {
+  path: string
+  diskContent: string
+  diskVersion: string
+}
+
+function isConflict(cause: unknown) {
+  return String(cause).includes("changed on disk")
+}
+
 export function useWorkspace() {
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null)
   const [documents, setDocuments] = useState<DocumentSession[]>([])
@@ -13,6 +23,7 @@ export function useWorkspace() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saveState, setSaveState] = useState("Saved")
+  const [conflict, setConflict] = useState<Conflict | null>(null)
 
   const useSnapshot = useCallback((next: WorkspaceSnapshot) => {
     setSnapshot(next)
@@ -73,7 +84,7 @@ export function useWorkspace() {
 
   const saveDocument = useCallback(async (path: string) => {
     const pending = documents.find((document) => document.path === path)
-    if (!pending?.dirty) return
+    if (!pending?.dirty) return true
     setSaveState("Saving…")
     try {
       const saved = await SaveDocument(path, pending.content, pending.version)
@@ -84,9 +95,21 @@ export function useWorkspace() {
       }))
       setSaveState("Saved")
       setError(null)
+      return true
     } catch (cause) {
       setSaveState("Save failed")
       setError(String(cause))
+      // A version clash is recoverable, but only if the reader can see what
+      // the other writer put there.
+      if (isConflict(cause)) {
+        try {
+          const disk = await ReadDocument(path)
+          setConflict({ path, diskContent: disk.content, diskVersion: disk.version })
+        } catch {
+          // The file went away entirely; the plain error already says so.
+        }
+      }
+      return false
     }
   }, [documents])
 
@@ -100,11 +123,43 @@ export function useWorkspace() {
     return () => window.clearTimeout(timer)
   }, [documents, saveDocument])
 
-  const closeDocument = useCallback((path: string) => {
+  const dismissError = useCallback(() => setError(null), [])
+
+  const resolveConflict = useCallback(async (choice: "keepMine" | "useDisk") => {
+    if (!conflict) return
+    const { path, diskContent, diskVersion } = conflict
+    setConflict(null)
+    if (choice === "useDisk") {
+      setDocuments((current) => current.map((document) => (
+        document.path === path ? { ...document, content: diskContent, version: diskVersion, dirty: false } : document
+      )))
+      setSaveState("Saved")
+      setError(null)
+      return
+    }
+    // Keep mine: save against the version now on disk so the write is still
+    // guarded, it just no longer loses to the other writer.
+    const mine = documents.find((document) => document.path === path)
+    if (!mine) return
+    setSaveState("Saving…")
+    try {
+      const saved = await SaveDocument(path, mine.content, diskVersion)
+      setDocuments((current) => current.map((document) => (
+        document.path === path ? { ...document, version: saved.version, dirty: false } : document
+      )))
+      setSaveState("Saved")
+      setError(null)
+    } catch (cause) {
+      setSaveState("Save failed")
+      setError(String(cause))
+    }
+  }, [conflict, documents])
+
+  const closeDocument = useCallback(async (path: string) => {
     const closingIndex = documents.findIndex((document) => document.path === path)
     const closing = documents[closingIndex]
     if (!closing) return
-    if (closing.dirty) void saveDocument(path)
+    if (closing.dirty && !(await saveDocument(path))) return
     const remaining = documents.filter((document) => document.path !== path)
     setDocuments(remaining)
     if (activePath === path) {
@@ -228,6 +283,9 @@ export function useWorkspace() {
   }, [])
 
   return {
+    conflict,
+    resolveConflict,
+    dismissError,
     snapshot,
     documents,
     activePath,

@@ -8,6 +8,7 @@ import { CreateDocumentDialog } from "@/components/create-document-dialog"
 import { CreateFolderDialog } from "@/components/create-folder-dialog"
 import { EmptyWorkspace } from "@/components/empty-workspace"
 import { MarkdownEditor } from "@/components/markdown-editor"
+import { SaveAlert } from "@/components/save-alert"
 import { SaveIndicator } from "@/components/save-indicator"
 import { ShortcutGuide } from "@/components/shortcut-guide"
 import { RenameEntryDialog } from "@/components/rename-entry-dialog"
@@ -188,6 +189,13 @@ export function App() {
         />
         <SaveIndicator state={workspace.saveState} />
       </header>
+
+      <SaveAlert
+        error={workspace.error}
+        conflict={workspace.conflict}
+        onResolve={(choice) => void workspace.resolveConflict(choice)}
+        onDismiss={workspace.dismissError}
+      />
 
       <div className="flex min-h-0 flex-1">
         {sidebarOpen && (

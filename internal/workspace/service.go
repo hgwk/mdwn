@@ -162,6 +162,13 @@ func isMarkdown(path string) bool {
 	return extension == ".md" || extension == ".markdown"
 }
 
+// Dependency trees are enormous and never hold the user's own writing, so the
+// workspace scan does not descend into them.
+var skippedDirectories = map[string]struct{}{
+	"node_modules": {},
+	"vendor":       {},
+}
+
 func scanDirectory(root, directory string) ([]Entry, error) {
 	dirEntries, err := os.ReadDir(directory)
 	if err != nil {
@@ -170,6 +177,9 @@ func scanDirectory(root, directory string) ([]Entry, error) {
 	entries := make([]Entry, 0, len(dirEntries))
 	for _, item := range dirEntries {
 		if strings.HasPrefix(item.Name(), ".") {
+			continue
+		}
+		if _, skipped := skippedDirectories[item.Name()]; skipped && item.IsDir() {
 			continue
 		}
 		path := filepath.Join(directory, item.Name())
