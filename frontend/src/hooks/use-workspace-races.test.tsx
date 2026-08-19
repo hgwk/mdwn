@@ -266,3 +266,52 @@ describe("a picker the reader dismissed", () => {
     await waitFor(() => expect(view.result.current.error).toMatch(/cancelled by the filesystem/))
   })
 })
+
+describe("discarding after autosave has already written", () => {
+  beforeEach(resetBindings)
+
+  it("puts the file back to what the reader had persisted", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false })
+
+    // Dirty, then ask to trash: the prompt opens and the baseline is captured.
+    await act(async () => { view.result.current.updateDocument(document.path, "typed while deciding") })
+    act(() => { void view.result.current.trashEntry(document.path) })
+    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
+
+    // Autosave lands while the prompt is still open, so the edit is on disk.
+    bindings.SaveDocument.mockResolvedValue({ ...document, content: "typed while deciding", version: "v2" })
+    await act(async () => { await view.result.current.saveDocument(document.path) })
+    expect(bindings.SaveDocument).toHaveBeenCalledWith(document.path, "typed while deciding", "v1")
+
+    // Discard has to undo that write, or it was a lie.
+    bindings.SaveDocument.mockResolvedValue({ ...document, content: document.content, version: "v3" })
+    await act(async () => { await view.result.current.resolveUnsavedAction("discard") })
+
+    expect(bindings.SaveDocument).toHaveBeenLastCalledWith(document.path, document.content, "v2")
+  })
+
+  it("refuses to roll back over a change made outside MDWN", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false })
+
+    await act(async () => { view.result.current.updateDocument(document.path, "typed while deciding") })
+    act(() => { void view.result.current.trashEntry(document.path) })
+    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
+
+    bindings.SaveDocument.mockResolvedValue({ ...document, content: "typed while deciding", version: "v2" })
+    await act(async () => { await view.result.current.saveDocument(document.path) })
+
+    // Somebody edited the file in another editor after MDWN's autosave, so the
+    // rollback would destroy their work. It has to refuse and say so.
+    bindings.SaveDocument.mockRejectedValue(new Error('"note.md" changed on disk since it was opened'))
+    await act(async () => { await view.result.current.resolveUnsavedAction("discard") })
+
+    await waitFor(() => expect(view.result.current.error).toMatch(/changed on disk/))
+    expect(bindings.TrashEntry).not.toHaveBeenCalled()
+  })
+})
