@@ -111,12 +111,14 @@ func (s *Service) Read(path string) (Document, error) {
 	defer directory.Close()
 	file, err := directory.openFile(base, false)
 	if err != nil {
-		return Document{}, err
+		// openat returns a bare errno, so without this the reader is told only
+		// "no such file or directory" with nothing to say which document.
+		return Document{}, entryRefusal(err, base)
 	}
 	defer file.Close()
 	data, err := io.ReadAll(file)
 	if err != nil {
-		return Document{}, err
+		return Document{}, entryRefusal(err, base)
 	}
 	if !utf8.Valid(data) {
 		return Document{}, fmt.Errorf("%q %w", filepath.Base(resolved), ErrNotUTF8)
@@ -152,13 +154,10 @@ func (s *Service) Create(parent, name string) (Document, error) {
 	defer directory.Close()
 	file, err := directory.createFile(base, 0o644)
 	if err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return Document{}, fmt.Errorf("%q already exists", filepath.Base(path))
-		}
-		return Document{}, err
+		return Document{}, entryRefusal(err, base)
 	}
 	if err = file.Close(); err != nil {
-		return Document{}, err
+		return Document{}, entryRefusal(err, base)
 	}
 	return documentFrom(path, nil), nil
 }
@@ -208,7 +207,9 @@ func rejectSymlinkComponents(root, relative string) error {
 			return nil
 		}
 		if err != nil {
-			return err
+			// os.Lstat reports the absolute path it walked to, which is exactly
+			// what must not reach the reader. Name the component instead.
+			return entryRefusal(err, part)
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
 			return errors.New("symbolic links are not supported")

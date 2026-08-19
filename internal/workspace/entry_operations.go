@@ -22,7 +22,14 @@ func entryRefusal(err error, name string) error {
 	case errors.Is(err, os.ErrPermission):
 		return fmt.Errorf("%q cannot be created here", name)
 	}
-	return err
+	// Anything else still has to name the item and must not carry a path.
+	// os.PathError prints the absolute path it tried, so keep only its cause -
+	// that is the part which says what actually went wrong.
+	var pathError *os.PathError
+	if errors.As(err, &pathError) {
+		return fmt.Errorf("%q could not be used: %w", name, pathError.Err)
+	}
+	return fmt.Errorf("%q could not be used: %w", name, err)
 }
 
 func (s *Service) Duplicate(path string) (Document, error) {
