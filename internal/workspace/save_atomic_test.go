@@ -215,3 +215,30 @@ func TestSaveRefusalsNameTheirDocument(t *testing.T) {
 		}
 	}
 }
+
+// Restoring a deleted document refuses when something has appeared at the path
+// in the meantime, which is right - but the reader is told their document
+// changed, when what happened is that a different file exists there now.
+func TestRestoreRefusalSaysAFileExistsAgain(t *testing.T) {
+	root := resolvedTempDir(t)
+	path := filepath.Join(root, "note.md")
+	if err := os.WriteFile(path, []byte("# recreated by something else\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := service.Save(path, "the buffer being restored", "")
+
+	if !errors.Is(err, ErrConflict) {
+		t.Fatalf("the frontend recognises this as a conflict: %v", err)
+	}
+	if !strings.Contains(err.Error(), "exists there again") {
+		t.Fatalf("does not say what actually happened: %v", err)
+	}
+	if !strings.Contains(err.Error(), "note.md") {
+		t.Fatalf("does not name the document: %v", err)
+	}
+}

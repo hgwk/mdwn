@@ -12,6 +12,12 @@ import (
 )
 
 var ErrConflict = errors.New("changed on disk since it was opened")
+
+// ErrRecreated is the compare-and-create refusal: a document was restored after
+// going missing, but something now exists at that path. It wraps the phrase the
+// frontend matches on so the same recovery prompt is offered, while saying what
+// actually happened rather than claiming the reader's document changed.
+var ErrRecreated = fmt.Errorf("%w: a file exists there again", ErrConflict)
 var ErrMissing = errors.New("is no longer on disk")
 var ErrReadOnly = errors.New("is read-only")
 

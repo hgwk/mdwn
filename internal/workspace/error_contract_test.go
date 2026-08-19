@@ -19,8 +19,11 @@ func TestErrorPhrasesTheFrontendMatchesOn(t *testing.T) {
 		usedBy   string
 	}{
 		"conflict": {ErrConflict, "changed on disk", "use-document-sessions.ts isConflict"},
-		"missing":  {ErrMissing, "no longer on disk", "use-document-sessions.ts isMissing"},
-		"readOnly": {ErrReadOnly, "is read-only", "use-document-sessions.ts isReadOnly"},
+		// ErrRecreated wraps ErrConflict so the same prompt is offered; the
+		// phrase has to survive in the wrapped message too.
+		"recreated": {ErrRecreated, "changed on disk", "use-document-sessions.ts isConflict"},
+		"missing":   {ErrMissing, "no longer on disk", "use-document-sessions.ts isMissing"},
+		"readOnly":  {ErrReadOnly, "is read-only", "use-document-sessions.ts isReadOnly"},
 		"workspace": {
 			ErrWorkspaceMissing,
 			"workspace folder is missing",

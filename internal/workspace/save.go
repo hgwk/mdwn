@@ -40,7 +40,7 @@ func (s *Service) Save(path, content, expectedVersion string) (document Document
 		// restore a deleted document. Never let it replace a file recreated at
 		// the same path between the missing check and this call.
 		if expectedVersion == "" {
-			return Document{}, ErrConflict
+			return Document{}, ErrRecreated
 		}
 		if err = lockForSave(source.file); err != nil {
 			return Document{}, err
@@ -166,7 +166,7 @@ func sanitizedSaveError(err error, resolved string) error {
 	// banner can be showing a failure that belongs to a document other than the
 	// one on screen.
 	name := filepath.Base(resolved)
-	for _, sentinel := range []error{ErrConflict, ErrMissing, ErrReadOnly} {
+	for _, sentinel := range []error{ErrRecreated, ErrConflict, ErrMissing, ErrReadOnly} {
 		if errors.Is(err, sentinel) {
 			return fmt.Errorf("%q %w", name, sentinel)
 		}

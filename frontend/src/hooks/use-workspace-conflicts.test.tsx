@@ -155,3 +155,22 @@ describe("the read-only flag on an open document", () => {
     await waitFor(() => expect(view.result.current.documents[0]?.readOnly).toBe(true))
   })
 })
+
+describe("a restore refused because a file exists there again", () => {
+  beforeEach(resetBindings)
+
+  it("offers the same recovery as any other conflict", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    await act(async () => { view.result.current.updateDocument(document.path, "the buffer being restored") })
+    // Exactly what Go sends for a compare-and-create refusal.
+    bindings.SaveDocument.mockRejectedValue(new Error('"note.md" changed on disk since it was opened: a file exists there again'))
+    bindings.ReadDocument.mockResolvedValue({ ...document, content: "recreated by something else", version: "v9" })
+
+    await act(async () => { await view.result.current.saveDocument(document.path) })
+
+    await waitFor(() => expect(view.result.current.conflict).not.toBeNull())
+    expect(view.result.current.conflict?.diskContent).toBe("recreated by something else")
+  })
+})
