@@ -31,15 +31,24 @@ export function useSidebarWidth() {
     document.body.style.cursor = "col-resize"
     document.body.style.userSelect = "none"
     const move = (moveEvent: PointerEvent) => setWidth(clamp(startWidth + moveEvent.clientX - startX))
-    const stop = (upEvent: PointerEvent) => {
-      setAndStore(startWidth + upEvent.clientX - startX)
+    // Every way the gesture can end runs this, cancellation included. Listening
+    // for pointerup alone left the sidebar following a pointer with no button
+    // held, the col-resize cursor stuck over the whole window and text
+    // unselectable, with nothing short of a reload to get out of it.
+    const release = () => {
       document.body.style.cursor = ""
       document.body.style.userSelect = ""
       window.removeEventListener("pointermove", move)
       window.removeEventListener("pointerup", stop)
+      window.removeEventListener("pointercancel", release)
+    }
+    const stop = (upEvent: PointerEvent) => {
+      setAndStore(startWidth + upEvent.clientX - startX)
+      release()
     }
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", stop)
+    window.addEventListener("pointercancel", release)
   }, [setAndStore, width])
 
   return {
