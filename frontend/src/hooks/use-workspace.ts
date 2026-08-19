@@ -53,7 +53,13 @@ export function useWorkspace() {
     let cancelled = false
     ReopenWorkspace(recent).then((next) => {
       if (!cancelled && !snapshotRef.current && !sessions.documentsRef.current.length) applySnapshot(next)
-    }).catch(() => localStorage.removeItem(recentWorkspaceKey))
+    }).catch((cause) => {
+      // Only forget the folder when it is actually gone. An unmounted drive or
+      // a sleeping share is temporary, and losing the remembered workspace over
+      // it would cost the reader their place for good.
+      if (String(cause).includes("workspace folder is missing")) localStorage.removeItem(recentWorkspaceKey)
+      else if (!cancelled) setOperationError(String(cause))
+    })
     return () => { cancelled = true }
   }, [applySnapshot, sessions.documentsRef])
   const openDocument = useCallback(async (path: string) => {

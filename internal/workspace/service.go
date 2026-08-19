@@ -15,6 +15,11 @@ var ErrConflict = errors.New("document changed on disk")
 var ErrMissing = errors.New("document is no longer on disk")
 var ErrReadOnly = errors.New("read-only")
 
+// ErrWorkspaceMissing separates a folder that is gone, which the caller should
+// forget, from one that is merely unreachable right now - an unmounted drive or
+// a sleeping share - which it should keep.
+var ErrWorkspaceMissing = errors.New("workspace folder is missing")
+
 type Service struct {
 	root      string
 	rootReal  string
@@ -32,11 +37,11 @@ func (s *Service) Open(path string) (Snapshot, error) {
 	}
 	realRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {
-		return Snapshot{}, err
+		return Snapshot{}, workspaceRefusal(err, root)
 	}
 	info, err := os.Stat(root)
 	if err != nil {
-		return Snapshot{}, err
+		return Snapshot{}, workspaceRefusal(err, root)
 	}
 	if !info.IsDir() {
 		return Snapshot{}, fmt.Errorf("workspace is not a directory: %s", root)
@@ -44,7 +49,7 @@ func (s *Service) Open(path string) (Snapshot, error) {
 
 	tree, err := scanDirectory(root, root)
 	if err != nil {
-		return Snapshot{}, err
+		return Snapshot{}, workspaceRefusal(err, root)
 	}
 	s.root = root
 	s.rootReal = realRoot
@@ -179,6 +184,13 @@ func rejectSymlinkComponents(root, relative string) error {
 		}
 	}
 	return nil
+}
+
+func workspaceRefusal(err error, root string) error {
+	if errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("%w: %s", ErrWorkspaceMissing, filepath.Base(root))
+	}
+	return err
 }
 
 func documentFrom(path string, content []byte) Document {

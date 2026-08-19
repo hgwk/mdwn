@@ -188,3 +188,30 @@ describe("acting on a document while an edit is still settling", () => {
     expect(bindings.SaveDocument.mock.invocationCallOrder[0]).toBeLessThan(bindings.RenameEntry.mock.invocationCallOrder[0])
   })
 })
+
+describe("reopening the remembered workspace", () => {
+  beforeEach(resetBindings)
+
+  it("forgets a folder that is gone", async () => {
+    localStorage.setItem("mdwn.recent-workspace", "/w")
+    bindings.ReopenWorkspace.mockRejectedValue(new Error("workspace folder is missing: w"))
+
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await Promise.resolve() })
+
+    await waitFor(() => expect(localStorage.getItem("mdwn.recent-workspace")).toBeNull())
+    expect(view.result.current.snapshot).toBeNull()
+  })
+
+  it("keeps a folder that is only unreachable right now", async () => {
+    localStorage.setItem("mdwn.recent-workspace", "/Volumes/backup/notes")
+    bindings.ReopenWorkspace.mockRejectedValue(new Error("permission denied"))
+
+    renderHook(() => useWorkspace())
+    await act(async () => { await Promise.resolve() })
+
+    // An unmounted drive must not cost the reader their remembered folder.
+    await waitFor(() => expect(bindings.ReopenWorkspace).toHaveBeenCalled())
+    expect(localStorage.getItem("mdwn.recent-workspace")).toBe("/Volumes/backup/notes")
+  })
+})

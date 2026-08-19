@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -89,5 +90,37 @@ func TestOpenKeepsUnreadableDirectoriesVisible(t *testing.T) {
 	}
 	if len(names) != 2 || names[0] != "locked" {
 		t.Fatalf("an unreadable directory should still be listed, got %v", names)
+	}
+}
+
+// Forgetting the remembered workspace is right when the folder is gone, and
+// wrong when a drive simply was not mounted yet, so the two must be
+// distinguishable by the caller.
+func TestOpenDistinguishesAMissingFolderFromAnUnreachableOne(t *testing.T) {
+	root := resolvedTempDir(t)
+
+	_, err := NewService().Open(filepath.Join(root, "never-existed"))
+	if !errors.Is(err, ErrWorkspaceMissing) {
+		t.Fatalf("a folder that is gone should be reported as missing: %v", err)
+	}
+
+	locked := filepath.Join(root, "locked")
+	if err := os.Mkdir(locked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(locked, "note.md"), []byte("# n\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+
+	_, err = NewService().Open(locked)
+	if err == nil {
+		t.Fatal("expected a refusal for an unreadable folder")
+	}
+	if errors.Is(err, ErrWorkspaceMissing) {
+		t.Fatalf("an unreadable folder is not missing: %v", err)
 	}
 }
