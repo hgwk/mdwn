@@ -1,0 +1,35 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "MDWN",
+  "outputfilename": "MDWN",
+  "info": {
+    "companyName": "MDWN",
+    "productName": "MDWN",
+    "productVersion": "0.1.0",
+    "comments": "A local-first Markdown workspace",
+    "fileAssociations": [
+      {
+        "ext": "md",
+        "name": "Markdown Document",
+        "description": "Markdown document",
+        "iconName": "appicon",
+        "role": "Editor"
+      },
+      {
+        "ext": "markdown",
+        "name": "Markdown Document",
+        "description": "Markdown document",
+        "iconName": "appicon",
+        "role": "Editor"
+      }
+    ]
+  },
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "higgs_jung",
+    "email": "higgs.jung@gmail.com"
+  }
+}

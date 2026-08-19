@@ -1,0 +1,147 @@
+package workspace
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestOpenReadAndSave(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "note.md")
+	if err := os.WriteFile(path, []byte("# Before\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	service := NewService()
+	snapshot, err := service.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Tree) != 1 || snapshot.Tree[0].Name != "note.md" {
+		t.Fatalf("unexpected tree: %#v", snapshot.Tree)
+	}
+
+	document, err := service.Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := service.Save(path, "# After\n", document.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Content != "# After\n" || saved.Version == document.Version {
+		t.Fatalf("unexpected saved document: %#v", saved)
+	}
+}
+
+func TestSaveDetectsExternalChange(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "note.md")
+	if err := os.WriteFile(path, []byte("first"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	document, err := service.Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("external"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = service.Save(path, "local", document.Version)
+	if !errors.Is(err, ErrConflict) {
+		t.Fatalf("expected conflict, got %v", err)
+	}
+}
+
+func TestRejectsOutsideWorkspace(t *testing.T) {
+	service := NewService()
+	if _, err := service.Open(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Read(filepath.Join(t.TempDir(), "outside.md")); err == nil {
+		t.Fatal("expected path outside workspace to be rejected")
+	}
+}
+
+func TestDuplicateUsesAvailableName(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "note.md")
+	if err := os.WriteFile(path, []byte("content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "note copy.md"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	duplicate, err := service.Duplicate(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if duplicate.Name != "note copy 2.md" || duplicate.Content != "content" {
+		t.Fatalf("unexpected duplicate: %#v", duplicate)
+	}
+}
+
+func TestOpenFileUsesContainingFolderAsWorkspace(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "opened.md")
+	if err := os.WriteFile(path, []byte("# Opened"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	opened, err := NewService().OpenFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opened.Workspace.Path != root || opened.Document.Path != path {
+		t.Fatalf("unexpected opened file: %#v", opened)
+	}
+}
+
+func TestRenameFolderReturnsUpdatedTree(t *testing.T) {
+	root := t.TempDir()
+	oldFolder := filepath.Join(root, "drafts")
+	if err := os.Mkdir(oldFolder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(oldFolder, "note.md"), []byte("note"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	result, err := service.Rename(oldFolder, "archive")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.NewPath != filepath.Join(root, "archive") || len(result.Workspace.Tree) != 1 || result.Workspace.Tree[0].Name != "archive" {
+		t.Fatalf("unexpected rename result: %#v", result)
+	}
+}
+
+func TestRenameDoesNotOverwrite(t *testing.T) {
+	root := t.TempDir()
+	first := filepath.Join(root, "first.md")
+	if err := os.WriteFile(first, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "second.md"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Rename(first, "second.md"); err == nil {
+		t.Fatal("expected existing destination to be rejected")
+	}
+}
