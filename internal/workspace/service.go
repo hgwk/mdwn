@@ -106,8 +106,15 @@ func (s *Service) Save(path, content, expectedVersion string) (Document, error) 
 }
 
 func (s *Service) Create(parent, name string) (Document, error) {
-	if filepath.Ext(name) == "" {
+	// Only a Markdown suffix counts as an extension. "2026-08-19.notes" is a
+	// name with a dot in it, not a file type.
+	if !isMarkdown(name) {
 		name += ".md"
+	}
+	// The tree hides dot-leading entries, so creating one would hand back a
+	// document the reader can never find again.
+	if strings.HasPrefix(filepath.Base(name), ".") {
+		return Document{}, errors.New("names starting with a dot are hidden and cannot be created here")
 	}
 	path, err := s.resolveMarkdown(filepath.Join(parent, name))
 	if err != nil {
@@ -115,6 +122,9 @@ func (s *Service) Create(parent, name string) (Document, error) {
 	}
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return Document{}, fmt.Errorf("%q already exists", filepath.Base(path))
+		}
 		return Document{}, err
 	}
 	if err = file.Close(); err != nil {
