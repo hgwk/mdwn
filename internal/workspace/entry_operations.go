@@ -8,6 +8,22 @@ import (
 	"strings"
 )
 
+// entryRefusal keeps MDWN's absolute paths out of anything the reader sees and
+// names the item that could not be changed.
+func entryRefusal(err error, name string) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, os.ErrExist):
+		return fmt.Errorf("%q already exists", name)
+	case errors.Is(err, os.ErrNotExist):
+		return fmt.Errorf("%q is no longer in this workspace", name)
+	case errors.Is(err, os.ErrPermission):
+		return fmt.Errorf("%q cannot be created here", name)
+	}
+	return err
+}
+
 func (s *Service) Duplicate(path string) (Document, error) {
 	resolved, err := s.resolveMarkdown(path)
 	if err != nil {
@@ -15,7 +31,7 @@ func (s *Service) Duplicate(path string) (Document, error) {
 	}
 	content, err := os.ReadFile(resolved)
 	if err != nil {
-		return Document{}, err
+		return Document{}, entryRefusal(err, filepath.Base(resolved))
 	}
 	extension := filepath.Ext(resolved)
 	stem := strings.TrimSuffix(filepath.Base(resolved), extension)
@@ -88,7 +104,7 @@ func (s *Service) CreateFolder(parent, requestedName string) (Snapshot, error) {
 		return Snapshot{}, errors.New("parent is not a directory")
 	}
 	if err = os.Mkdir(filepath.Join(directory, name), 0o755); err != nil {
-		return Snapshot{}, err
+		return Snapshot{}, entryRefusal(err, name)
 	}
 	return s.Open(s.root)
 }
@@ -214,7 +230,7 @@ func (s *Service) entry(path string) (string, os.FileInfo, error) {
 	}
 	info, err := os.Stat(resolved)
 	if err != nil {
-		return "", nil, err
+		return "", nil, entryRefusal(err, filepath.Base(resolved))
 	}
 	if !info.IsDir() && !isMarkdown(resolved) {
 		return "", nil, errors.New("only markdown files and folders are supported")
