@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 type saveDirectory struct {
@@ -17,7 +18,10 @@ func (d *saveDirectory) Close() error { return d.file.Close() }
 
 func (s *Service) openPathDirectory(path string) (*saveDirectory, string, error) {
 	relative, err := filepath.Rel(s.root, path)
-	if err != nil || relative == ".." {
+	// ".." alone is not the only way out: "../elsewhere/note.md" also escapes,
+	// and openStableDirectory would happily walk that ".." with openat. This
+	// mirrors resolveWithinRoot so the second layer refuses what the first does.
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return nil, "", errors.New("path is outside the workspace")
 	}
 	directory := filepath.Dir(relative)
