@@ -13,15 +13,19 @@ interface CreateFolderDialogProps {
 
 export function CreateFolderDialog({ open, parent, onOpenChange, onCreate }: CreateFolderDialogProps) {
   const [name, setName] = useState("")
+  const [refusal, setRefusal] = useState<string | null>(null)
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!name.trim()) return
     try {
+      setRefusal(null)
       await onCreate(parent, name.trim())
       setName("")
       onOpenChange(false)
-    } catch {
-      // The workspace status owns the filesystem error.
+    } catch (cause) {
+      // The workspace banner also carries this, but it sits behind this modal's
+      // dimmed overlay: submitting used to leave the dialog open saying nothing.
+      setRefusal(String(cause).replace(/^Error:\s*/, ""))
     }
   }
   return (
@@ -30,9 +34,13 @@ export function CreateFolderDialog({ open, parent, onOpenChange, onCreate }: Cre
         <form onSubmit={submit}>
           <DialogHeader>
             <DialogTitle>New folder</DialogTitle>
-            <DialogDescription>Create an ordinary folder in this workspace.</DialogDescription>
+            <DialogDescription>
+              {refusal
+                ? <span role="alert" className="text-destructive">{refusal}</span>
+                : "Create an ordinary folder in this workspace."}
+            </DialogDescription>
           </DialogHeader>
-          <Input className="my-5" autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Folder name" />
+          <Input className="my-5" autoFocus value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="Folder name" />
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
             <Button type="submit" disabled={!name.trim()}>Create</Button>
