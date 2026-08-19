@@ -111,22 +111,35 @@ export function useWorkspace() {
     return () => window.clearTimeout(timer)
   }, [sessions.documents, sessions.documentsRef, sessions.saveOnce])
   const closeDocument = useCallback(async (path: string) => {
-    const before = sessions.documentsRef.current
-    const closingIndex = before.findIndex((document) => document.path === path)
+    const closingIndex = sessions.documentsRef.current.findIndex((document) => document.path === path)
     if (closingIndex < 0) return
+    const drop = () => {
+      const remaining = sessions.replaceDocuments((current) => current.filter((document) => document.path !== path))
+      setActivePath((current) => current === path
+        ? remaining[Math.min(closingIndex, remaining.length - 1)]?.path ?? null
+        : current)
+    }
     // The editor can flush a change into state just after a save reported a
-    // clean buffer, which used to leave the close button doing nothing at all.
-    // Save again for that late arrival instead of silently giving up.
+    // clean buffer, so save again for that late arrival.
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      if (!(await sessions.saveDocument(path))) return
       if (!sessions.documentsRef.current.find((document) => document.path === path)?.dirty) break
+      if (await sessions.saveDocument(path)) continue
+      // The save cannot succeed - a read-only file, a vanished one. Closing used
+      // to do nothing at all here, with no explanation and no way out, so ask.
+      try {
+        await runGuarded(
+          { title: "Close without saving?", description: "This document could not be saved." },
+          (candidate) => candidate.path === path,
+          async () => drop(),
+        )
+      } catch {
+        // Cancelled, or the reader chose to keep the buffer; leave the tab open.
+      }
+      return
     }
     if (sessions.documentsRef.current.find((document) => document.path === path)?.dirty) return
-    const remaining = sessions.replaceDocuments((current) => current.filter((document) => document.path !== path))
-    setActivePath((current) => current === path
-      ? remaining[Math.min(closingIndex, remaining.length - 1)]?.path ?? null
-      : current)
-  }, [sessions.documentsRef, sessions.replaceDocuments, sessions.saveDocument])
+    drop()
+  }, [runGuarded, sessions.documentsRef, sessions.replaceDocuments, sessions.saveDocument])
   const createDocument = useCallback(async (parent: string, name: string) => {
     try {
       const document = await CreateDocument(parent, name)

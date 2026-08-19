@@ -149,3 +149,32 @@ describe("dirty document lifecycle", () => {
     expect(bindings.QuitApplication).toHaveBeenCalledOnce()
   })
 })
+
+describe("closing a document that cannot be saved", () => {
+  beforeEach(() => {
+    resetBindings()
+  })
+
+  it("asks instead of ignoring the request", async () => {
+    bindings.SaveDocument.mockRejectedValue(new Error('"note.md" is read-only'))
+    const view = await openDocument(useWorkspace)
+
+    act(() => { void view.result.current.closeDocument(document.path) })
+
+    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
+    expect(view.result.current.unsavedAction?.documentNames).toContain(document.name)
+  })
+
+  it("lets the reader discard the edit and close", async () => {
+    bindings.SaveDocument.mockRejectedValue(new Error('"note.md" is read-only'))
+    const view = await openDocument(useWorkspace)
+    act(() => { void view.result.current.closeDocument(document.path) })
+    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
+
+    await act(async () => {
+      await view.result.current.resolveUnsavedAction("discard")
+    })
+
+    await waitFor(() => expect(view.result.current.documents).toEqual([]))
+  })
+})

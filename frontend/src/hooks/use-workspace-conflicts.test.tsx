@@ -114,10 +114,13 @@ describe("closing a document whose save fails", () => {
     bindings.SaveDocument.mockRejectedValue(new Error("permission denied"))
     const view = await openDocument(useWorkspace)
 
-    await act(async () => { await view.result.current.closeDocument(document.path) })
+    // Closing now asks rather than silently refusing, so the tab survives
+    // until the reader answers.
+    act(() => { void view.result.current.closeDocument(document.path) })
 
     await waitFor(() => expect(view.result.current.saveState).toBe("Save failed"))
     expect(view.result.current.documents.map((entry: { path: string }) => entry.path)).toContain(document.path)
     expect(view.result.current.documents[0]?.content).toBe("edited in memory")
+    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
   })
 })
