@@ -175,3 +175,27 @@ func mustWrite(t *testing.T, path, content string) {
 		t.Fatal(err)
 	}
 }
+
+func TestOpenKeepsUnreadableDirectoriesVisible(t *testing.T) {
+	root := t.TempDir()
+	mustWrite(t, filepath.Join(root, "note.md"), "# Note\n")
+	locked := filepath.Join(root, "locked")
+	mustWrite(t, filepath.Join(locked, "hidden.md"), "# Hidden\n")
+	if err := os.Chmod(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+
+	snapshot, err := NewService().Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var names []string
+	for _, entry := range snapshot.Tree {
+		names = append(names, entry.Name)
+	}
+	if len(names) != 2 || names[0] != "locked" {
+		t.Fatalf("an unreadable directory should still be listed, got %v", names)
+	}
+}

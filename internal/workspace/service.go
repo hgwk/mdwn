@@ -185,9 +185,12 @@ func scanDirectory(root, directory string) ([]Entry, error) {
 		path := filepath.Join(directory, item.Name())
 		relative, _ := filepath.Rel(root, path)
 		if item.IsDir() {
+			// A directory we cannot read still exists. Dropping it would tell
+			// the reader their files are gone; listing it empty tells the
+			// truth and leaves the reason to the filesystem.
 			children, childErr := scanDirectory(root, path)
 			if childErr != nil {
-				continue
+				children = nil
 			}
 			entries = append(entries, Entry{Name: item.Name(), Path: path, Relative: relative, IsDir: true, Label: finderLabel(path), Children: children})
 		} else if isMarkdown(path) {
