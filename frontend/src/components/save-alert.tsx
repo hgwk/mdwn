@@ -7,6 +7,7 @@ interface SaveAlertProps {
   error: string | null
   conflict: Conflict | null
   missingPath: string | null
+  readOnlyName?: string | null
   busy?: boolean
   onResolve: (choice: "keepMine" | "useDisk") => void
   onRestore: () => void
@@ -16,8 +17,21 @@ interface SaveAlertProps {
 /** A failed save used to leave nothing on screen but the word "Save failed".
     This says what happened and, when the file moved under us, offers the two
     ways out instead of leaving the edit stranded in memory. */
-export function SaveAlert({ error, conflict, missingPath, busy = false, onResolve, onRestore, onDismiss }: SaveAlertProps) {
-  if (!error && !conflict && !missingPath) return null
+export function SaveAlert({ error, conflict, missingPath, readOnlyName, busy = false, onResolve, onRestore, onDismiss }: SaveAlertProps) {
+  if (!error && !conflict && !missingPath && !readOnlyName) return null
+
+  // Nothing has gone wrong yet - this is a standing note, so it does not wear
+  // the destructive marker a failure does.
+  if (!error && !conflict && !missingPath) {
+    return (
+      <div role="status" className="flex shrink-0 items-center gap-3 border-b bg-muted px-4 py-2 text-[11px] leading-5 text-muted-foreground">
+        <span aria-hidden className="size-1.5 shrink-0 bg-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          “{readOnlyName}” is read-only. Edits cannot be saved until the file is unlocked.
+        </span>
+      </div>
+    )
+  }
 
   return (
     <div

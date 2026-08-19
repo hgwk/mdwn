@@ -5,6 +5,7 @@ export namespace workspace {
 	    name: string;
 	    content: string;
 	    version: string;
+	    readOnly: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Document(source);
@@ -16,6 +17,7 @@ export namespace workspace {
 	        this.name = source["name"];
 	        this.content = source["content"];
 	        this.version = source["version"];
+	        this.readOnly = source["readOnly"];
 	    }
 	}
 	export class Entry {

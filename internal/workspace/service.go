@@ -85,7 +85,14 @@ func (s *Service) Read(path string) (Document, error) {
 	if err != nil {
 		return Document{}, err
 	}
-	return documentFrom(resolved, data), nil
+	document := documentFrom(resolved, data)
+	// Saving replaces the file through an atomic rename, which the file's own
+	// mode cannot stop, so MDWN honours the mark itself. Report it up front
+	// rather than letting the first save be the surprise.
+	if info, statErr := file.Stat(); statErr == nil && info.Mode().Perm()&0o200 == 0 {
+		document.ReadOnly = true
+	}
+	return document, nil
 }
 
 func (s *Service) Create(parent, name string) (Document, error) {

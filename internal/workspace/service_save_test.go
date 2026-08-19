@@ -129,3 +129,37 @@ func TestSaveDoesNotLeakTemporaryPathsIntoErrors(t *testing.T) {
 		t.Fatalf("unexpected message: %v", err)
 	}
 }
+
+// A reader should learn a document cannot be saved before investing an hour of
+// typing in it, not when the first save fails.
+func TestReadReportsWhetherTheDocumentCanBeSaved(t *testing.T) {
+	root := resolvedTempDir(t)
+	writable := filepath.Join(root, "writable.md")
+	locked := filepath.Join(root, "locked.md")
+	if err := os.WriteFile(writable, []byte("# Writable\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(locked, []byte("# Locked\n"), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+
+	open, err := service.Read(writable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if open.ReadOnly {
+		t.Error("a writable document was reported read-only")
+	}
+
+	shut, err := service.Read(locked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !shut.ReadOnly {
+		t.Error("a read-only document was reported writable")
+	}
+}

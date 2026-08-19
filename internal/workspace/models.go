@@ -16,10 +16,11 @@ type Snapshot struct {
 }
 
 type Document struct {
-	Path    string `json:"path"`
-	Name    string `json:"name"`
-	Content string `json:"content"`
-	Version string `json:"version"`
+	Path     string `json:"path"`
+	Name     string `json:"name"`
+	Content  string `json:"content"`
+	Version  string `json:"version"`
+	ReadOnly bool   `json:"readOnly"`
 }
 
 type OpenedFile struct {

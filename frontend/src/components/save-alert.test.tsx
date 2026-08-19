@@ -51,4 +51,38 @@ describe("SaveAlert", () => {
 
     expect(container.firstChild).toBeNull()
   })
+
+  it("warns before the first save that a document is read-only", () => {
+    render(
+      <SaveAlert
+        error={null}
+        conflict={null}
+        missingPath={null}
+        readOnlyName="locked.md"
+        onResolve={() => {}}
+        onRestore={() => {}}
+        onDismiss={() => {}}
+      />,
+    )
+
+    expect(screen.getByText(/“locked.md” is read-only/i)).toBeTruthy()
+    expect(screen.getByText(/cannot be saved/i)).toBeTruthy()
+  })
+
+  it("prefers a real failure over the read-only note", () => {
+    render(
+      <SaveAlert
+        error="Error: something else broke"
+        conflict={null}
+        missingPath={null}
+        readOnlyName="locked.md"
+        onResolve={() => {}}
+        onRestore={() => {}}
+        onDismiss={() => {}}
+      />,
+    )
+
+    expect(screen.getByText(/something else broke/i)).toBeTruthy()
+    expect(screen.queryByText(/is read-only/i)).toBeNull()
+  })
 })

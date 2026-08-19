@@ -201,6 +201,7 @@ export function App() {
         error={workspace.error}
         conflict={workspace.conflict}
         missingPath={workspace.missingPath}
+        readOnlyName={activeDocument?.readOnly ? activeDocument.name : null}
         busy={workspace.saveIssueBusy}
         onResolve={(choice) => void workspace.resolveConflict(choice)}
         onRestore={() => void workspace.restoreDocument()}
