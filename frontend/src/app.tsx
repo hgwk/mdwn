@@ -199,6 +199,7 @@ export function App() {
 
       <SaveAlert
         error={workspace.error}
+        actionError={workspace.actionError}
         conflict={workspace.conflict}
         missingPath={workspace.missingPath}
         readOnlyName={activeDocument?.readOnly ? activeDocument.name : null}

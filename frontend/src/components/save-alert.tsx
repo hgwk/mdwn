@@ -5,6 +5,9 @@ import type { Conflict } from "@/hooks/use-workspace"
 
 interface SaveAlertProps {
   error: string | null
+  /** Why a requested action did not happen. A failing save already owns the
+      banner, so a refusal that follows from it would otherwise be invisible. */
+  actionError?: string | null
   conflict: Conflict | null
   missingPath: string | null
   readOnlyName?: string | null
@@ -17,8 +20,9 @@ interface SaveAlertProps {
 /** A failed save used to leave nothing on screen but the word "Save failed".
     This says what happened and, when the file moved under us, offers the two
     ways out instead of leaving the edit stranded in memory. */
-export function SaveAlert({ error, conflict, missingPath, readOnlyName, busy = false, onResolve, onRestore, onDismiss }: SaveAlertProps) {
-  if (!error && !conflict && !missingPath && !readOnlyName) return null
+export function SaveAlert({ error, actionError, conflict, missingPath, readOnlyName, busy = false, onResolve, onRestore, onDismiss }: SaveAlertProps) {
+  if (!error && !actionError && !conflict && !missingPath && !readOnlyName) return null
+  const refusal = actionError && actionError !== error ? actionError : null
 
   // Nothing has gone wrong yet - this is a standing note, so it does not wear
   // the destructive marker a failure does.
@@ -62,7 +66,10 @@ export function SaveAlert({ error, conflict, missingPath, readOnlyName, busy = f
         </>
       ) : (
         <>
-          <span className="min-w-0 flex-1 text-destructive">{error?.replace(/^Error:\s*/, "")}</span>
+          <span className="min-w-0 flex-1 text-destructive">
+            {error?.replace(/^Error:\s*/, "")}
+            {refusal && <span className="block text-muted-foreground">{refusal.replace(/^Error:\s*/, "")}</span>}
+          </span>
           <Button size="icon-xs" variant="ghost" aria-label="Dismiss" onClick={onDismiss}>
             <X />
           </Button>

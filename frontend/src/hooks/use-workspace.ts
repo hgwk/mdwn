@@ -155,8 +155,14 @@ export function useWorkspace() {
   }, [sessions.replaceDocuments, setSnapshot])
   const duplicateDocument = useCallback(async (path: string) => {
     try {
-      // Duplicate reads the file, so the buffer has to be on disk first.
-      if (!(await sessions.settleMatching((entry) => entry.path === path))) return
+      // Duplicate reads the file, so the buffer has to be on disk first. When it
+      // cannot get there - a read-only file, a vanished one - copying would
+      // produce the bytes from before the edit, so say so rather than dropping
+      // the request without a word.
+      if (!(await sessions.settleMatching((entry) => entry.path === path))) {
+        setOperationError(`“${pathName(path)}” could not be saved, so it was not duplicated.`)
+        return
+      }
       const document = await DuplicateDocument(path)
       if (snapshotRef.current) setSnapshot(await ReopenWorkspace(snapshotRef.current.path))
       sessions.replaceDocuments((current) => [...current, { ...document, dirty: false }])
@@ -263,6 +269,9 @@ export function useWorkspace() {
     // hide a failure in another open document - background autosave keeps
     // retrying them, and the messages name their file.
     error: (activePath ? sessions.saveFailures[activePath] : undefined) ?? sessions.saveErrors[0] ?? operationError,
+    // Kept separate so a refusal that follows from a failing save is still
+    // reported: the save failure owns the banner's first line.
+    actionError: operationError,
     unsavedAction,
     resolvingUnsaved,
     resolveUnsavedAction,

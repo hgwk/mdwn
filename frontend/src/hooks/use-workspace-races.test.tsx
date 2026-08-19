@@ -225,3 +225,20 @@ describe("reopening the remembered workspace", () => {
     expect(localStorage.getItem("mdwn.recent-workspace")).toBe("/Volumes/backup/notes")
   })
 })
+
+describe("an action refused because the document cannot be saved", () => {
+  beforeEach(resetBindings)
+
+  it("says the duplicate did not happen instead of doing nothing", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    bindings.SaveDocument.mockRejectedValue(new Error('"note.md" is read-only'))
+    await act(async () => { view.result.current.updateDocument(document.path, "cannot be written") })
+
+    await act(async () => { await view.result.current.duplicateDocument(document.path) })
+
+    expect(bindings.DuplicateDocument).not.toHaveBeenCalled()
+    await waitFor(() => expect(view.result.current.actionError).toMatch(/not duplicated/i))
+  })
+})

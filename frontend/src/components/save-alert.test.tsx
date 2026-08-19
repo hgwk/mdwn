@@ -85,4 +85,37 @@ describe("SaveAlert", () => {
     expect(screen.getByText(/something else broke/i)).toBeTruthy()
     expect(screen.queryByText(/is read-only/i)).toBeNull()
   })
+
+  it("shows why an action was refused alongside the failure that caused it", () => {
+    render(
+      <SaveAlert
+        error='"locked.md" is read-only'
+        actionError='“locked.md” could not be saved, so it was not duplicated.'
+        conflict={null}
+        missingPath={null}
+        onResolve={() => {}}
+        onRestore={() => {}}
+        onDismiss={() => {}}
+      />,
+    )
+
+    expect(screen.getByText(/is read-only/i)).toBeTruthy()
+    expect(screen.getByText(/was not duplicated/i)).toBeTruthy()
+  })
+
+  it("does not repeat the same sentence twice", () => {
+    render(
+      <SaveAlert
+        error='"locked.md" is read-only'
+        actionError='"locked.md" is read-only'
+        conflict={null}
+        missingPath={null}
+        onResolve={() => {}}
+        onRestore={() => {}}
+        onDismiss={() => {}}
+      />,
+    )
+
+    expect(screen.getAllByText(/is read-only/i)).toHaveLength(1)
+  })
 })
