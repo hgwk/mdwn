@@ -21,6 +21,12 @@ type GuardedAction = {
 
 export class ActionCancelled extends Error {}
 
+/** A second guarded action was requested while one was still awaiting an
+    answer. Distinct from a cancellation so callers can tell the reader why
+    nothing happened instead of dropping the request, which is a type rather
+    than a message so the distinction cannot rot. */
+export class ActionBusy extends ActionCancelled {}
+
 export function useUnsavedGuard(sessions: Sessions) {
   const [unsavedAction, setUnsavedAction] = useState<UnsavedAction | null>(null)
   const [resolvingUnsaved, setResolvingUnsaved] = useState(false)
@@ -35,7 +41,7 @@ export function useUnsavedGuard(sessions: Sessions) {
     const affectedDocuments = sessions.documentsRef.current.filter(affected)
     const dirty = affectedDocuments.filter((document) => document.dirty)
     if (!dirty.length) return run()
-    if (guardedAction.current) return Promise.reject(new ActionCancelled("another action is awaiting confirmation"))
+    if (guardedAction.current) return Promise.reject(new ActionBusy("another action is awaiting confirmation"))
     setUnsavedAction({ ...action, documentNames: dirty.map((document) => document.name) })
     return new Promise<T>((resolve, reject) => {
       guardedAction.current = {

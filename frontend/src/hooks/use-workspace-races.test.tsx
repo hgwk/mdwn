@@ -315,3 +315,38 @@ describe("discarding after autosave has already written", () => {
     expect(bindings.TrashEntry).not.toHaveBeenCalled()
   })
 })
+
+describe("a quit requested while another prompt is open", () => {
+  beforeEach(resetBindings)
+
+  it("says why it did not happen", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    await act(async () => { view.result.current.updateDocument(document.path, "dirty") })
+
+    // A trash confirmation is waiting for an answer.
+    act(() => { void view.result.current.trashEntry(document.path).catch(() => undefined) })
+    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
+
+    // Clicking the window's close button lands here, and used to vanish.
+    await act(async () => { await view.result.current.quitApplication() })
+
+    await waitFor(() => expect(view.result.current.actionError).toMatch(/open prompt/i))
+    expect(bindings.QuitApplication).not.toHaveBeenCalled()
+  })
+
+  it("stays quiet when the reader cancels the quit prompt itself", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    await act(async () => { view.result.current.updateDocument(document.path, "dirty") })
+
+    act(() => { void view.result.current.quitApplication() })
+    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
+    await act(async () => { await view.result.current.resolveUnsavedAction("cancel") })
+
+    expect(view.result.current.actionError).toBeNull()
+  })
+})

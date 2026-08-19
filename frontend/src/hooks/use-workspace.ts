@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ChooseFinderIcon, CreateDocument, CreateFolder, DuplicateDocument, MoveEntry, OpenFile, OpenWorkspace, QuitApplication, ReadDocument, RenameEntry, ReopenWorkspace, ResetFinderIcon, SetFinderLabel, TrashEntry } from "../../wailsjs/go/main/App"
 import { useDocumentSessions } from "@/hooks/use-document-sessions"
-import { ActionCancelled, useUnsavedGuard } from "@/hooks/use-unsaved-guard"
+import { ActionBusy, ActionCancelled, useUnsavedGuard } from "@/hooks/use-unsaved-guard"
 import { isSameOrDescendant, pathName, remapPath } from "@/lib/remap-path"
 import type { RenameResult, WorkspaceSnapshot } from "@/types"
 export type { Conflict } from "@/hooks/use-document-sessions"
@@ -266,7 +266,12 @@ export function useWorkspace() {
     { title: "Save changes before quitting?", description: "Unsaved changes will otherwise be discarded." },
     () => true,
     async () => QuitApplication(),
-  ).catch((cause) => { if (!(cause instanceof ActionCancelled)) setOperationError(String(cause)) }), [runGuarded])
+  ).catch((cause) => {
+    // Closing the window lands here. A quit dropped because another prompt is
+    // still waiting used to leave the reader clicking with nothing happening.
+    if (cause instanceof ActionBusy) setOperationError("Answer the open prompt before quitting.")
+    else if (!(cause instanceof ActionCancelled)) setOperationError(String(cause))
+  }), [runGuarded])
 
   const dismissError = useCallback(() => {
     setOperationError(null)
