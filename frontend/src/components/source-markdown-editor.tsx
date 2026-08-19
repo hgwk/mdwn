@@ -1,10 +1,11 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands"
 import { markdown } from "@codemirror/lang-markdown"
-import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language"
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
 import { searchKeymap } from "@codemirror/search"
 import { EditorState } from "@codemirror/state"
 import { EditorView, keymap } from "@codemirror/view"
 import { GFM } from "@lezer/markdown"
+import { tags } from "@lezer/highlight"
 import { useEffect, useRef } from "react"
 
 interface SourceMarkdownEditorProps {
@@ -27,7 +28,7 @@ export function SourceMarkdownEditor({ content, onChange }: SourceMarkdownEditor
         extensions: [
           markdown({ extensions: [GFM] }),
           history(),
-          syntaxHighlighting(defaultHighlightStyle),
+          syntaxHighlighting(inkHighlightStyle),
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
           EditorState.tabSize.of(2),
           EditorView.lineWrapping,
@@ -54,6 +55,20 @@ export function SourceMarkdownEditor({ content, onChange }: SourceMarkdownEditor
 
   return <div ref={host} className="min-h-0 flex-1 overflow-hidden" />
 }
+
+/** CodeMirror's stock palette is full of blues and purples. The workspace is
+    monotone, so Markdown punctuation recedes and only links carry weight. */
+const inkHighlightStyle = HighlightStyle.define([
+  { tag: tags.processingInstruction, color: "color-mix(in oklch, var(--muted-foreground) 72%, transparent)" },
+  { tag: tags.contentSeparator, color: "var(--muted-foreground)" },
+  { tag: tags.meta, color: "var(--muted-foreground)" },
+  { tag: tags.url, color: "var(--muted-foreground)" },
+  { tag: tags.link, color: "var(--foreground)", textDecoration: "underline", textUnderlineOffset: "3px" },
+  { tag: tags.heading, fontWeight: "650" },
+  { tag: tags.strong, fontWeight: "650" },
+  { tag: tags.emphasis, fontStyle: "italic" },
+  { tag: tags.strikethrough, textDecoration: "line-through" },
+])
 
 const sourceTheme = EditorView.theme({
   "&": { height: "100%", background: "transparent" },
