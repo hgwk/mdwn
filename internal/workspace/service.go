@@ -21,6 +21,12 @@ var ErrRecreated = fmt.Errorf("%w: a file exists there again", ErrConflict)
 var ErrMissing = errors.New("is no longer on disk")
 var ErrReadOnly = errors.New("is read-only")
 
+// ErrLocked reports that another program holds the file. Waiting for it
+// indefinitely would strand the document: the pending save is reused for every
+// later attempt, and closing, duplicating, renaming, moving and trashing all
+// settle the buffer first, so they would wait on it too.
+var ErrLocked = errors.New("is open in another program")
+
 // ErrWorkspaceMissing separates a folder that is gone, which the caller should
 // forget, from one that is merely unreachable right now - an unmounted drive or
 // a sleeping share - which it should keep.

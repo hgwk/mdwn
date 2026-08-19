@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 type saveSource struct {
@@ -14,6 +15,11 @@ type saveSource struct {
 	content     []byte
 	metadataKey string
 }
+
+// How long a save waits for another program to let go of the file. Long enough
+// for a neighbouring editor's own save to finish, short enough that the
+// interface does not appear to hang.
+const lockWait = time.Second
 
 func (s *Service) Save(path, content, expectedVersion string) (document Document, err error) {
 	resolved, err := s.resolveMarkdown(path)
@@ -166,7 +172,7 @@ func sanitizedSaveError(err error, resolved string) error {
 	// banner can be showing a failure that belongs to a document other than the
 	// one on screen.
 	name := filepath.Base(resolved)
-	for _, sentinel := range []error{ErrRecreated, ErrConflict, ErrMissing, ErrReadOnly} {
+	for _, sentinel := range []error{ErrRecreated, ErrConflict, ErrMissing, ErrReadOnly, ErrLocked} {
 		if errors.Is(err, sentinel) {
 			return fmt.Errorf("%q %w", name, sentinel)
 		}

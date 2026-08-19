@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAtomicCommitRollsBackAChangeMadeAfterCandidateCreation(t *testing.T) {
@@ -240,5 +241,52 @@ func TestRestoreRefusalSaysAFileExistsAgain(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "note.md") {
 		t.Fatalf("does not name the document: %v", err)
+	}
+}
+
+// A blocking lock turns one stuck program into a document MDWN can never save
+// again: the pending save is reused for every later attempt, and everything
+// that settles the buffer first waits on it.
+func TestSaveGivesUpWhenAnotherProgramHoldsTheFile(t *testing.T) {
+	root := resolvedTempDir(t)
+	path := filepath.Join(root, "note.md")
+	if err := os.WriteFile(path, []byte("# Note\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	document, err := service.Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	holder, err := os.OpenFile(path, os.O_RDWR, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Close()
+	if err := lockForSave(holder); err != nil {
+		t.Fatal(err)
+	}
+	defer unlockForSave(holder)
+
+	done := make(chan error, 1)
+	go func() {
+		_, saveErr := service.Save(path, "edited", document.Version)
+		done <- saveErr
+	}()
+
+	select {
+	case saveErr := <-done:
+		if !errors.Is(saveErr, ErrLocked) {
+			t.Fatalf("expected a refusal naming the holder, got: %v", saveErr)
+		}
+		if !strings.Contains(saveErr.Error(), "note.md") {
+			t.Fatalf("does not name the document: %v", saveErr)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the save never returned - a held lock stalls it forever")
 	}
 }
