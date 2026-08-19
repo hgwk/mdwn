@@ -27,3 +27,23 @@ Run `gofmt -w app.go main.go internal/workspace/*.go`, `go test ./...`,
 `go vet ./...`, `go test -race ./internal/workspace`,
 `npm --prefix frontend test`, `npm --prefix frontend run build`, and `wails build`
 before completion.
+
+## Checking behaviour in the running app
+
+`wails dev` also serves the app at `http://localhost:34115` with the Go
+bindings live, which is the only practical way to drive the interface: the
+native window cannot be scripted without accessibility permission.
+
+Two things about that harness decide whether a result means anything.
+
+The native window and the browser tab are separate frontends over one Go
+backend. They share no React state, and `EventsEmit` reaches both. A test
+that emits a Wails event is therefore exercising two independent frontends,
+and the one you are not looking at may act on it - a quit request emitted
+from the tab has been observed quitting the app because the native window
+had nothing pending. Read such results with that in mind.
+
+Paths guarded by an unsaved-changes prompt are unreachable by scripted
+steps, because autosave settles the buffer within 800ms and a menu takes
+longer than that. Open a document whose file is read-only instead: the save
+keeps failing, so the buffer stays dirty for as long as the check needs.
