@@ -12,6 +12,7 @@ import (
 
 var ErrConflict = errors.New("document changed on disk")
 var ErrMissing = errors.New("document is no longer on disk")
+var ErrReadOnly = errors.New("read-only")
 
 type Service struct {
 	root      string

@@ -283,7 +283,10 @@ export function useWorkspace() {
     snapshot,
     activePath,
     busy,
-    error: sessions.saveErrors[0] ?? operationError,
+    // Prefer the failure that belongs to the document being read, but never
+    // hide a failure in another open document - background autosave keeps
+    // retrying them, and the messages name their file.
+    error: (activePath ? sessions.saveFailures[activePath] : undefined) ?? sessions.saveErrors[0] ?? operationError,
     unsavedAction,
     resolveUnsavedAction,
     dismissError,

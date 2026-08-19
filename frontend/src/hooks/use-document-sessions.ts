@@ -23,6 +23,7 @@ export function useDocumentSessions() {
   const [conflict, setConflict] = useState<Conflict | null>(null)
   const [missingPath, setMissingPath] = useState<string | null>(null)
   const [saveErrors, setSaveErrors] = useState<string[]>([])
+  const [saveFailures, setSaveFailures] = useState<Record<string, string>>({})
   const documentsRef = useRef<DocumentSession[]>([])
   const savingPaths = useRef(new Set<string>())
   const failures = useRef(new Map<string, string>())
@@ -41,6 +42,7 @@ export function useDocumentSessions() {
     else if (documentsRef.current.some((document) => document.dirty)) setSaveState("Edited")
     else setSaveState("Saved")
     setSaveErrors([...failures.current.values()])
+    setSaveFailures(Object.fromEntries(failures.current))
   }, [])
 
   const setDocuments = useCallback((next: DocumentSession[]) => {
@@ -189,6 +191,7 @@ export function useDocumentSessions() {
     saveOnce,
     saveState,
     saveErrors,
+    saveFailures,
     dismissSaveErrors,
     conflict,
     resolveConflict,

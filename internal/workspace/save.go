@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -35,16 +36,22 @@ func (s *Service) Save(path, content, expectedVersion string) (Document, error) 
 		return Document{}, ErrMissing
 	}
 
+	// An atomic rename only needs a writable directory, so it would happily
+	// replace a file the reader marked read-only. Honour the mark instead.
+	if source != nil && source.info.Mode().Perm()&0o200 == 0 {
+		return Document{}, fmt.Errorf("%q is %w", filepath.Base(resolved), ErrReadOnly)
+	}
+
 	temporary, err := writeSaveCandidate(resolved, content, source)
 	if err != nil {
-		return Document{}, err
+		return Document{}, saveRefusal(err, resolved)
 	}
 	defer os.Remove(temporary)
 	if err = verifySaveSource(resolved, source); err != nil {
 		return Document{}, err
 	}
 	if err = os.Rename(temporary, resolved); err != nil {
-		return Document{}, err
+		return Document{}, saveRefusal(err, resolved)
 	}
 	if err = syncDirectory(filepath.Dir(resolved)); err != nil {
 		return Document{}, err
@@ -134,4 +141,13 @@ func syncDirectory(path string) error {
 	}
 	defer directory.Close()
 	return directory.Sync()
+}
+
+// saveRefusal keeps the temporary file MDWN writes behind an atomic save out
+// of anything the reader sees, and says what to do about a locked file.
+func saveRefusal(err error, resolved string) error {
+	if errors.Is(err, os.ErrPermission) {
+		return fmt.Errorf("%q cannot be written here", filepath.Base(resolved))
+	}
+	return err
 }
