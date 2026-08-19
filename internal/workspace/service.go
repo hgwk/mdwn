@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 var ErrConflict = errors.New("changed on disk since it was opened")
@@ -37,6 +38,13 @@ var ErrWorkspaceMissing = errors.New("workspace folder is missing")
 // banner - which is why it needs to be one recognisable phrase and not any
 // error that happens to contain the word "cancel".
 var ErrSelectionCancelled = errors.New("selection cancelled")
+
+// ErrNotUTF8 refuses a file MDWN cannot carry without damaging it. A document's
+// bytes reach the reader as a JSON string, and encoding/json replaces anything
+// that is not valid UTF-8 with U+FFFD, so the original byte is gone before the
+// editor ever sees it and the first autosave writes the replacement over the
+// file. Refusing to open it is what keeps those bytes intact.
+var ErrNotUTF8 = errors.New("is not UTF-8 text, so it cannot be opened without changing the file")
 
 type Service struct {
 	root      string
@@ -109,6 +117,9 @@ func (s *Service) Read(path string) (Document, error) {
 	data, err := io.ReadAll(file)
 	if err != nil {
 		return Document{}, err
+	}
+	if !utf8.Valid(data) {
+		return Document{}, fmt.Errorf("%q %w", filepath.Base(resolved), ErrNotUTF8)
 	}
 	document := documentFrom(resolved, data)
 	// Saving replaces the file through an atomic rename, which the file's own
