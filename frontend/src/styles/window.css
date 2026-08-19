@@ -1,0 +1,6 @@
+/* The macOS window has no title bar of its own, so the top strip of chrome
+   has to be draggable while the controls inside it stay clickable. */
+.drag-region { --wails-draggable: drag; }
+.drag-region button, .drag-region input, .drag-region a,
+.drag-region [role="tab"], .drag-region [role="separator"] { --wails-draggable: no-drag; }
+.mdwn-sidebar, .mdwn-sidebar button { font-size: 10px; }

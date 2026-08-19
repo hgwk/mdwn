@@ -195,6 +195,26 @@ export namespace workspace {
 		    return a;
 		}
 	}
+	export class TrashSupport {
+	    supported: boolean;
+	    platform: string;
+	    displayName: string;
+	    recoverable: boolean;
+	    reason?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TrashSupport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.supported = source["supported"];
+	        this.platform = source["platform"];
+	        this.displayName = source["displayName"];
+	        this.recoverable = source["recoverable"];
+	        this.reason = source["reason"];
+	    }
+	}
 
 }
 

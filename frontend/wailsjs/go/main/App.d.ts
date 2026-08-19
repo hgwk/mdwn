@@ -18,6 +18,8 @@ export function OpenFile(arg1:string):Promise<workspace.OpenedFile>;
 
 export function OpenWorkspace():Promise<workspace.Snapshot>;
 
+export function QuitApplication():Promise<void>;
+
 export function ReadDocument(arg1:string):Promise<workspace.Document>;
 
 export function RenameEntry(arg1:string,arg2:string):Promise<workspace.RenameResult>;
@@ -31,3 +33,5 @@ export function SaveDocument(arg1:string,arg2:string,arg3:string):Promise<worksp
 export function SetFinderLabel(arg1:string,arg2:number):Promise<workspace.Snapshot>;
 
 export function TrashEntry(arg1:string):Promise<workspace.TrashResult>;
+
+export function TrashSupport():Promise<workspace.TrashSupport>;

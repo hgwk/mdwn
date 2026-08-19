@@ -6,8 +6,8 @@ source of truth.
 
 ## Product boundary
 
-MDWN provides a file tree, document tabs, direct Markdown editing, and a live
-preview surface. It does not introduce a vault format, database, account,
+MDWN provides a file tree, document tabs, direct Markdown editing, and a
+read-only formatted preview. It does not introduce a vault format, database, account,
 sync service, backlink graph, or plugin platform.
 
 ## Stack
@@ -16,10 +16,9 @@ sync service, backlink graph, or plugin platform.
 - React and TypeScript for the interface.
 - CodeMirror 6 for the default, literal Markdown source editor with no hidden
   syntax or coordinate-changing decorations.
-- Milkdown with CommonMark and GFM presets for the optional formatted view.
+- Milkdown with CommonMark and GFM presets for the optional read-only formatted view.
 - shadcn/ui preset `buFz1vc` for design tokens and UI primitives.
-- IBM Plex Sans for the interface and documents, and Plex Mono for code,
-  tables, and status labels.
+- IBM Plex Sans for the interface and documents, and Plex Mono for source code.
 
 Wails 2 is intentional: Wails 3 is still beta as of this repository's
 creation. Services under `internal/` do not depend on Wails so a later shell
@@ -39,6 +38,8 @@ Verification:
 ```sh
 gofmt -w app.go main.go internal/workspace/*.go
 go test ./...
+go vet ./...
+go test -race ./internal/workspace
 npm --prefix frontend test
 npm --prefix frontend run build
 wails build
@@ -78,7 +79,7 @@ items are never overwritten.
 Drag a file or folder onto another folder to move it, or drop it on the Files
 section to move it to the workspace root. The header has separate controls for
 new documents and new folders. Destructive actions always require confirmation
-and move entries to the macOS Trash instead of deleting them permanently.
+and are shown only when the operating system provides a recoverable Trash.
 
 On macOS, **Assign Color** in the row context menu reads and writes the Finder
 label through the native file resource API. The same color appears as the row's
@@ -99,7 +100,7 @@ MDWN follows platform conventions (`Command` on macOS, `Control` elsewhere):
 - `Cmd/Ctrl+S`: save
 - `Cmd/Ctrl+Shift+D`: duplicate the current document
 - `Cmd/Ctrl+W`: close the current tab
-- `Cmd/Ctrl+Shift+M`: switch between Markdown source and formatted view
+- `Cmd/Ctrl+Shift+M`: switch between Markdown source and formatted preview
 - `Cmd/Ctrl+\`: toggle the sidebar
 - `Cmd/Ctrl+Q`: quit on macOS
 - Standard undo, redo, cut, copy, paste, select-all, and find shortcuts work in
@@ -107,7 +108,7 @@ MDWN follows platform conventions (`Command` on macOS, `Control` elsewhere):
 
 MDWN opens in source mode by default, so Markdown markers remain visible. The
 view button in the window header switches the same editor area to Milkdown's
-formatted CommonMark/GFM view; the selected mode is remembered.
+read-only formatted CommonMark/GFM preview; the selected mode is remembered.
 
 Holding Command by itself for 350ms shows a compact guide containing the
 currently supported shortcuts; releasing Command dismisses it.

@@ -6,15 +6,17 @@ import type { Conflict } from "@/hooks/use-workspace"
 interface SaveAlertProps {
   error: string | null
   conflict: Conflict | null
+  missingPath: string | null
   onResolve: (choice: "keepMine" | "useDisk") => void
+  onRestore: () => void
   onDismiss: () => void
 }
 
 /** A failed save used to leave nothing on screen but the word "Save failed".
     This says what happened and, when the file moved under us, offers the two
     ways out instead of leaving the edit stranded in memory. */
-export function SaveAlert({ error, conflict, onResolve, onDismiss }: SaveAlertProps) {
-  if (!error && !conflict) return null
+export function SaveAlert({ error, conflict, missingPath, onResolve, onRestore, onDismiss }: SaveAlertProps) {
+  if (!error && !conflict && !missingPath) return null
 
   return (
     <div
@@ -22,7 +24,16 @@ export function SaveAlert({ error, conflict, onResolve, onDismiss }: SaveAlertPr
       className="flex shrink-0 items-center gap-3 border-b bg-muted px-4 py-2 text-[11px] leading-5"
     >
       <span aria-hidden className="size-1.5 shrink-0 bg-destructive" />
-      {conflict ? (
+      {missingPath ? (
+        <>
+          <span className="min-w-0 flex-1">
+            This file is no longer on disk. Your edit is the only copy left.
+          </span>
+          <Button size="xs" variant="outline" onClick={onRestore}>
+            Save it again
+          </Button>
+        </>
+      ) : conflict ? (
         <>
           <span className="min-w-0 flex-1">
             This file changed on disk since you opened it. Saving now would overwrite the other change.

@@ -34,6 +34,10 @@ export function OpenWorkspace() {
   return window['go']['main']['App']['OpenWorkspace']();
 }
 
+export function QuitApplication() {
+  return window['go']['main']['App']['QuitApplication']();
+}
+
 export function ReadDocument(arg1) {
   return window['go']['main']['App']['ReadDocument'](arg1);
 }
@@ -60,4 +64,8 @@ export function SetFinderLabel(arg1, arg2) {
 
 export function TrashEntry(arg1) {
   return window['go']['main']['App']['TrashEntry'](arg1);
+}
+
+export function TrashSupport() {
+  return window['go']['main']['App']['TrashSupport']();
 }

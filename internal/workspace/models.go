@@ -39,3 +39,11 @@ type TrashResult struct {
 	Path      string   `json:"path"`
 	IsDir     bool     `json:"isDir"`
 }
+
+type TrashSupport struct {
+	Supported   bool   `json:"supported"`
+	Platform    string `json:"platform"`
+	DisplayName string `json:"displayName"`
+	Recoverable bool   `json:"recoverable"`
+	Reason      string `json:"reason,omitempty"`
+}

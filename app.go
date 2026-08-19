@@ -15,6 +15,29 @@ type App struct {
 	workspace  *workspace.Service
 	launchMu   sync.Mutex
 	launchPath string
+	quitMu     sync.Mutex
+	allowQuit  bool
+}
+
+func (a *App) beforeClose(ctx context.Context) bool {
+	a.quitMu.Lock()
+	allowed := a.allowQuit
+	a.quitMu.Unlock()
+	if allowed {
+		return false
+	}
+	runtime.EventsEmit(ctx, "mdwn:before-close")
+	return true
+}
+
+// QuitApplication is called only after the frontend has saved or explicitly
+// discarded every dirty buffer. The native close callback then lets this one
+// quit request through.
+func (a *App) QuitApplication() {
+	a.quitMu.Lock()
+	a.allowQuit = true
+	a.quitMu.Unlock()
+	runtime.Quit(a.ctx)
 }
 
 func NewApp() *App {
@@ -59,7 +82,9 @@ func (a *App) OpenWorkspace() (workspace.Snapshot, error) {
 	if path == "" {
 		return workspace.Snapshot{}, errors.New("folder selection cancelled")
 	}
-	return a.workspace.Open(path)
+	// Selecting a folder must not mutate the active backend workspace before
+	// the frontend has resolved any unsaved-document prompt.
+	return workspace.NewService().Open(path)
 }
 
 func (a *App) ReopenWorkspace(path string) (workspace.Snapshot, error) {
@@ -67,7 +92,9 @@ func (a *App) ReopenWorkspace(path string) (workspace.Snapshot, error) {
 }
 
 func (a *App) OpenFile(path string) (workspace.OpenedFile, error) {
-	return a.workspace.OpenFile(path)
+	// Finder can request a file while dirty documents are open. Inspect it with
+	// a temporary service; the frontend activates its workspace after consent.
+	return workspace.NewService().OpenFile(path)
 }
 
 func (a *App) ReadDocument(path string) (workspace.Document, error) {
@@ -100,6 +127,10 @@ func (a *App) MoveEntry(path, targetFolder string) (workspace.RenameResult, erro
 
 func (a *App) TrashEntry(path string) (workspace.TrashResult, error) {
 	return a.workspace.Trash(path)
+}
+
+func (a *App) TrashSupport() workspace.TrashSupport {
+	return a.workspace.TrashSupport()
 }
 
 func (a *App) SetFinderLabel(path string, label int) (workspace.Snapshot, error) {

@@ -21,6 +21,8 @@ interface WorkspaceSidebarProps {
   onSetLabel: (path: string, label: number) => void
   onChooseIcon: (path: string) => void
   onResetIcon: (path: string) => void
+  trashSupported: boolean
+  trashDisplayName: string
   onResizeStart: (event: React.PointerEvent) => void
   onResizeBy: (delta: number) => void
 }
@@ -52,6 +54,8 @@ export function WorkspaceSidebar({
   onSetLabel,
   onChooseIcon,
   onResetIcon,
+  trashSupported,
+  trashDisplayName,
   onResizeStart,
   onResizeBy,
 }: WorkspaceSidebarProps) {
@@ -66,13 +70,13 @@ export function WorkspaceSidebar({
       <div className="flex min-h-0 flex-1 flex-col">
         <SectionLabel>Favorites</SectionLabel>
         {favorites.length > 0 ? (
-          <FileTree entries={favorites} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onTrash={onTrash} onMove={onMove} onSetLabel={onSetLabel} onChooseIcon={onChooseIcon} onResetIcon={onResetIcon} ariaLabel="Favorite files and folders" />
+          <FileTree entries={favorites} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onTrash={onTrash} onMove={onMove} onSetLabel={onSetLabel} onChooseIcon={onChooseIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} ariaLabel="Favorite files and folders" />
         ) : (
           <p className="px-4 pb-4 leading-5 text-muted-foreground">Star a file or folder to keep it here.</p>
         )}
         <Separator />
         <SectionLabel>Files</SectionLabel>
-        <FileTree entries={snapshot.tree} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onTrash={onTrash} onMove={onMove} onSetLabel={onSetLabel} onChooseIcon={onChooseIcon} onResetIcon={onResetIcon} rootDropPath={snapshot.path} ariaLabel="Workspace files" grow />
+        <FileTree entries={snapshot.tree} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onTrash={onTrash} onMove={onMove} onSetLabel={onSetLabel} onChooseIcon={onChooseIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} rootDropPath={snapshot.path} ariaLabel="Workspace files" grow />
       </div>
       <Separator />
       <footer className="flex h-10 shrink-0 items-center justify-between ps-4 pe-2">

@@ -14,6 +14,7 @@ import { ShortcutGuide } from "@/components/shortcut-guide"
 import { RenameEntryDialog } from "@/components/rename-entry-dialog"
 import { TabBar } from "@/components/tab-bar"
 import { TrashEntryDialog } from "@/components/trash-entry-dialog"
+import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
@@ -23,11 +24,13 @@ import { useEditorMode } from "@/hooks/use-editor-mode"
 import { useCommandGuide } from "@/hooks/use-command-guide"
 import { useSidebarWidth } from "@/hooks/use-sidebar-width"
 import { useWorkspace } from "@/hooks/use-workspace"
+import { useTrashSupport } from "@/hooks/use-trash-support"
 import { trafficLightInset } from "@/lib/platform"
 import type { WorkspaceEntry } from "@/types"
 
 export function App() {
   const workspace = useWorkspace()
+  const trashSupport = useTrashSupport()
   const { mode, cycleTheme } = useTheme()
   const favorites = useFavorites(workspace.snapshot?.path ?? null)
   const editorMode = useEditorMode()
@@ -60,9 +63,13 @@ export function App() {
       if (path) await workspace.openFile(path)
     }
     const unsubscribeFileOpen = EventsOn("mdwn:file-open", () => void openPendingFile())
+    const unsubscribeBeforeClose = EventsOn("mdwn:before-close", () => void workspace.quitApplication())
     void openPendingFile()
-    return unsubscribeFileOpen
-  }, [workspace.openFile])
+    return () => {
+      unsubscribeFileOpen()
+      unsubscribeBeforeClose()
+    }
+  }, [workspace.openFile, workspace.quitApplication])
 
   useEffect(() => {
     const runCommand = (command: string) => {
@@ -176,10 +183,10 @@ export function App() {
           <TooltipContent side="bottom">{sidebarOpen ? "Hide the sidebar" : "Show the sidebar"}</TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={editorMode.mode === "source" ? "Show formatted view" : "Show Markdown source"} onClick={editorMode.toggle} />}>
+          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={editorMode.mode === "source" ? "Show formatted preview" : "Show Markdown source"} onClick={editorMode.toggle} />}>
             {editorMode.mode === "source" ? <BookOpenText /> : <Code2 />}
           </TooltipTrigger>
-          <TooltipContent side="bottom">{editorMode.mode === "source" ? "Formatted view" : "Markdown source"} · ⇧⌘M</TooltipContent>
+          <TooltipContent side="bottom">{editorMode.mode === "source" ? "Formatted preview" : "Markdown source"} · ⇧⌘M</TooltipContent>
         </Tooltip>
         <TabBar
           documents={workspace.documents}
@@ -193,7 +200,9 @@ export function App() {
       <SaveAlert
         error={workspace.error}
         conflict={workspace.conflict}
+        missingPath={workspace.missingPath}
         onResolve={(choice) => void workspace.resolveConflict(choice)}
+        onRestore={() => void workspace.restoreDocument()}
         onDismiss={workspace.dismissError}
       />
 
@@ -217,6 +226,8 @@ export function App() {
             onSetLabel={workspace.setFinderLabel}
             onChooseIcon={workspace.chooseFinderIcon}
             onResetIcon={workspace.resetFinderIcon}
+            trashSupported={trashSupport.supported}
+            trashDisplayName={trashSupport.displayName}
             onResizeStart={sidebar.beginResize}
             onResizeBy={sidebar.adjust}
           />
@@ -262,8 +273,11 @@ export function App() {
           const result = await workspace.trashEntry(path)
           favorites.remove(result)
         }}
+        displayName={trashSupport.displayName}
+        recoverable={trashSupport.recoverable}
       />
       <ShortcutGuide visible={commandGuideVisible} />
+      <UnsavedChangesDialog action={workspace.unsavedAction} onResolve={(choice) => void workspace.resolveUnsavedAction(choice)} />
     </main>
   )
 }

@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-import { editorViewCtx, serializerCtx } from "@milkdown/kit/core"
 import { describe, expect, it } from "vitest"
 
-import { createMarkdownEditor } from "@/editor/create-editor"
+import { createMarkdownPreview } from "@/editor/create-editor"
 
 /** MDWN's product boundary: the bytes on disk are the source of truth, so
     opening a file and editing it must not reformat the parts you did not
@@ -10,8 +9,11 @@ import { createMarkdownEditor } from "@/editor/create-editor"
 async function roundTrip(source: string) {
   const root = document.createElement("div")
   document.body.append(root)
-  const editor = await createMarkdownEditor(root, source, () => {})
-  return editor.action((ctx) => ctx.get(serializerCtx)(ctx.get(editorViewCtx).state.doc))
+  const preview = await createMarkdownPreview(root, source)
+  const canonicalSource = preview.source
+  await preview.destroy()
+  root.remove()
+  return canonicalSource
 }
 
 describe("markdown round-trip fidelity", () => {

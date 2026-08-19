@@ -146,7 +146,7 @@ func TestRenameDoesNotOverwrite(t *testing.T) {
 	}
 }
 
-func TestOpenSkipsDependencyDirectories(t *testing.T) {
+func TestOpenIncludesMarkdownInConventionallyNamedDirectories(t *testing.T) {
 	root := t.TempDir()
 	mustWrite(t, filepath.Join(root, "note.md"), "# Note\n")
 	mustWrite(t, filepath.Join(root, "node_modules", "pkg", "README.md"), "# Dep\n")
@@ -156,13 +156,11 @@ func TestOpenSkipsDependencyDirectories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, entry := range snapshot.Tree {
-		if entry.Name == "node_modules" || entry.Name == "vendor" {
-			t.Fatalf("dependency directory was scanned: %#v", snapshot.Tree)
-		}
-	}
-	if len(snapshot.Tree) != 1 || snapshot.Tree[0].Name != "note.md" {
+	if len(snapshot.Tree) != 3 || snapshot.Tree[0].Name != "node_modules" || snapshot.Tree[1].Name != "vendor" || snapshot.Tree[2].Name != "note.md" {
 		t.Fatalf("unexpected tree: %#v", snapshot.Tree)
+	}
+	if snapshot.Tree[0].Children[0].Children[0].Name != "README.md" || snapshot.Tree[1].Children[0].Children[0].Name != "README.md" {
+		t.Fatalf("markdown inside named folders must stay visible: %#v", snapshot.Tree)
 	}
 }
 
@@ -242,5 +240,50 @@ func TestCreateReportsAnExistingDocumentPlainly(t *testing.T) {
 	}
 	if err.Error() != `"note.md" already exists` {
 		t.Fatalf("the reader should not see a raw filesystem error, got: %v", err)
+	}
+}
+
+func TestSaveReportsAVanishedFileDistinctly(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "note.md")
+	mustWrite(t, path, "# Note\n")
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	document, err := service.Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = service.Save(path, "edited in memory", document.Version)
+
+	if !errors.Is(err, ErrMissing) {
+		t.Fatalf("a deleted file should be recoverable, not a raw error: %v", err)
+	}
+}
+
+func TestSaveWithoutAnExpectedVersionRestoresADeletedFile(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "note.md")
+	mustWrite(t, path, "# Note\n")
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := service.Save(path, "edited in memory", ""); err != nil {
+		t.Fatalf("the buffer is the only surviving copy: %v", err)
+	}
+
+	after, err := os.ReadFile(path)
+	if err != nil || string(after) != "edited in memory" {
+		t.Fatalf("file not restored: %v %q", err, string(after))
 	}
 }

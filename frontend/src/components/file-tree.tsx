@@ -18,6 +18,8 @@ interface FileTreeProps {
   onSetLabel: (path: string, label: number) => void
   onChooseIcon: (path: string) => void
   onResetIcon: (path: string) => void
+  trashSupported: boolean
+  trashDisplayName: string
   rootDropPath?: string
   ariaLabel?: string
   grow?: boolean
@@ -45,7 +47,7 @@ export function FileTree(props: FileTreeProps) {
   )
 }
 
-type RowActions = Pick<FileTreeProps, "onOpen" | "onToggleFavorite" | "onRename" | "onTrash" | "onMove" | "onSetLabel" | "onChooseIcon" | "onResetIcon">
+type RowActions = Pick<FileTreeProps, "onOpen" | "onToggleFavorite" | "onRename" | "onTrash" | "onMove" | "onSetLabel" | "onChooseIcon" | "onResetIcon" | "trashSupported" | "trashDisplayName">
 
 function FileRow({ entry, active, favorite, depth, ...actions }: RowActions & { entry: WorkspaceEntry; active: boolean; favorite: boolean; depth: number }) {
   const color = finderLabelColor(entry.label)
@@ -106,7 +108,7 @@ function EntryContextMenu({ entry, favorite, children, ...actions }: RowActions 
         )}
         <ContextMenuSeparator />
         <ContextMenuItem onClick={() => actions.onRename(entry)}><Pencil />Rename…</ContextMenuItem>
-        <ContextMenuItem variant="destructive" onClick={() => actions.onTrash(entry)}><Trash2 />Move to Trash…</ContextMenuItem>
+        {actions.trashSupported && <ContextMenuItem variant="destructive" onClick={() => actions.onTrash(entry)}><Trash2 />Move to {actions.trashDisplayName}…</ContextMenuItem>}
       </ContextMenuContent>
     </ContextMenu>
   )

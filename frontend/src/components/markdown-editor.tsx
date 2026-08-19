@@ -1,10 +1,8 @@
-import { type Editor, editorViewCtx } from "@milkdown/kit/core"
-import { replaceAll } from "@milkdown/kit/utils"
 import { useEffect, useRef } from "react"
 
-import { createMarkdownEditor } from "@/editor/create-editor"
-import type { EditorMode } from "@/hooks/use-editor-mode"
 import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
+import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
+import type { EditorMode } from "@/hooks/use-editor-mode"
 
 import "@milkdown/kit/prose/view/style/prosemirror.css"
 
@@ -16,50 +14,45 @@ interface MarkdownEditorProps {
 
 export function MarkdownEditor({ content, onChange, mode }: MarkdownEditorProps) {
   if (mode === "source") return <SourceMarkdownEditor content={content} onChange={onChange} />
-  return <FormattedMarkdownEditor content={content} onChange={onChange} />
+  return <FormattedMarkdownPreview content={content} />
 }
 
-function FormattedMarkdownEditor({ content, onChange }: Omit<MarkdownEditorProps, "mode">) {
+/**
+ * Formatted mode is intentionally read-only. Milkdown normalizes Markdown
+ * when serializing, while CodeMirror keeps the literal file bytes. Editing is
+ * therefore confined to source mode and this component only mirrors content.
+ */
+function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "content">) {
   const host = useRef<HTMLDivElement>(null)
-  const editorRef = useRef<Editor | null>(null)
-  const shownRef = useRef(content)
-  const onChangeRef = useRef(onChange)
-  onChangeRef.current = onChange
+  const previewRef = useRef<MarkdownPreview | null>(null)
+  const latestContentRef = useRef(content)
+  latestContentRef.current = content
 
   useEffect(() => {
     if (!host.current) return
     let disposed = false
-    let editor: Editor | null = null
+    let preview: MarkdownPreview | null = null
 
-    void createMarkdownEditor(host.current, content, (markdown) => {
-      shownRef.current = markdown
-      onChangeRef.current(markdown)
+    void createMarkdownPreview(host.current, content).then((instance) => {
+      if (disposed) {
+        void instance.destroy()
+        return
+      }
+
+      preview = instance
+      previewRef.current = instance
+      instance.update(latestContentRef.current)
     })
-      .then((instance) => {
-        if (disposed) {
-          void instance.destroy()
-          return
-        }
-        editor = instance
-        editorRef.current = instance
-        instance.action((ctx) => ctx.get(editorViewCtx).focus())
-      })
 
     return () => {
       disposed = true
-      editorRef.current = null
-      if (editor) void editor.destroy()
+      previewRef.current = null
+      if (preview) void preview.destroy()
     }
   }, [])
 
-  // Content can be replaced from outside the editor - resolving a save
-  // conflict in favour of the file on disk is the case that matters. Without
-  // this the stale buffer stays on screen and the next keystroke writes it
-  // straight back over the file.
   useEffect(() => {
-    if (content === shownRef.current) return
-    shownRef.current = content
-    editorRef.current?.action(replaceAll(content))
+    previewRef.current?.update(content)
   }, [content])
 
   return <div ref={host} className="milkdown-editor min-h-0 flex-1 overflow-y-auto" />

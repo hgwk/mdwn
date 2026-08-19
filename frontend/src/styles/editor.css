@@ -1,0 +1,23 @@
+/* Milkdown renders the read-only preview; CodeMirror remains the sole editor. */
+.milkdown-editor .milkdown { min-height: 100%; }
+.milkdown-editor .ProseMirror { box-sizing: border-box; width: min(100%, 46rem); min-height: 100%; margin: 0 auto; padding: 72px 56px clamp(140px, 42vh, 520px); color: var(--foreground); font-family: var(--font-sans); font-size: 1rem; line-height: 1.75; caret-color: var(--foreground); outline: none; }
+.milkdown-editor .ProseMirror ::selection { background: color-mix(in oklch, var(--foreground) 16%, transparent); }
+.milkdown-editor .ProseMirror h1, .milkdown-editor .ProseMirror h2, .milkdown-editor .ProseMirror h3, .milkdown-editor .ProseMirror h4, .milkdown-editor .ProseMirror h5, .milkdown-editor .ProseMirror h6 { font-weight: 650; letter-spacing: -0.02em; }
+.milkdown-editor .ProseMirror h1 { margin: 2rem 0 0.4rem; font-size: 1.95rem; line-height: 1.25; }
+.milkdown-editor .ProseMirror h2 { margin: 1.75rem 0 0.3rem; font-size: 1.45rem; line-height: 1.35; }
+.milkdown-editor .ProseMirror h3 { margin: 1.4rem 0 0.25rem; font-size: 1.18rem; line-height: 1.45; }
+.milkdown-editor .ProseMirror h4, .milkdown-editor .ProseMirror h5, .milkdown-editor .ProseMirror h6 { margin: 1.1rem 0 0.2rem; font-size: 1rem; }
+.milkdown-editor .ProseMirror p { margin: 0.65rem 0; }
+.milkdown-editor .ProseMirror ul, .milkdown-editor .ProseMirror ol { margin: 0.65rem 0; padding-left: 1.5rem; }
+.milkdown-editor .ProseMirror li > p { margin: 0; }
+.milkdown-editor .ProseMirror blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 2px solid var(--border); color: var(--muted-foreground); }
+.milkdown-editor .ProseMirror a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.milkdown-editor .ProseMirror code { padding: 0.15em 0.35em; background: var(--muted); font-family: var(--font-mono); font-size: 0.875em; }
+.milkdown-editor .ProseMirror pre { overflow-x: auto; padding: 1rem; background: var(--muted); font-family: var(--font-mono); font-size: 0.875rem; }
+.milkdown-editor .ProseMirror pre code { padding: 0; background: transparent; }
+.milkdown-editor .ProseMirror table { display: table; width: 100%; margin: 1rem 0; border-collapse: collapse; table-layout: auto; font-size: 0.9rem; }
+.milkdown-editor .ProseMirror th, .milkdown-editor .ProseMirror td { min-width: 5rem; padding: 0.5rem 0.7rem; border: 1px solid var(--border); vertical-align: top; }
+.milkdown-editor .ProseMirror th { background: var(--muted); font-weight: 600; text-align: left; }
+.milkdown-editor .ProseMirror .selectedCell::after { background: color-mix(in oklch, var(--foreground) 10%, transparent); }
+.milkdown-editor .ProseMirror img { max-width: 100%; height: auto; }
+.milkdown-editor .ProseMirror hr { margin: 1.5rem 0; border: 0; border-top: 1px solid var(--border); }

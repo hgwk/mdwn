@@ -11,9 +11,11 @@ import (
 )
 
 var ErrConflict = errors.New("document changed on disk")
+var ErrMissing = errors.New("document is no longer on disk")
 
 type Service struct {
 	root      string
+	rootReal  string
 	trashRoot string
 }
 
@@ -23,6 +25,10 @@ func NewService() *Service {
 
 func (s *Service) Open(path string) (Snapshot, error) {
 	root, err := filepath.Abs(path)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	realRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -39,6 +45,7 @@ func (s *Service) Open(path string) (Snapshot, error) {
 		return Snapshot{}, err
 	}
 	s.root = root
+	s.rootReal = realRoot
 	return Snapshot{Name: filepath.Base(root), Path: root, Tree: tree}, nil
 }
 
@@ -69,52 +76,15 @@ func (s *Service) Read(path string) (Document, error) {
 	return documentFrom(resolved, data), nil
 }
 
-func (s *Service) Save(path, content, expectedVersion string) (Document, error) {
-	resolved, err := s.resolveMarkdown(path)
-	if err != nil {
-		return Document{}, err
-	}
-	current, err := os.ReadFile(resolved)
-	if err != nil {
-		return Document{}, err
-	}
-	if expectedVersion != "" && versionOf(current) != expectedVersion {
-		return Document{}, ErrConflict
-	}
-
-	temporary, err := os.CreateTemp(filepath.Dir(resolved), ".mdwn-save-*")
-	if err != nil {
-		return Document{}, err
-	}
-	temporaryPath := temporary.Name()
-	defer os.Remove(temporaryPath)
-	if _, err = temporary.WriteString(content); err != nil {
-		temporary.Close()
-		return Document{}, err
-	}
-	if err = temporary.Sync(); err != nil {
-		temporary.Close()
-		return Document{}, err
-	}
-	if err = temporary.Close(); err != nil {
-		return Document{}, err
-	}
-	if err = os.Rename(temporaryPath, resolved); err != nil {
-		return Document{}, err
-	}
-	return documentFrom(resolved, []byte(content)), nil
-}
-
 func (s *Service) Create(parent, name string) (Document, error) {
+	name, err := validName(name)
+	if err != nil {
+		return Document{}, err
+	}
 	// Only a Markdown suffix counts as an extension. "2026-08-19.notes" is a
 	// name with a dot in it, not a file type.
 	if !isMarkdown(name) {
 		name += ".md"
-	}
-	// The tree hides dot-leading entries, so creating one would hand back a
-	// document the reader can never find again.
-	if strings.HasPrefix(filepath.Base(name), ".") {
-		return Document{}, errors.New("names starting with a dot are hidden and cannot be created here")
 	}
 	path, err := s.resolveMarkdown(filepath.Join(parent, name))
 	if err != nil {
@@ -148,15 +118,47 @@ func (s *Service) resolveWithinRoot(path string) (string, error) {
 	if s.root == "" {
 		return "", errors.New("no workspace is open")
 	}
-	resolved, err := filepath.Abs(path)
+	resolved, err := canonicalPath(path)
 	if err != nil {
 		return "", err
 	}
-	relative, err := filepath.Rel(s.root, resolved)
+	relative, err := filepath.Rel(s.rootReal, resolved)
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return "", errors.New("path is outside the workspace")
 	}
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	requestedRelative, requestedErr := filepath.Rel(s.root, absolute)
+	if requestedErr == nil && requestedRelative == relative {
+		// Preserve the caller-visible spelling when only an ancestor of the
+		// workspace (for example macOS /var -> /private/var) is a symlink.
+		return absolute, nil
+	}
 	return resolved, nil
+}
+
+// canonicalPath resolves every existing path component. A missing final
+// component is allowed for exclusive creates, but its parent must exist so a
+// symlink cannot redirect the create outside the workspace.
+func canonicalPath(path string) (string, error) {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	resolved, err := filepath.EvalSymlinks(absolute)
+	if err == nil {
+		return resolved, nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	parent, parentErr := filepath.EvalSymlinks(filepath.Dir(absolute))
+	if parentErr != nil {
+		return "", parentErr
+	}
+	return filepath.Join(parent, filepath.Base(absolute)), nil
 }
 
 func documentFrom(path string, content []byte) Document {
@@ -172,13 +174,6 @@ func isMarkdown(path string) bool {
 	return extension == ".md" || extension == ".markdown"
 }
 
-// Dependency trees are enormous and never hold the user's own writing, so the
-// workspace scan does not descend into them.
-var skippedDirectories = map[string]struct{}{
-	"node_modules": {},
-	"vendor":       {},
-}
-
 func scanDirectory(root, directory string) ([]Entry, error) {
 	dirEntries, err := os.ReadDir(directory)
 	if err != nil {
@@ -187,9 +182,6 @@ func scanDirectory(root, directory string) ([]Entry, error) {
 	entries := make([]Entry, 0, len(dirEntries))
 	for _, item := range dirEntries {
 		if strings.HasPrefix(item.Name(), ".") {
-			continue
-		}
-		if _, skipped := skippedDirectories[item.Name()]; skipped && item.IsDir() {
 			continue
 		}
 		path := filepath.Join(directory, item.Name())

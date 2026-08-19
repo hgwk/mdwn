@@ -30,6 +30,7 @@ func main() {
 		},
 		BackgroundColour: &options.RGBA{R: 247, G: 246, B: 243, A: 1},
 		OnStartup:        app.startup,
+		OnBeforeClose:    app.beforeClose,
 		Menu:             applicationMenu(app),
 		Mac: &macoptions.Options{
 			OnFileOpen: app.handleFileOpen,

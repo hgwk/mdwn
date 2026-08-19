@@ -14,8 +14,8 @@ sync, backlinks, graph, or plugin system without explicit approval.
   `internal/`; keep Wails-specific calls at the application boundary.
 - UI behavior belongs in React and TypeScript under `frontend/src/`.
 - CodeMirror owns literal Markdown source editing and must not hide syntax or
-  add coordinate-changing decorations. Milkdown owns the optional formatted
-  CommonMark/GFM view. Do not add a hand-written hybrid live-preview layer.
+  add coordinate-changing decorations. Milkdown owns the optional read-only
+  CommonMark/GFM preview. Do not add a hand-written hybrid live-preview layer.
 - Design tokens and primitives come from the shadcn preset recorded in
   `frontend/components.json`. Do not duplicate those tokens elsewhere.
 - Keep normal hand-written source files at or below 300 lines, following the
@@ -24,5 +24,6 @@ sync, backlinks, graph, or plugin system without explicit approval.
 ## Verification
 
 Run `gofmt -w app.go main.go internal/workspace/*.go`, `go test ./...`,
-`npm --prefix frontend test`, `npm --prefix frontend run build`, and
-`wails build` before completion.
+`go vet ./...`, `go test -race ./internal/workspace`,
+`npm --prefix frontend test`, `npm --prefix frontend run build`, and `wails build`
+before completion.

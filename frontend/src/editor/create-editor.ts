@@ -1,21 +1,55 @@
-import { defaultValueCtx, Editor, rootCtx } from "@milkdown/kit/core"
-import { history } from "@milkdown/kit/plugin/history"
-import { listener, listenerCtx } from "@milkdown/kit/plugin/listener"
+import { defaultValueCtx, Editor, editorViewCtx, editorViewOptionsCtx, rootAttrsCtx, rootCtx } from "@milkdown/kit/core"
 import { commonmark } from "@milkdown/kit/preset/commonmark"
 import { gfm } from "@milkdown/kit/preset/gfm"
+import { replaceAll } from "@milkdown/kit/utils"
 
-export function createMarkdownEditor(root: HTMLElement, content: string, onChange: (markdown: string) => void) {
-  return Editor.make()
+/**
+ * A rendered Markdown view. `source` is deliberately kept outside Milkdown's
+ * document model: its serializer normalizes valid Markdown (list markers,
+ * hard breaks, spacing), so it must never become MDWN's file buffer.
+ */
+export interface MarkdownPreview {
+  readonly source: string
+  update: (source: string) => void
+  destroy: () => Promise<void>
+}
+
+export async function createMarkdownPreview(root: HTMLElement, initialSource: string): Promise<MarkdownPreview> {
+  let source = initialSource
+  const editor = await Editor.make()
     .config((ctx) => {
       ctx.set(rootCtx, root)
-      ctx.set(defaultValueCtx, content)
-      ctx.get(listenerCtx).markdownUpdated((_ctx, markdown, previous) => {
-        if (markdown !== previous) onChange(markdown)
+      ctx.set(rootAttrsCtx, { "aria-label": "Formatted Markdown preview" })
+      ctx.set(defaultValueCtx, initialSource)
+      ctx.set(editorViewOptionsCtx, {
+        editable: () => false,
+        attributes: {
+          "aria-readonly": "true",
+          role: "document",
+        },
       })
     })
     .use(commonmark)
     .use(gfm)
-    .use(history)
-    .use(listener)
     .create()
+
+  editor.action((ctx) => {
+    const view = ctx.get(editorViewCtx)
+    view.dom.setAttribute("role", "document")
+    view.dom.setAttribute("aria-readonly", "true")
+  })
+
+  return {
+    get source() {
+      return source
+    },
+    update(nextSource) {
+      if (nextSource === source) return
+      source = nextSource
+      editor.action(replaceAll(nextSource))
+    },
+    destroy: async () => {
+      await editor.destroy()
+    },
+  }
 }

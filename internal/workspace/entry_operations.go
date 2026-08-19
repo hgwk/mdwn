@@ -33,15 +33,26 @@ func (s *Service) Duplicate(path string) (Document, error) {
 			return Document{}, createErr
 		}
 		if _, createErr = file.Write(content); createErr != nil {
-			file.Close()
-			os.Remove(candidate)
-			return Document{}, createErr
+			return Document{}, discardDuplicate(file, candidate, createErr)
 		}
 		if createErr = file.Close(); createErr != nil {
-			return Document{}, createErr
+			return Document{}, discardDuplicate(nil, candidate, createErr)
 		}
 		return documentFrom(candidate, content), nil
 	}
+}
+
+func discardDuplicate(file *os.File, path string, cause error) error {
+	var cleanupErrors []error
+	if file != nil {
+		if err := file.Close(); err != nil {
+			cleanupErrors = append(cleanupErrors, fmt.Errorf("close partial duplicate: %w", err))
+		}
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		cleanupErrors = append(cleanupErrors, fmt.Errorf("remove partial duplicate: %w", err))
+	}
+	return errors.Join(append([]error{cause}, cleanupErrors...)...)
 }
 
 func (s *Service) Rename(path, requestedName string) (RenameResult, error) {
@@ -109,23 +120,46 @@ func (s *Service) Trash(path string) (TrashResult, error) {
 	if err != nil {
 		return TrashResult{}, err
 	}
-	trash := s.trashRoot
-	if trash == "" {
-		home, homeErr := os.UserHomeDir()
-		if homeErr != nil {
-			return TrashResult{}, homeErr
-		}
-		trash = filepath.Join(home, ".Trash")
+	if s.trashRoot != "" {
+		err = moveToConfiguredTrash(resolved, s.trashRoot)
+	} else {
+		err = moveToSystemTrash(resolved)
 	}
-	if stat, statErr := os.Stat(trash); statErr != nil || !stat.IsDir() {
-		return TrashResult{}, errors.New("macOS Trash is unavailable")
-	}
-	destination := availableTrashPath(trash, filepath.Base(resolved))
-	if err = os.Rename(resolved, destination); err != nil {
-		return TrashResult{}, fmt.Errorf("move to Trash: %w", err)
+	if err != nil {
+		return TrashResult{}, err
 	}
 	snapshot, err := s.Open(s.root)
 	return TrashResult{Workspace: snapshot, Path: resolved, IsDir: info.IsDir()}, err
+}
+
+func (s *Service) TrashSupport() TrashSupport {
+	if s.trashRoot != "" {
+		return TrashSupport{Supported: true, Platform: "test", DisplayName: "Trash", Recoverable: true}
+	}
+	return systemTrashSupport()
+}
+
+func moveToConfiguredTrash(source, trash string) error {
+	if stat, err := os.Stat(trash); err != nil || !stat.IsDir() {
+		return errors.New("configured Trash is unavailable")
+	}
+	name := filepath.Base(source)
+	extension := filepath.Ext(name)
+	stem := strings.TrimSuffix(name, extension)
+	for index := 0; ; index++ {
+		candidate := filepath.Join(trash, name)
+		if index > 0 {
+			candidate = filepath.Join(trash, fmt.Sprintf("%s %d%s", stem, index, extension))
+		}
+		err := renameNoReplace(source, candidate)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("move to configured Trash: %w", err)
+		}
+		return nil
+	}
 }
 
 func (s *Service) SetFinderLabel(path string, label int) (Snapshot, error) {
@@ -193,13 +227,10 @@ func (s *Service) moveResolved(source, destination string, isDir bool) (RenameRe
 		snapshot, err := s.Open(s.root)
 		return RenameResult{Workspace: snapshot, OldPath: source, NewPath: destination, IsDir: isDir}, err
 	}
-	if _, err := os.Stat(destination); !errors.Is(err, os.ErrNotExist) {
-		if err == nil {
+	if err := renameNoReplace(source, destination); err != nil {
+		if errors.Is(err, os.ErrExist) {
 			return RenameResult{}, errors.New("an item with that name already exists")
 		}
-		return RenameResult{}, err
-	}
-	if err := os.Rename(source, destination); err != nil {
 		return RenameResult{}, err
 	}
 	snapshot, err := s.Open(s.root)
@@ -212,18 +243,4 @@ func validName(requested string) (string, error) {
 		return "", errors.New("name must be one visible file or folder name")
 	}
 	return name, nil
-}
-
-func availableTrashPath(trash, name string) string {
-	extension := filepath.Ext(name)
-	stem := strings.TrimSuffix(name, extension)
-	for index := 0; ; index++ {
-		candidate := filepath.Join(trash, name)
-		if index > 0 {
-			candidate = filepath.Join(trash, fmt.Sprintf("%s %d%s", stem, index, extension))
-		}
-		if _, err := os.Stat(candidate); errors.Is(err, os.ErrNotExist) {
-			return candidate
-		}
-	}
 }

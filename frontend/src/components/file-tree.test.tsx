@@ -25,6 +25,8 @@ describe("FileTree", () => {
         onSetLabel={() => {}}
         onChooseIcon={() => {}}
         onResetIcon={() => {}}
+        trashSupported={true}
+        trashDisplayName="Trash"
       />,
     )
 
