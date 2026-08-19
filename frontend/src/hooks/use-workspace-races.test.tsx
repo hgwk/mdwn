@@ -161,7 +161,7 @@ describe("acting on a document while an edit is still settling", () => {
     bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false })
 
     act(() => {
-      void view.result.current.trashEntry(document.path)
+      void view.result.current.trashEntry(document.path).catch(() => undefined)
       view.result.current.updateDocument(document.path, "landed late")
     })
 
@@ -278,7 +278,7 @@ describe("discarding after autosave has already written", () => {
 
     // Dirty, then ask to trash: the prompt opens and the baseline is captured.
     await act(async () => { view.result.current.updateDocument(document.path, "typed while deciding") })
-    act(() => { void view.result.current.trashEntry(document.path) })
+    act(() => { void view.result.current.trashEntry(document.path).catch(() => undefined) })
     await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
 
     // Autosave lands while the prompt is still open, so the edit is on disk.
@@ -300,7 +300,7 @@ describe("discarding after autosave has already written", () => {
     bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false })
 
     await act(async () => { view.result.current.updateDocument(document.path, "typed while deciding") })
-    act(() => { void view.result.current.trashEntry(document.path) })
+    act(() => { void view.result.current.trashEntry(document.path).catch(() => undefined) })
     await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
 
     bindings.SaveDocument.mockResolvedValue({ ...document, content: "typed while deciding", version: "v2" })

@@ -219,11 +219,17 @@ export function useWorkspace() {
   }, [applyPathChange, sessions.settleMatching])
 
   const trashEntry = useCallback(async (path: string) => {
-    // Trashing asks before it acts, but the editor may not have flushed its
-    // change into state yet, in which case nothing looks dirty and the prompt
-    // is skipped - sending the bytes from before the edit to Trash. Yield once
-    // so the pending edit is visible to the guard.
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    // Trashing asks before it acts, but the editor may not have reported its
+    // change yet, in which case nothing looks dirty, the prompt is skipped and
+    // the bytes from before the edit go to Trash. CodeMirror reads DOM
+    // mutations through an observer rather than synchronously - which is why
+    // this cannot simply read state - so yield across both a frame and a task
+    // to cover either way the observer is scheduled.
+    //
+    // This is the one place left that waits on the editor instead of asking it.
+    // Making it exact needs MarkdownEditor to expose its current text, so an
+    // action can read the buffer rather than wait for it to arrive.
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
     return runGuarded(
     { title: "Save changes before moving to Trash?", description: "Open documents inside this item have unsaved changes." },
     (document) => isSameOrDescendant(document.path, path),
