@@ -10,7 +10,7 @@ describe("SaveAlert", () => {
   it("offers both ways out when the file changed on disk", () => {
     render(
       <SaveAlert
-        error="Error: document changed on disk"
+        error={'Error: "note.md" changed on disk since it was opened'}
         conflict={{ path: "/w/note.md", diskContent: "theirs", diskVersion: "v2" }}
         missingPath={null}
         onResolve={() => {}}
@@ -26,7 +26,7 @@ describe("SaveAlert", () => {
   it("offers to write the buffer back when the file is gone", () => {
     render(
       <SaveAlert
-        error="Error: document is no longer on disk"
+        error={'Error: "note.md" is no longer on disk'}
         conflict={null}
         missingPath="/w/note.md"
         onResolve={() => {}}

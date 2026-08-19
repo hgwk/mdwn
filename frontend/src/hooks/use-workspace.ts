@@ -57,6 +57,7 @@ export function useWorkspace() {
       // Only forget the folder when it is actually gone. An unmounted drive or
       // a sleeping share is temporary, and losing the remembered workspace over
       // it would cost the reader their place for good.
+      // Phrase pinned by internal/workspace/error_contract_test.go.
       if (String(cause).includes("workspace folder is missing")) localStorage.removeItem(recentWorkspaceKey)
       else if (!cancelled) setOperationError(String(cause))
     })

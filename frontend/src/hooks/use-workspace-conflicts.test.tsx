@@ -8,7 +8,7 @@ describe("a document that changed on disk", () => {
   beforeEach(resetBindings)
 
   it("offers the version on disk instead of a bare failure", async () => {
-    bindings.SaveDocument.mockRejectedValue(new Error("document changed on disk"))
+    bindings.SaveDocument.mockRejectedValue(new Error('"note.md" changed on disk since it was opened'))
     const view = await openDocument(useWorkspace)
     bindings.ReadDocument.mockResolvedValue({ ...document, content: "changed elsewhere", version: "v2" })
 
@@ -22,7 +22,7 @@ describe("a document that changed on disk", () => {
   })
 
   it("keeps my version by saving over the file when I choose to", async () => {
-    bindings.SaveDocument.mockRejectedValueOnce(new Error("document changed on disk"))
+    bindings.SaveDocument.mockRejectedValueOnce(new Error('"note.md" changed on disk since it was opened'))
     const view = await openDocument(useWorkspace)
     bindings.ReadDocument.mockResolvedValue({ ...document, content: "changed elsewhere", version: "v2" })
     await act(async () => { await view.result.current.saveDocument(document.path) })
@@ -37,7 +37,7 @@ describe("a document that changed on disk", () => {
   })
 
   it("takes the version on disk and drops my edit when I choose to", async () => {
-    bindings.SaveDocument.mockRejectedValue(new Error("document changed on disk"))
+    bindings.SaveDocument.mockRejectedValue(new Error('"note.md" changed on disk since it was opened'))
     const view = await openDocument(useWorkspace)
     bindings.ReadDocument.mockResolvedValue({ ...document, content: "changed elsewhere", version: "v2" })
     await act(async () => { await view.result.current.saveDocument(document.path) })
@@ -55,13 +55,13 @@ describe("a document deleted while it was open", () => {
   beforeEach(resetBindings)
 
   it("offers to write the buffer back, because it is the only copy left", async () => {
-    bindings.SaveDocument.mockRejectedValueOnce(new Error("document is no longer on disk"))
+    bindings.SaveDocument.mockRejectedValueOnce(new Error('"note.md" is no longer on disk'))
     const view = await openDocument(useWorkspace)
 
     await act(async () => { await view.result.current.saveDocument(document.path) })
     await waitFor(() => expect(view.result.current.missingPath).toBe(document.path))
 
-    bindings.ReadDocument.mockRejectedValue(new Error("document is no longer on disk"))
+    bindings.ReadDocument.mockRejectedValue(new Error('"note.md" is no longer on disk'))
     bindings.SaveDocument.mockResolvedValue({ ...document, content: "edited in memory", version: "v9" })
     await act(async () => { await view.result.current.restoreDocument() })
 
@@ -71,7 +71,7 @@ describe("a document deleted while it was open", () => {
   })
 
   it("does not overwrite a file recreated at the missing path", async () => {
-    bindings.SaveDocument.mockRejectedValueOnce(new Error("document is no longer on disk"))
+    bindings.SaveDocument.mockRejectedValueOnce(new Error('"note.md" is no longer on disk'))
     const view = await openDocument(useWorkspace)
     await act(async () => { await view.result.current.saveDocument(document.path) })
     await waitFor(() => expect(view.result.current.missingPath).toBe(document.path))

@@ -6,6 +6,9 @@ export interface Conflict { path: string; diskContent: string; diskVersion: stri
 export interface PersistedDocument { path: string; content: string; version: string }
 interface DiscardBaseline extends PersistedDocument { localWrites: number }
 
+// These phrases are the only thing connecting a Go refusal to the prompt it
+// should raise here. internal/workspace/error_contract_test.go pins them from
+// the other side; change a phrase in one place and the other test fails.
 const isConflict = (cause: unknown) => String(cause).includes("changed on disk")
 const isMissing = (cause: unknown) => String(cause).includes("no longer on disk")
 const isReadOnly = (cause: unknown) => String(cause).includes("is read-only")
