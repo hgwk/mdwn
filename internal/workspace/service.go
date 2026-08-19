@@ -44,7 +44,9 @@ func (s *Service) Open(path string) (Snapshot, error) {
 		return Snapshot{}, workspaceRefusal(err, root)
 	}
 	if !info.IsDir() {
-		return Snapshot{}, fmt.Errorf("workspace is not a directory: %s", root)
+		// Not transient and never going to become a workspace, so the caller
+		// should forget it exactly as it forgets a folder that is gone.
+		return Snapshot{}, fmt.Errorf("%w: %s is not a folder", ErrWorkspaceMissing, filepath.Base(root))
 	}
 
 	tree, err := scanDirectory(root, root)

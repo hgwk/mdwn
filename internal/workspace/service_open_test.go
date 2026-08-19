@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -122,5 +123,24 @@ func TestOpenDistinguishesAMissingFolderFromAnUnreachableOne(t *testing.T) {
 	}
 	if errors.Is(err, ErrWorkspaceMissing) {
 		t.Fatalf("an unreadable folder is not missing: %v", err)
+	}
+}
+
+// A remembered path that points at a file will never become a workspace, so the
+// caller has to be able to forget it instead of failing on every launch.
+func TestOpenTreatsANonFolderAsSomethingToForget(t *testing.T) {
+	root := resolvedTempDir(t)
+	file := filepath.Join(root, "note.md")
+	if err := os.WriteFile(file, []byte("# n\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := NewService().Open(file)
+
+	if !errors.Is(err, ErrWorkspaceMissing) {
+		t.Fatalf("a file is not a workspace and never will be: %v", err)
+	}
+	if strings.Contains(err.Error(), root) {
+		t.Fatalf("leaks an absolute path: %v", err)
 	}
 }

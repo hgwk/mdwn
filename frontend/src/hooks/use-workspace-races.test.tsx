@@ -203,6 +203,16 @@ describe("reopening the remembered workspace", () => {
     expect(view.result.current.snapshot).toBeNull()
   })
 
+  it("forgets a remembered path that points at a file", async () => {
+    localStorage.setItem("mdwn.recent-workspace", "/w/note.md")
+    bindings.ReopenWorkspace.mockRejectedValue(new Error("workspace folder is missing: note.md is not a folder"))
+
+    renderHook(() => useWorkspace())
+    await act(async () => { await Promise.resolve() })
+
+    await waitFor(() => expect(localStorage.getItem("mdwn.recent-workspace")).toBeNull())
+  })
+
   it("keeps a folder that is only unreachable right now", async () => {
     localStorage.setItem("mdwn.recent-workspace", "/Volumes/backup/notes")
     bindings.ReopenWorkspace.mockRejectedValue(new Error("permission denied"))
