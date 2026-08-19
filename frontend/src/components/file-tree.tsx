@@ -1,5 +1,5 @@
 import { ChevronRight, FileImage, FileText, Folder, Pencil, RotateCcw, Star, StarOff, Tag, Trash2 } from "lucide-react"
-import { useState } from "react"
+import { memo, useState } from "react"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { finderLabelColor, finderLabels } from "@/lib/finder-label"
@@ -30,9 +30,32 @@ const rowBase = "group relative flex h-8 w-full items-center transition-colors f
 
 export function FileTree(props: FileTreeProps) {
   const { entries, depth = 0, grow = false, ariaLabel, rootDropPath, onMove } = props
+  // Spreading every prop onto a row handed it activePath, so changing the
+  // selection re-rendered the whole tree - two thirds of a second in a five
+  // thousand document workspace. A row is given only what it draws, and
+  // memoised, so a selection change touches the two rows that changed.
+  const actions: RowActions = {
+    onOpen: props.onOpen,
+    onToggleFavorite: props.onToggleFavorite,
+    onRename: props.onRename,
+    onTrash: props.onTrash,
+    onMove: props.onMove,
+    onSetLabel: props.onSetLabel,
+    onChooseIcon: props.onChooseIcon,
+    onResetIcon: props.onResetIcon,
+    trashSupported: props.trashSupported,
+    trashDisplayName: props.trashDisplayName,
+  }
   const content = entries.map((entry) => entry.isDir
     ? <Directory key={entry.path} entry={entry} {...props} depth={depth} />
-    : <FileRow key={entry.path} entry={entry} active={props.activePath === entry.path} favorite={props.favoritePaths.has(entry.path)} {...props} depth={depth} />)
+    : <MemoFileRow
+        key={entry.path}
+        entry={entry}
+        active={props.activePath === entry.path}
+        favorite={props.favoritePaths.has(entry.path)}
+        depth={depth}
+        {...actions}
+      />)
 
   if (depth > 0) return <div>{content}</div>
   return (
@@ -64,6 +87,8 @@ function FileRow({ entry, active, favorite, depth, ...actions }: RowActions & { 
     </EntryContextMenu>
   )
 }
+
+const MemoFileRow = memo(FileRow)
 
 function Directory({ entry, activePath, favoritePaths, depth, ...actions }: FileTreeProps & { entry: WorkspaceEntry; depth: number }) {
   const [open, setOpen] = useState(true)

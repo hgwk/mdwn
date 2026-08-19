@@ -1,5 +1,5 @@
 import { BookOpenText, Code2, FolderOpen, FolderPlus, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { ConsumeLaunchPath } from "../wailsjs/go/main/App"
 import { EventsOn, WindowToggleMaximise } from "../wailsjs/runtime/runtime"
@@ -137,6 +137,14 @@ export function App() {
     }
   }, [activeDocument, editorMode, workspace])
 
+  // A new function here on every render defeats the memo on five thousand tree
+  // rows, so the selection change that should touch two rows re-rendered all of
+  // them. Measured at two thirds of a second in a five thousand document
+  // workspace.
+  const moveAndRemapFavourites = useCallback(async (path: string, target: string) => {
+    favorites.remap(await workspace.moveEntry(path, target))
+  }, [favorites.remap, workspace.moveEntry])
+
   if (!workspace.snapshot) {
     return <EmptyWorkspace busy={workspace.busy} error={workspace.error} onOpen={workspace.openWorkspace} />
   }
@@ -235,10 +243,7 @@ export function App() {
             onToggleFavorite={favorites.toggle}
             onRename={setRenamingEntry}
             onTrash={setTrashingEntry}
-            onMove={async (path, target) => {
-              const result = await workspace.moveEntry(path, target)
-              favorites.remap(result)
-            }}
+            onMove={moveAndRemapFavourites}
             onSetLabel={workspace.setFinderLabel}
             onChooseIcon={workspace.chooseFinderIcon}
             onResetIcon={workspace.resetFinderIcon}
