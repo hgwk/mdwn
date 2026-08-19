@@ -7,6 +7,12 @@ import type { RenameResult, WorkspaceSnapshot } from "@/types"
 export type { Conflict } from "@/hooks/use-document-sessions"
 export type { UnsavedAction } from "@/hooks/use-unsaved-guard"
 const recentWorkspaceKey = "mdwn.recent-workspace"
+/** Dismissing a native picker is not a failure, so it is not reported. Matching
+    any message containing "cancel" also hid genuine errors, so this is the one
+    phrase MDWN produces for it - pinned by
+    internal/workspace/error_contract_test.go. */
+const wasDismissed = (cause: unknown) => String(cause).includes("selection cancelled")
+
 export function useWorkspace() {
   const sessions = useDocumentSessions()
   const [snapshot, setSnapshotState] = useState<WorkspaceSnapshot | null>(null)
@@ -42,7 +48,7 @@ export function useWorkspace() {
       )
     } catch (cause) {
       const message = String(cause)
-      if (!(cause instanceof ActionCancelled) && !message.toLowerCase().includes("cancel")) setOperationError(message)
+      if (!(cause instanceof ActionCancelled) && !wasDismissed(cause)) setOperationError(message)
     } finally {
       setBusy(false)
     }
@@ -242,7 +248,7 @@ export function useWorkspace() {
 
   const chooseFinderIcon = useCallback(async (path: string) => {
     try { setSnapshot(await ChooseFinderIcon(path)); setOperationError(null) }
-    catch (cause) { if (!String(cause).toLowerCase().includes("cancel")) setOperationError(String(cause)) }
+    catch (cause) { if (!wasDismissed(cause)) setOperationError(String(cause)) }
   }, [setSnapshot])
 
   const resetFinderIcon = useCallback(async (path: string) => {

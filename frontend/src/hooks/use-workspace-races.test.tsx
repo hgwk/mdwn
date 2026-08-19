@@ -242,3 +242,27 @@ describe("an action refused because the document cannot be saved", () => {
     await waitFor(() => expect(view.result.current.actionError).toMatch(/not duplicated/i))
   })
 })
+
+describe("a picker the reader dismissed", () => {
+  beforeEach(resetBindings)
+
+  it("stays quiet, because nothing went wrong", async () => {
+    bindings.OpenWorkspace.mockRejectedValue(new Error("folder selection cancelled"))
+    const view = renderHook(() => useWorkspace())
+
+    await act(async () => { await view.result.current.openWorkspace() })
+
+    expect(view.result.current.error).toBeNull()
+  })
+
+  it("does not swallow a real failure that mentions cancelling", async () => {
+    // Matching any message containing "cancel" hid genuine errors. Only the
+    // phrase MDWN itself produces for a dismissed picker may be suppressed.
+    bindings.OpenWorkspace.mockRejectedValue(new Error("the copy was cancelled by the filesystem"))
+    const view = renderHook(() => useWorkspace())
+
+    await act(async () => { await view.result.current.openWorkspace() })
+
+    await waitFor(() => expect(view.result.current.error).toMatch(/cancelled by the filesystem/))
+  })
+})

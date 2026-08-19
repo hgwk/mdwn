@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"sync"
 
 	"MDWN/internal/workspace"
@@ -80,7 +80,7 @@ func (a *App) OpenWorkspace() (workspace.Snapshot, error) {
 		return workspace.Snapshot{}, err
 	}
 	if path == "" {
-		return workspace.Snapshot{}, errors.New("folder selection cancelled")
+		return workspace.Snapshot{}, fmt.Errorf("folder %w", workspace.ErrSelectionCancelled)
 	}
 	// Selecting a folder must not mutate the active backend workspace before
 	// the frontend has resolved any unsaved-document prompt.
@@ -146,7 +146,7 @@ func (a *App) ChooseFinderIcon(path string) (workspace.Snapshot, error) {
 		return workspace.Snapshot{}, err
 	}
 	if imagePath == "" {
-		return workspace.Snapshot{}, errors.New("icon selection cancelled")
+		return workspace.Snapshot{}, fmt.Errorf("icon %w", workspace.ErrSelectionCancelled)
 	}
 	return a.workspace.SetFinderIcon(path, imagePath)
 }

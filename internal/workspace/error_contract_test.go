@@ -26,6 +26,11 @@ func TestErrorPhrasesTheFrontendMatchesOn(t *testing.T) {
 			"workspace folder is missing",
 			"use-workspace.ts startup reopen",
 		},
+		"cancelled": {
+			ErrSelectionCancelled,
+			"selection cancelled",
+			"use-workspace.ts openWorkspace and chooseFinderIcon",
+		},
 	}
 
 	for name, term := range contract {

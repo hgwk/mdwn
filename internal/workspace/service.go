@@ -20,6 +20,12 @@ var ErrReadOnly = errors.New("is read-only")
 // a sleeping share - which it should keep.
 var ErrWorkspaceMissing = errors.New("workspace folder is missing")
 
+// ErrSelectionCancelled reports that the reader dismissed a native picker.
+// Nothing went wrong, so the frontend suppresses it rather than showing a
+// banner - which is why it needs to be one recognisable phrase and not any
+// error that happens to contain the word "cancel".
+var ErrSelectionCancelled = errors.New("selection cancelled")
+
 type Service struct {
 	root      string
 	rootReal  string
