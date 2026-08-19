@@ -124,3 +124,34 @@ describe("closing a document whose save fails", () => {
     await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
   })
 })
+
+describe("the read-only flag on an open document", () => {
+  beforeEach(resetBindings)
+
+  it("clears once a save proves the file is writable", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document, readOnly: true })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    expect(view.result.current.documents[0]?.readOnly).toBe(true)
+
+    // The reader unlocked the file in Finder, so the save goes through and the
+    // standing note must stop claiming otherwise.
+    bindings.SaveDocument.mockResolvedValue({ ...document, content: "now writable", version: "v2" })
+    await act(async () => { view.result.current.updateDocument(document.path, "now writable") })
+    await act(async () => { await view.result.current.saveDocument(document.path) })
+
+    expect(view.result.current.documents[0]?.readOnly).toBe(false)
+  })
+
+  it("sets itself when a save is refused as read-only", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document, readOnly: false })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    bindings.SaveDocument.mockRejectedValue(new Error('"note.md" is read-only'))
+
+    await act(async () => { view.result.current.updateDocument(document.path, "locked after opening") })
+    await act(async () => { await view.result.current.saveDocument(document.path) })
+
+    await waitFor(() => expect(view.result.current.documents[0]?.readOnly).toBe(true))
+  })
+})

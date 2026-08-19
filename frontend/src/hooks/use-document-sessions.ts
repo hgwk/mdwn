@@ -8,6 +8,7 @@ interface DiscardBaseline extends PersistedDocument { localWrites: number }
 
 const isConflict = (cause: unknown) => String(cause).includes("changed on disk")
 const isMissing = (cause: unknown) => String(cause).includes("no longer on disk")
+const isReadOnly = (cause: unknown) => String(cause).includes("is read-only")
 
 export function useDocumentSessions() {
   const [documents, setDocumentState] = useState<DocumentSession[]>([])
@@ -97,6 +98,13 @@ export function useDocumentSessions() {
   const recordSaveFailure = useCallback(async (path: string, cause: unknown, isCurrent: () => boolean) => {
     if (!isCurrent()) return
     failures.current.set(path, String(cause))
+    // The standing note is captured when the document opens, so a later change
+    // to the file's own mode has to correct it from the save path.
+    if (isReadOnly(cause)) {
+      replaceDocuments((current) => current.map((document) => document.path === path
+        ? { ...document, readOnly: true }
+        : document))
+    }
     if (isMissing(cause)) setMissingPath(path)
     if (isConflict(cause)) {
       try {
@@ -124,7 +132,7 @@ export function useDocumentSessions() {
         persisted.current.set(path, { path, content: pending.content, version: saved.version })
         localWrites.current.set(path, (localWrites.current.get(path) ?? 0) + 1)
         replaceDocuments((current) => current.map((document) => document.path === path
-          ? { ...document, version: saved.version, dirty: document.content !== pending.content }
+          ? { ...document, version: saved.version, dirty: document.content !== pending.content, readOnly: false }
           : document))
         failures.current.delete(path)
         return true
