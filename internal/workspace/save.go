@@ -162,10 +162,14 @@ func validateDisplacedSource(directory *saveDirectory, name string, source *save
 }
 
 func sanitizedSaveError(err error, resolved string) error {
+	// MDWN's absolute paths stay private, but the document has to be named: the
+	// banner can be showing a failure that belongs to a document other than the
+	// one on screen.
+	name := filepath.Base(resolved)
 	for _, sentinel := range []error{ErrConflict, ErrMissing, ErrReadOnly} {
 		if errors.Is(err, sentinel) {
-			return sentinel
+			return fmt.Errorf("%q %w", name, sentinel)
 		}
 	}
-	return fmt.Errorf("%q cannot be written here", filepath.Base(resolved))
+	return fmt.Errorf("%q cannot be written here", name)
 }

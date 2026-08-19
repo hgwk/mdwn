@@ -11,9 +11,9 @@ import (
 	"strings"
 )
 
-var ErrConflict = errors.New("document changed on disk")
-var ErrMissing = errors.New("document is no longer on disk")
-var ErrReadOnly = errors.New("read-only")
+var ErrConflict = errors.New("changed on disk since it was opened")
+var ErrMissing = errors.New("is no longer on disk")
+var ErrReadOnly = errors.New("is read-only")
 
 // ErrWorkspaceMissing separates a folder that is gone, which the caller should
 // forget, from one that is merely unreachable right now - an unmounted drive or

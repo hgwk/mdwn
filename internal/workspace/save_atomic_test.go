@@ -159,3 +159,59 @@ func assertFileContent(t *testing.T, path, expected string) {
 		t.Fatalf("unexpected content: %v %q", err, content)
 	}
 }
+
+// The banner can show a failure belonging to a document other than the one on
+// screen, so every save refusal has to name its file - while still keeping
+// MDWN's absolute paths to itself.
+func TestSaveRefusalsNameTheirDocument(t *testing.T) {
+	root := resolvedTempDir(t)
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+
+	locked := filepath.Join(root, "locked.md")
+	if err := os.WriteFile(locked, []byte("# a\n"), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	_, readOnlyErr := service.Save(locked, "x", "")
+
+	clashing := filepath.Join(root, "clashing.md")
+	if err := os.WriteFile(clashing, []byte("# a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	opened, err := service.Read(clashing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(clashing, []byte("# changed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, conflictErr := service.Save(clashing, "x", opened.Version)
+
+	gone := filepath.Join(root, "gone.md")
+	if err := os.WriteFile(gone, []byte("# a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	vanishing, err := service.Read(gone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(gone); err != nil {
+		t.Fatal(err)
+	}
+	_, missingErr := service.Save(gone, "x", vanishing.Version)
+
+	for name, err := range map[string]error{"locked.md": readOnlyErr, "clashing.md": conflictErr, "gone.md": missingErr} {
+		if err == nil {
+			t.Errorf("%s: expected a refusal", name)
+			continue
+		}
+		if !strings.Contains(err.Error(), name) {
+			t.Errorf("%s: does not name the document: %v", name, err)
+		}
+		if strings.Contains(err.Error(), root) {
+			t.Errorf("%s: leaks an absolute path: %v", name, err)
+		}
+	}
+}

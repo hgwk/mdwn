@@ -118,4 +118,39 @@ describe("SaveAlert", () => {
 
     expect(screen.getAllByText(/is read-only/i)).toHaveLength(1)
   })
+
+  it("reports a refusal that stands on its own", () => {
+    render(
+      <SaveAlert
+        error={null}
+        actionError="This folder could not be created here."
+        conflict={null}
+        missingPath={null}
+        onResolve={() => {}}
+        onRestore={() => {}}
+        onDismiss={() => {}}
+      />,
+    )
+
+    expect(screen.getByText(/could not be created here/i)).toBeTruthy()
+    // The read-only sentence belongs to a document, and there is none here.
+    expect(screen.queryByText(/is read-only/i)).toBeNull()
+  })
+
+  it("puts a refusal ahead of the standing read-only note", () => {
+    render(
+      <SaveAlert
+        error={null}
+        actionError='“locked.md” could not be saved, so it was not duplicated.'
+        conflict={null}
+        missingPath={null}
+        readOnlyName="locked.md"
+        onResolve={() => {}}
+        onRestore={() => {}}
+        onDismiss={() => {}}
+      />,
+    )
+
+    expect(screen.getByText(/was not duplicated/i)).toBeTruthy()
+  })
 })

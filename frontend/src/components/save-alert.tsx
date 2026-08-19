@@ -23,10 +23,14 @@ interface SaveAlertProps {
 export function SaveAlert({ error, actionError, conflict, missingPath, readOnlyName, busy = false, onResolve, onRestore, onDismiss }: SaveAlertProps) {
   if (!error && !actionError && !conflict && !missingPath && !readOnlyName) return null
   const refusal = actionError && actionError !== error ? actionError : null
+  // Whichever failure there is leads, and a second sentence only appears when
+  // both a cause and a refusal that followed from it are present.
+  const leading = error ?? refusal
+  const following = error && refusal ? refusal : null
 
   // Nothing has gone wrong yet - this is a standing note, so it does not wear
-  // the destructive marker a failure does.
-  if (!error && !conflict && !missingPath) {
+  // the destructive marker a failure does. A real failure outranks it.
+  if (!leading && !conflict && !missingPath) {
     return (
       <div role="status" className="flex shrink-0 items-center gap-3 border-b bg-muted px-4 py-2 text-[11px] leading-5 text-muted-foreground">
         <span aria-hidden className="size-1.5 shrink-0 bg-muted-foreground" />
@@ -67,8 +71,8 @@ export function SaveAlert({ error, actionError, conflict, missingPath, readOnlyN
       ) : (
         <>
           <span className="min-w-0 flex-1 text-destructive">
-            {error?.replace(/^Error:\s*/, "")}
-            {refusal && <span className="block text-muted-foreground">{refusal.replace(/^Error:\s*/, "")}</span>}
+            {leading?.replace(/^Error:\s*/, "")}
+            {following && <span className="block text-muted-foreground">{following.replace(/^Error:\s*/, "")}</span>}
           </span>
           <Button size="icon-xs" variant="ghost" aria-label="Dismiss" onClick={onDismiss}>
             <X />
