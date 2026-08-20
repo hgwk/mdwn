@@ -6,37 +6,51 @@ import { isMac } from "@/lib/platform"
 interface EmptyWorkspaceProps {
   busy: boolean
   error: string | null
+  recentName?: string | null
   onOpen: () => Promise<void>
+  onRetryRecent?: () => Promise<void>
 }
 
 const openShortcut = isMac ? "⌘O" : "Ctrl+O"
 
-export function EmptyWorkspace({ busy, error, onOpen }: EmptyWorkspaceProps) {
+export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent }: EmptyWorkspaceProps) {
   return (
-    <main className="grid h-full place-items-center bg-background text-foreground">
-      <section className="w-full max-w-md px-10">
-        <div className="border-s-2 border-spine ps-5">
-          <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-            Local-first Markdown
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-[-0.02em]">MDWN</h1>
+    <main className="relative h-full overflow-y-auto bg-background text-foreground">
+      {/* A frameless macOS window has no title bar, so the only thing that moves
+          it is a region declaring --wails-draggable: drag. The app header is that
+          region, and it only exists once a workspace is open, which left the very
+          first window a reader sees unable to be moved or double-click zoomed.
+          Overlaid rather than laid out, so the centred content stays centred, and
+          at the header's height so the traffic lights have their usual strip. */}
+      <div aria-hidden className="drag-region absolute inset-x-0 top-0 h-13" />
+      {/* Top-left rather than centred: the spine on this block then reads as
+          the window's own left edge. It starts below the strip so it never
+          collides with the traffic lights sitting in that corner. */}
+      <section className="max-w-md px-10 pt-20">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-[-0.02em]">MDWN</h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
             Open a folder to edit the Markdown documents inside it. The text on disk stays the only copy.
           </p>
         </div>
-        <div className="mt-7 flex items-center gap-3 ps-5">
+        <div className="mt-7 flex items-center gap-3">
           <Button onClick={() => void onOpen()} disabled={busy}>
             <FolderOpen />
             {busy ? "Opening…" : "Open folder"}
           </Button>
+          {recentName && onRetryRecent && (
+            <Button variant="outline" onClick={() => void onRetryRecent()} disabled={busy}>
+              Retry {recentName}
+            </Button>
+          )}
           <span className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
             {openShortcut}
           </span>
         </div>
         {error && (
-          <p className="mt-5 flex items-start gap-2 ps-5 text-xs leading-5 text-destructive">
+          <p role="alert" className="mt-5 flex items-start gap-2 text-xs leading-5 text-destructive">
             <span aria-hidden className="mt-1.5 size-1.5 shrink-0 bg-destructive" />
-            <span>{error}</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{error}</span>
           </p>
         )}
       </section>
