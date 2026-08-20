@@ -65,7 +65,7 @@ describe("the formatted preview while it is being built", () => {
     const frames = installFrameQueue()
     const pending = deferred<ReturnType<typeof preview>>()
     createPreview.mockReturnValue(pending.promise)
-    const view = render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    const view = render(<MarkdownEditor documentPath="/w/preview-1.md" content="# big" onChange={() => {}} mode="formatted" />)
     const host = view.container.querySelector<HTMLElement>(".milkdown-editor")!
     const wrapper = host.parentElement!
 
@@ -88,7 +88,7 @@ describe("the formatted preview while it is being built", () => {
     const frames = installFrameQueue()
     const pending = deferred<never>()
     createPreview.mockReturnValue(pending.promise)
-    render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    render(<MarkdownEditor documentPath="/w/preview-2.md" content="# big" onChange={() => {}} mode="formatted" />)
     act(() => { frames.runNext(); frames.runNext() })
     expect(createPreview).toHaveBeenCalledOnce()
 
@@ -103,7 +103,7 @@ describe("the formatted preview while it is being built", () => {
   it("starts building on a distinct second frame", () => {
     const frames = installFrameQueue()
     createPreview.mockReturnValue(new Promise(() => {}))
-    render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    render(<MarkdownEditor documentPath="/w/preview-3.md" content="# big" onChange={() => {}} mode="formatted" />)
 
     expect(frames.pendingIDs()).toHaveLength(1)
     act(() => { frames.runNext() })
@@ -117,7 +117,7 @@ describe("the formatted preview while it is being built", () => {
   it.each(["first", "second"] as const)("cancels the pending %s frame when unmounted", (frame) => {
     const frames = installFrameQueue()
     createPreview.mockReturnValue(new Promise(() => {}))
-    const view = render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    const view = render(<MarkdownEditor documentPath="/w/preview-3.md" content="# big" onChange={() => {}} mode="formatted" />)
     if (frame === "second") act(() => { frames.runNext() })
     const pending = frames.pendingIDs()[0]
 
@@ -133,7 +133,7 @@ describe("the formatted preview while it is being built", () => {
     const pending = deferred<ReturnType<typeof preview>>()
     const instance = preview()
     createPreview.mockReturnValue(pending.promise)
-    const view = render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    const view = render(<MarkdownEditor documentPath="/w/preview-4.md" content="# big" onChange={() => {}} mode="formatted" />)
     act(() => { frames.runNext(); frames.runNext() })
     view.unmount()
 
@@ -148,8 +148,8 @@ describe("the formatted preview while it is being built", () => {
     const pending = deferred<ReturnType<typeof preview>>()
     const instance = preview("latest value")
     createPreview.mockReturnValue(pending.promise)
-    const view = render(<MarkdownEditor content="stale value" onChange={() => {}} mode="formatted" />)
-    view.rerender(<MarkdownEditor content="latest value" onChange={() => {}} mode="formatted" />)
+    const view = render(<MarkdownEditor documentPath="/w/preview-5.md" content="stale value" onChange={() => {}} mode="formatted" />)
+    view.rerender(<MarkdownEditor documentPath="/w/preview-5.md" content="latest value" onChange={() => {}} mode="formatted" />)
 
     act(() => { frames.runNext(); frames.runNext() })
     expect(createPreview).toHaveBeenCalledWith(expect.any(HTMLElement), "latest value")
@@ -165,16 +165,16 @@ describe("the formatted preview while it is being built", () => {
     const instance = preview("first")
     instance.update.mockImplementation(() => { throw new Error("cannot update") })
     createPreview.mockReturnValue(pending.promise)
-    const view = render(<MarkdownEditor content="first" onChange={() => {}} mode="formatted" />)
+    const view = render(<MarkdownEditor documentPath="/w/preview-6.md" content="first" onChange={() => {}} mode="formatted" />)
     act(() => { frames.runNext(); frames.runNext() })
-    view.rerender(<MarkdownEditor content="newest" onChange={() => {}} mode="formatted" />)
+    view.rerender(<MarkdownEditor documentPath="/w/preview-6.md" content="newest" onChange={() => {}} mode="formatted" />)
 
     pending.resolve(instance)
 
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/could not be opened/i))
     expect(instance.update).toHaveBeenCalledOnce()
     expect(instance.destroy).toHaveBeenCalledOnce()
-    view.rerender(<MarkdownEditor content="later" onChange={() => {}} mode="formatted" />)
+    view.rerender(<MarkdownEditor documentPath="/w/preview-6.md" content="later" onChange={() => {}} mode="formatted" />)
     expect(instance.update).toHaveBeenCalledOnce()
   })
 
@@ -183,7 +183,7 @@ describe("the formatted preview while it is being built", () => {
     ["multibyte", "한".repeat(Math.floor(MAX_FORMATTED_PREVIEW_BYTES / 3) + 1)],
   ])("keeps an oversized %s document out of Milkdown", (_label, content) => {
     const frames = installFrameQueue()
-    const view = render(<MarkdownEditor content={content} onChange={() => {}} mode="formatted" />)
+    const view = render(<MarkdownEditor documentPath="/w/preview-6.md" content={content} onChange={() => {}} mode="formatted" />)
 
     expect(screen.getByRole("status").textContent).toMatch(/too large.*source view/i)
     expect(view.container.querySelector(".milkdown-editor")).toBeNull()
@@ -199,7 +199,7 @@ describe("the formatted preview while it is being built", () => {
   it("gives the preview a focusable, named scroller", async () => {
     const pending = deferred<{ source: string; update: () => void; destroy: () => Promise<void> }>()
     createPreview.mockReturnValue(pending.promise)
-    const view = render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    const view = render(<MarkdownEditor documentPath="/w/preview-7.md" content="# big" onChange={() => {}} mode="formatted" />)
     while (frames.length > 0) frames.shift()!(0)
     pending.resolve({ source: "# big", update: () => {}, destroy: async () => {} })
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull())
@@ -212,7 +212,7 @@ describe("the formatted preview while it is being built", () => {
   it("takes focus when the preview is ready and nothing else holds it", async () => {
     const pending = deferred<{ source: string; update: () => void; destroy: () => Promise<void> }>()
     createPreview.mockReturnValue(pending.promise)
-    const view = render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    const view = render(<MarkdownEditor documentPath="/w/preview-8.md" content="# big" onChange={() => {}} mode="formatted" />)
     while (frames.length > 0) frames.shift()!(0)
     pending.resolve({ source: "# big", update: () => {}, destroy: async () => {} })
 
@@ -225,7 +225,7 @@ describe("the formatted preview while it is being built", () => {
     elsewhere.focus()
     const pending = deferred<{ source: string; update: () => void; destroy: () => Promise<void> }>()
     createPreview.mockReturnValue(pending.promise)
-    render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    render(<MarkdownEditor documentPath="/w/preview-9.md" content="# big" onChange={() => {}} mode="formatted" />)
     while (frames.length > 0) frames.shift()!(0)
     pending.resolve({ source: "# big", update: () => {}, destroy: async () => {} })
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull())

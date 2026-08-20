@@ -1,40 +1,35 @@
-import { BookOpenText, Code2, PanelLeftClose, PanelLeftOpen } from "lucide-react"
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { ConsumeLaunchPath } from "../wailsjs/go/main/App"
 import { EventsOn, WindowToggleMaximise } from "../wailsjs/runtime/runtime"
 
-import { CreateDocumentDialog } from "@/components/create-document-dialog"
-import { CreateFolderDialog } from "@/components/create-folder-dialog"
-import { DocumentPath } from "@/components/document-path"
+import { DocumentFooter } from "@/components/document-footer"
 import { EmptyDocumentPanel } from "@/components/empty-document-panel"
 import { EmptyWorkspace } from "@/components/empty-workspace"
 import { MarkdownEditor } from "@/components/markdown-editor"
+import { OperationAlert } from "@/components/operation-alert"
 import { SaveAlert } from "@/components/save-alert"
-import { SaveIndicator } from "@/components/save-indicator"
 import { ShortcutGuide } from "@/components/shortcut-guide"
-import { RenameEntryDialog } from "@/components/rename-entry-dialog"
 import { DOCUMENT_PANEL_ID, documentTabId, TabBar } from "@/components/tab-bar"
-import { TrashEntryDialog } from "@/components/trash-entry-dialog"
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog"
+import { WorkspaceDialogs } from "@/components/workspace-dialogs"
 import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 import { useTheme } from "@/hooks/use-theme"
 import { useFavorites } from "@/hooks/use-favorites"
 import { useEditorMode } from "@/hooks/use-editor-mode"
 import { useMarkdownLinks } from "@/hooks/use-markdown-links"
+import { useSafeEditorModeToggle } from "@/hooks/use-safe-editor-mode-toggle"
+import { useWorkspaceDialogState } from "@/hooks/use-workspace-dialog-state"
 import { useTrashTarget } from "@/hooks/use-trash-target"
 import { useCommandGuide } from "@/hooks/use-command-guide"
 import { useSidebarWidth } from "@/hooks/use-sidebar-width"
 import { useWorkspace } from "@/hooks/use-workspace"
 import { useTrashSupport } from "@/hooks/use-trash-support"
 import { isMac, trafficLightInset } from "@/lib/platform"
-import { commandForKey, shortcutKeys, shortcuts } from "@/lib/shortcuts"
-import type { WorkspaceEntry } from "@/types"
-
-const toggleSourceKeys = shortcutKeys(shortcuts.find((entry) => entry.command === "toggle-source")!, isMac)
+import { commandForKey } from "@/lib/shortcuts"
 
 export function App() {
   const workspace = useWorkspace()
@@ -45,14 +40,22 @@ export function App() {
   const commandGuideVisible = useCommandGuide()
   const sidebar = useSidebarWidth()
   const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [createOpen, setCreateOpen] = useState(false)
-  const [createFolderOpen, setCreateFolderOpen] = useState(false)
-  const [renamingEntry, setRenamingEntry] = useState<WorkspaceEntry | null>(null)
-  const trashTarget = useTrashTarget(workspace.snapshot?.path, workspace.inspectTrashTarget)
+  const {
+    createOpen, setCreateOpen, createFolderOpen, setCreateFolderOpen,
+    renamingEntry, setRenamingEntry, movingEntry, setMovingEntry,
+  } = useWorkspaceDialogState(workspace.activationEpoch)
+  const trashTarget = useTrashTarget(workspace.snapshot?.path, workspace.activationEpoch, workspace.inspectTrashTarget)
   const activeDocument = useMemo(
     () => workspace.documents.find((document) => document.path === workspace.activePath),
     [workspace.activePath, workspace.documents],
   )
+  const toggleEditorMode = useSafeEditorModeToggle({
+    mode: editorMode.mode,
+    activePath: activeDocument?.path ?? null,
+    dirty: activeDocument?.dirty ?? false,
+    saveDocument: workspace.saveDocument,
+    toggle: editorMode.toggle,
+  })
   useMarkdownLinks(workspace.snapshot?.path, workspace.activePath, workspace.openDocument)
 
   useEffect(() => {
@@ -82,6 +85,7 @@ export function App() {
 
   useEffect(() => {
     const runCommand = (command: string) => {
+      if (workspace.resolvingUnsaved) return
       switch (command) {
         case "new-document":
           setCreateOpen(true)
@@ -105,7 +109,7 @@ export function App() {
           setSidebarOpen((current) => !current)
           break
         case "toggle-source":
-          editorMode.toggle()
+          void toggleEditorMode()
           break
       }
     }
@@ -135,22 +139,28 @@ export function App() {
       unsubscribe()
       window.removeEventListener("keydown", listener)
     }
-  }, [activeDocument, editorMode, workspace])
+  }, [activeDocument, toggleEditorMode, workspace])
 
   // A new function here on every render defeats the memo on five thousand tree
   // rows, so the selection change that should touch two rows re-rendered all of
   // them. Measured at two thirds of a second in a five thousand document
   // workspace.
-  const moveAndRemapFavourites = useCallback(async (path: string, target: string) => {
-    favorites.remap(await workspace.moveEntry(path, target))
+  const moveAndRemapFavourites = useCallback(async (
+    path: string, target: string, sourceIdentity: string, targetIdentity: string,
+  ) => {
+    favorites.remap(await workspace.moveEntry(path, target, sourceIdentity, targetIdentity))
   }, [favorites.remap, workspace.moveEntry])
 
   if (!workspace.snapshot) {
-    return <EmptyWorkspace busy={workspace.busy} error={workspace.error} onOpen={workspace.openWorkspace} />
+    return <EmptyWorkspace busy={workspace.busy} error={workspace.error} recentName={workspace.recentWorkspaceName} onOpen={workspace.openWorkspace} onRetryRecent={workspace.retryRecentWorkspace} />
   }
 
   return (
-    <main className="flex h-full flex-col overflow-hidden bg-background text-foreground">
+    <main
+      aria-busy={workspace.resolvingUnsaved || undefined}
+      inert={workspace.resolvingUnsaved || undefined}
+      className="flex h-full flex-col overflow-hidden bg-background text-foreground"
+    >
       {/* One window-wide bar carrying only what governs the window: the traffic
           lights, the sidebar, and the tabs. Everything that belongs to the
           workspace or to the open document sits beside that thing instead. */}
@@ -183,16 +193,17 @@ export function App() {
       </header>
 
       <SaveAlert
-        error={workspace.error}
+        issue={workspace.saveIssue}
+        issueLabel={workspace.saveIssueLabel}
         actionError={workspace.actionError}
-        conflict={workspace.conflict}
-        missingPath={workspace.missingPath}
         readOnlyName={activeDocument?.readOnly ? activeDocument.name : null}
         busy={workspace.saveIssueBusy}
-        onResolve={(choice) => void workspace.resolveConflict(choice)}
-        onRestore={() => void workspace.restoreDocument()}
+        onResolve={(path, choice) => void workspace.resolveConflict(path, choice)}
+        onRestore={(path) => void workspace.restoreDocument(path)}
+        onRetry={(path) => void workspace.retryDocument(path)}
         onDismiss={workspace.dismissError}
       />
+      <OperationAlert message={workspace.operationAlert} retryable={workspace.operationAlertRetryable} busy={workspace.operationRetryBusy} onRetry={() => void workspace.retryOperationWorkspace()} onDismiss={workspace.dismissOperationError} />
 
       <div className="flex min-h-0 flex-1">
         {sidebarOpen && (
@@ -207,6 +218,7 @@ export function App() {
             onToggleFavorite={favorites.toggle}
             onRename={setRenamingEntry}
             onTrash={trashTarget.request}
+            onMoveRequest={setMovingEntry}
             onMove={moveAndRemapFavourites}
             onSetLabel={workspace.setFinderLabel}
             onChooseIcon={workspace.chooseFinderIcon}
@@ -230,63 +242,39 @@ export function App() {
           {activeDocument ? (
             <MarkdownEditor
               key={activeDocument.path}
+              documentPath={activeDocument.path}
               content={activeDocument.content}
               mode={editorMode.mode}
+              readOnly={workspace.resolvingUnsaved}
               onChange={(content) => workspace.updateDocument(activeDocument.path, content)}
             />
           ) : (
             <EmptyDocumentPanel sidebarOpen={sidebarOpen} />
           )}
-          {/* Both of these are state of the open document, so they sit under it
-              rather than in the window bar. At the sidebar footer's height they
-              read as one status line across the window. A failure never relies
-              on the quiet indicator here: it opens the banner at the top. With
-              no document there is no such state, and saying "Saved" over an
-              empty pane would be claiming something untrue. */}
           {activeDocument && (
-            <>
-              <Separator />
-              <footer className="flex h-10 shrink-0 items-center gap-1 pe-2 ps-4">
-                <DocumentPath workspacePath={workspace.snapshot.path} documentPath={activeDocument.path} />
-                <div className="ms-auto flex shrink-0 items-center gap-1">
-                  <Tooltip>
-                    <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={editorMode.mode === "source" ? "Show formatted preview" : "Show Markdown source"} onClick={editorMode.toggle} />}>
-                      {editorMode.mode === "source" ? <BookOpenText /> : <Code2 />}
-                    </TooltipTrigger>
-                    <TooltipContent side="top">{editorMode.mode === "source" ? "Formatted preview" : "Markdown source"} · {toggleSourceKeys}</TooltipContent>
-                  </Tooltip>
-                  <SaveIndicator state={workspace.saveStateForPath(activeDocument.path)} />
-                </div>
-              </footer>
-            </>
+            <DocumentFooter
+              workspacePath={workspace.snapshot.path}
+              documentPath={activeDocument.path}
+              mode={editorMode.mode}
+              saveState={workspace.saveStateForPath(activeDocument.path)}
+              onToggleMode={toggleEditorMode}
+            />
           )}
         </section>
       </div>
 
-      <CreateDocumentDialog
-        open={createOpen}
-        workspacePath={workspace.snapshot.path}
-        onOpenChange={setCreateOpen}
-        onCreate={workspace.createDocument}
-      />
-      <CreateFolderDialog open={createFolderOpen} parent={workspace.snapshot.path} onOpenChange={setCreateFolderOpen} onCreate={workspace.createFolder} />
-      <RenameEntryDialog
-        entry={renamingEntry}
-        onOpenChange={(open) => { if (!open) setRenamingEntry(null) }}
-        onRename={async (path, name) => {
-          const result = await workspace.renameEntry(path, name)
-          favorites.remap(result)
-        }}
-      />
-      <TrashEntryDialog
-        target={trashTarget.target}
-        onOpenChange={trashTarget.changeOpen}
-        onTrash={async (path, identity) => {
-          const result = await workspace.trashEntry(path, identity)
-          favorites.remove(result)
-        }}
-        displayName={trashSupport.displayName}
-        recoverable={trashSupport.recoverable}
+      <WorkspaceDialogs
+        snapshot={workspace.snapshot}
+        createOpen={createOpen} setCreateOpen={setCreateOpen}
+        createFolderOpen={createFolderOpen} setCreateFolderOpen={setCreateFolderOpen}
+        renamingEntry={renamingEntry} setRenamingEntry={setRenamingEntry}
+        movingEntry={movingEntry} setMovingEntry={setMovingEntry}
+        trashTarget={trashTarget.target} onTrashOpenChange={trashTarget.changeOpen}
+        trashDisplayName={trashSupport.displayName} trashRecoverable={trashSupport.recoverable}
+        onCreateDocument={workspace.createDocument} onCreateFolder={workspace.createFolder}
+        onRename={async (path, name, identity) => { favorites.remap(await workspace.renameEntry(path, name, identity)) }}
+        onMove={moveAndRemapFavourites}
+        onTrash={async (path, identity) => { favorites.remove(await workspace.trashEntry(path, identity)) }}
       />
       <ShortcutGuide visible={commandGuideVisible} />
       <UnsavedChangesDialog

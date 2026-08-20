@@ -18,7 +18,7 @@ describe("a link in the formatted preview", () => {
   afterEach(cleanup)
 
   it("opens in the browser instead of navigating the app", async () => {
-    const view = render(<MarkdownEditor content="[site](https://example.com)" onChange={() => {}} mode="formatted" />)
+    const view = render(<MarkdownEditor documentPath="/w/preview-links-1.md" content="[site](https://example.com)" onChange={() => {}} mode="formatted" />)
     const anchor = await waitFor(() => {
       const found = view.container.querySelector("a")
       if (!found) throw new Error("no anchor yet")
@@ -33,7 +33,7 @@ describe("a link in the formatted preview", () => {
   })
 
   it("refuses a scheme the operating system should never be handed", async () => {
-    const view = render(<MarkdownEditor content="placeholder" onChange={() => {}} mode="formatted" />)
+    const view = render(<MarkdownEditor documentPath="/w/preview-links-2.md" content="placeholder" onChange={() => {}} mode="formatted" />)
     await waitFor(() => expect(view.container.textContent).toContain("placeholder"))
 
     const anchor = document.createElement("a")
@@ -76,7 +76,7 @@ describe("a link in the formatted preview", () => {
   )
 
   it("scrolls to a heading for a document fragment", async () => {
-    const view = render(<MarkdownEditor content={"[Jump](#target-heading)\n\n## Target heading"} onChange={() => {}} mode="formatted" />)
+    const view = render(<MarkdownEditor documentPath="/w/preview-links-3.md" content={"[Jump](#target-heading)\n\n## Target heading"} onChange={() => {}} mode="formatted" />)
     const anchor = await waitFor(() => {
       const found = view.container.querySelector("a")
       if (!found) throw new Error("no anchor yet")
@@ -97,7 +97,7 @@ describe("a link in the formatted preview", () => {
 })
 
 async function renderLink(href: string): Promise<HTMLAnchorElement> {
-  const view = render(<MarkdownEditor content={`[link](${href})`} onChange={() => {}} mode="formatted" />)
+  const view = render(<MarkdownEditor documentPath="/w/preview-links-3.md" content={`[link](${href})`} onChange={() => {}} mode="formatted" />)
   return waitFor(() => {
     const found = view.container.querySelector<HTMLAnchorElement>("a")
     if (!found) throw new Error("no anchor yet")

@@ -8,13 +8,16 @@ import { GFM } from "@lezer/markdown"
 import { tags } from "@lezer/highlight"
 import { useEffect, useRef } from "react"
 
+import { recallEditorPosition, rememberEditorPosition } from "@/lib/editor-position"
+
 interface SourceMarkdownEditorProps {
+  documentPath: string
   content: string
   onChange: (content: string) => void
   readOnly?: boolean
 }
 
-export function SourceMarkdownEditor({ content, onChange, readOnly = false }: SourceMarkdownEditorProps) {
+export function SourceMarkdownEditor({ documentPath, content, onChange, readOnly = false }: SourceMarkdownEditorProps) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const lineSeparator = useRef(new Compartment())
@@ -22,6 +25,16 @@ export function SourceMarkdownEditor({ content, onChange, readOnly = false }: So
   const synchronizingExternalContent = useRef(false)
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
+  // The effect below runs once, so it must not close over a path that has since
+  // changed: the position is written back under the document being left.
+  const documentPathRef = useRef(documentPath)
+  documentPathRef.current = documentPath
+  // Where the top of the pane was, kept up to date while the editor is alive.
+  // The cleanup below cannot work this out for itself: a passive effect's cleanup
+  // runs after React has already detached the subtree, and a detached pane has no
+  // geometry - the measurement came back as the top of the file, which put the
+  // reader on line 1 with the caret restored 110 lines further down.
+  const topOffset = useRef(0)
 
   useEffect(() => {
     if (!host.current) return
@@ -53,7 +66,43 @@ export function SourceMarkdownEditor({ content, onChange, readOnly = false }: So
     })
     view.current = editor
     editor.focus()
+    // A remembered offset is clamped against the document as CodeMirror measured
+    // it, not against content.length: a CRLF file is shorter inside the editor
+    // than the string it was built from, and an out-of-range selection throws.
+    const remembered = recallEditorPosition(documentPath, editor.state.doc.length)
+    // Seeded from what was just restored, never from a measurement: nothing has
+    // been measured yet at this point, so measuring here answers 0. React invokes
+    // this effect twice in development - mount, clean up, mount - and a cleanup
+    // that ran before the reader had scrolled once wrote that 0 over the position
+    // the first mount had just restored, which the second mount then read back.
+    topOffset.current = remembered?.topOffset ?? 0
+    if (remembered) {
+      editor.dispatch({
+        selection: { anchor: remembered.anchor, head: remembered.head },
+        // The caret is restored first and would be scrolled to; this puts the
+        // line the reader actually had at the top back at the top, and goes
+        // through CodeMirror's measure cycle rather than touching scrollTop,
+        // which is still clamped to 0 at this point in the view's life.
+        effects: EditorView.scrollIntoView(remembered.topOffset, { y: "start" }),
+      })
+    }
+    // The restore scrolls, and that scroll would be recorded like any other. Its
+    // measurement comes back a few pixels above the line it just aligned, which
+    // is the line before - so the place crept one line up the document on every
+    // visit, 209, 208, 207. Until the restore has landed the seeded value is
+    // already the truth and nothing needs recording.
+    let restoreSettled = remembered === null
+    const recordTop = () => { if (restoreSettled) topOffset.current = topVisibleOffset(editor) }
+    editor.scrollDOM.addEventListener("scroll", recordTop, { passive: true })
+    const settle = requestAnimationFrame(() => {
+      requestAnimationFrame(() => { restoreSettled = true })
+    })
+
     return () => {
+      cancelAnimationFrame(settle)
+      editor.scrollDOM.removeEventListener("scroll", recordTop)
+      const { anchor, head } = editor.state.selection.main
+      rememberEditorPosition(documentPathRef.current, { anchor, head, topOffset: topOffset.current })
       editor.destroy()
       view.current = null
     }
@@ -105,6 +154,29 @@ export function SourceMarkdownEditor({ content, onChange, readOnly = false }: So
     Text.toString() always rejoins with \n. */
 function documentText(state: EditorState): string {
   return state.doc.sliceString(0, state.doc.length, state.lineBreak)
+}
+
+/** What the reader had at the top of the pane, as a place in the text rather
+    than a pixel count, so it survives the pane being resized between two visits
+    and does not have to be applied before CodeMirror has measured anything.
+
+    Asked by height rather than by coordinates. A coordinate probe has to pick an
+    x as well, and both plausible choices are wrong: the scroller's own left edge
+    is 96px outside the text, which answered with the top of the file, and one
+    pixel inside the pane's top edge answered with the line above once the pane
+    had been aligned, so each visit crept one line upwards.
+
+    This reads geometry, so it is guarded: a pane detached or measured at zero has
+    no answer to give, and CodeMirror says so by throwing. The caret's own line is
+    the right thing to fall back on - it is where the reader was. */
+function topVisibleOffset(editor: EditorView): number {
+  const caret = editor.state.selection.main.head
+  try {
+    const visible = editor.scrollDOM.getBoundingClientRect()
+    return editor.lineBlockAtHeight(visible.top - editor.documentTop).from
+  } catch {
+    return caret
+  }
 }
 
 function lineSeparatorOf(content: string): string {
