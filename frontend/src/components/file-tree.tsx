@@ -116,7 +116,28 @@ function moveRowFocus(from: HTMLElement, key: string): boolean {
   return true
 }
 
+/** The row menu holds the only way to favourite, colour, rename, move or trash
+    an entry, and it opens on a contextmenu event. Nothing here bound a key for
+    it, so it depended on the platform synthesising one: the Menu key does, and
+    Apple keyboards have no Menu key, which left those five actions mouse-only on
+    macOS. Shift+F10 is the convention, so it opens the same menu at the row. */
+function openRowMenu(row: HTMLElement) {
+  const target = row.closest("[draggable]") ?? row
+  const box = target.getBoundingClientRect()
+  target.dispatchEvent(new MouseEvent("contextmenu", {
+    bubbles: true,
+    cancelable: true,
+    clientX: Math.round(box.left + 16),
+    clientY: Math.round(box.bottom),
+  }))
+}
+
 function onRowKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+  if ((event.key === "F10" && event.shiftKey) || event.key === "ContextMenu") {
+    event.preventDefault()
+    openRowMenu(event.currentTarget)
+    return
+  }
   if (moveRowFocus(event.currentTarget, event.key)) event.preventDefault()
 }
 

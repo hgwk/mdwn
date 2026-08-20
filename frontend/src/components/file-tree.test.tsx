@@ -220,4 +220,34 @@ describe("FileTree", () => {
     fireEvent.keyDown(rows[1], { key: "ArrowDown" })
     expect(document.activeElement).toBe(rows[2])
   })
+
+  /** The row menu holds the only way to favourite, colour, rename, move or trash
+      an entry, and it opens on a contextmenu event. The app binds no key for it,
+      so it depends entirely on the platform synthesising one: measured in the
+      running app, the Menu key does open it - and Apple keyboards have no Menu
+      key, while Shift+F10, the cross-platform convention, produced nothing. On
+      macOS those five actions were mouse-only. */
+  it("opens the row menu from the keyboard", () => {
+    render(<FileTree entries={[entry("note.md", "/note.md")]} {...props} />)
+    const row = screen.getByRole("button")
+    const opened: string[] = []
+    row.closest("[draggable]")!.addEventListener("contextmenu", () => opened.push("contextmenu"))
+
+    fireEvent.keyDown(row, { key: "F10", shiftKey: true })
+    expect(opened).toEqual(["contextmenu"])
+
+    fireEvent.keyDown(row, { key: "ContextMenu" })
+    expect(opened).toEqual(["contextmenu", "contextmenu"])
+  })
+
+  it("leaves other keys to the browser", () => {
+    render(<FileTree entries={[entry("note.md", "/note.md")]} {...props} />)
+    const row = screen.getByRole("button")
+    const opened: string[] = []
+    row.closest("[draggable]")!.addEventListener("contextmenu", () => opened.push("contextmenu"))
+
+    fireEvent.keyDown(row, { key: "F10" })
+    fireEvent.keyDown(row, { key: "Enter" })
+    expect(opened).toEqual([])
+  })
 })
