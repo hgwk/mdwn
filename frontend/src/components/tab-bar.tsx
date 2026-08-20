@@ -117,6 +117,16 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    // The close button is no longer its own tab stop, so the tab itself has to
+    // offer closing - which is what a tablist with closable tabs conventionally
+    // does anyway.
+    if (event.key === "Delete" || event.key === "Backspace") {
+      const document = documents[index]
+      if (!document) return
+      event.preventDefault()
+      onClose(document.path)
+      return
+    }
     let nextIndex: number | null = null
     if (event.key === "ArrowRight") nextIndex = (index + 1) % documents.length
     if (event.key === "ArrowLeft") nextIndex = (index - 1 + documents.length) % documents.length
@@ -172,6 +182,10 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
                 type="button"
                 className="absolute inset-0 grid place-items-center opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
                 aria-label={`Close ${labels[index]}`}
+                // The roving tabIndex covered the tabs but not these, so every
+                // open document added a stop: eight open documents put ten stops
+                // in the header. A tab and its close are one stop together.
+                tabIndex={active ? 0 : -1}
                 onClick={() => onClose(document.path)}
               >
                 <X className="size-3" />

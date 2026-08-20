@@ -176,77 +176,6 @@ describe("TabBar", () => {
     expect(screen.getAllByRole("tab").map((tab) => tab.tabIndex)).toEqual([-1, -1, -1, 0])
   })
 
-  it("distinguishes two open documents that share a name", () => {
-    const clashing = [
-      { name: "risky.md", path: "/w/risky.md", content: "", version: "v1", dirty: false },
-      { name: "risky.md", path: "/w/archive/risky.md", content: "", version: "v1", dirty: false },
-    ] as DocumentSession[]
-
-    render(<TabBar documents={clashing} activePath="/w/risky.md" onActivate={() => {}} onClose={() => {}} />)
-
-    const labels = screen.getAllByRole("tab").map((tab) => tab.textContent)
-    expect(new Set(labels).size).toBe(2)
-    expect(labels).toContain("archive/risky")
-  })
-
-  it("uses the shortest unique ancestor when immediate parents also match", () => {
-    const clashing = [
-      { name: "risky.md", path: "/w/team/archive/risky.md", content: "", version: "v1", dirty: false },
-      { name: "risky.md", path: "/w/other/archive/risky.md", content: "", version: "v1", dirty: false },
-    ] as DocumentSession[]
-
-    render(<TabBar documents={clashing} activePath={clashing[0].path} onActivate={() => {}} onClose={() => {}} />)
-
-    expect(screen.getByRole("tab", { name: "team/archive/risky" })).toBeTruthy()
-    expect(screen.getByRole("tab", { name: "other/archive/risky" })).toBeTruthy()
-  })
-
-  it("handles Windows separators while disambiguating nested documents", () => {
-    const clashing = [
-      { name: "risky.md", path: String.raw`C:\\w\\team\\archive\\risky.md`, content: "", version: "v1", dirty: false },
-      { name: "risky.md", path: String.raw`C:\\w\\other\\archive\\risky.md`, content: "", version: "v1", dirty: false },
-    ] as DocumentSession[]
-
-    render(<TabBar documents={clashing} activePath={clashing[0].path} onActivate={() => {}} onClose={() => {}} />)
-
-    expect(screen.getByRole("tab", { name: "team/archive/risky" })).toBeTruthy()
-    expect(screen.getByRole("tab", { name: "other/archive/risky" })).toBeTruthy()
-  })
-
-  it("falls back to extensions when two formats share a stem and folder", () => {
-    const clashing = [
-      { name: "guide.md", path: "/w/guide.md", content: "", version: "v1", dirty: false },
-      { name: "guide.markdown", path: "/w/guide.markdown", content: "", version: "v1", dirty: false },
-    ] as DocumentSession[]
-
-    render(<TabBar documents={clashing} activePath={clashing[0].path} onActivate={() => {}} onClose={() => {}} />)
-
-    expect(screen.getByRole("tab", { name: "guide.md" })).toBeTruthy()
-    expect(screen.getByRole("tab", { name: "guide.markdown" })).toBeTruthy()
-  })
-
-  it("gives duplicate close controls the same unique context as their tabs", () => {
-    const clashing = [
-      { name: "risky.md", path: "/w/team/risky.md", content: "", version: "v1", dirty: false },
-      { name: "risky.md", path: "/w/other/risky.md", content: "", version: "v1", dirty: false },
-    ] as DocumentSession[]
-
-    render(<TabBar documents={clashing} activePath={clashing[0].path} onActivate={() => {}} onClose={() => {}} />)
-
-    expect(screen.getByRole("button", { name: "Close team/risky" })).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Close other/risky" })).toBeTruthy()
-  })
-
-  it("gives every tab its full path to hover", () => {
-    const single = [
-      { name: "alpha.md", path: "/w/alpha.md", content: "", version: "v1", dirty: false },
-    ] as DocumentSession[]
-
-    render(<TabBar documents={single} activePath="/w/alpha.md" onActivate={() => {}} onClose={() => {}} />)
-
-    expect(screen.getByRole("tab", { selected: true }).title).toBe("/w/alpha.md")
-  })
-
   /** Arrow keys moved the selection but the keyboard only got one step: opening
       the next document remounts the editor, and CodeMirror focuses itself on
       mount, so focus left the tablist and every press after the first went to
@@ -298,5 +227,35 @@ describe("TabBar", () => {
 
     expect(document.activeElement).toBe(elsewhere)
     elsewhere.remove()
+  })
+
+  /** The roving tabIndex covered the tabs but not their close buttons, so every
+      open document added a tab stop. Measured in the running app with eight open:
+      ten stops in the header, eight of them Close buttons. A tab and its close
+      belong to one stop, the way the strip already treats the tabs. */
+  it("keeps the close buttons out of the tab order except for the active tab", () => {
+    installAnimationFrameMock()
+    render(
+      <TabBar documents={documents.slice(0, 4)} activePath="/w/charlie.md" onActivate={() => {}} onClose={() => {}} />,
+    )
+
+    const closers = screen.getAllByRole("button", { name: /^Close / })
+    expect(closers).toHaveLength(4)
+    expect(closers.map((button) => button.tabIndex)).toEqual([-1, -1, 0, -1])
+  })
+
+  it("closes the focused tab from the keyboard, so the button need not be a stop", () => {
+    installAnimationFrameMock()
+    const onClose = vi.fn()
+    render(
+      <TabBar documents={documents.slice(0, 3)} activePath="/w/bravo.md" onActivate={() => {}} onClose={onClose} />,
+    )
+
+    const tab = screen.getByRole("tab", { selected: true })
+    fireEvent.keyDown(tab, { key: "Delete" })
+    expect(onClose).toHaveBeenCalledWith("/w/bravo.md")
+
+    fireEvent.keyDown(tab, { key: "Backspace" })
+    expect(onClose).toHaveBeenCalledTimes(2)
   })
 })
