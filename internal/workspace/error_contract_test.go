@@ -73,6 +73,14 @@ func TestErrorPhrasesTheFrontendMatchesOn(t *testing.T) {
 			"is not what MDWN listed here",
 			"tree entry mutation guard",
 		},
+		// entryRefusal produces this for a path component that has gone. The
+		// classifier keys on it to tell a missing document from a missing parent
+		// folder, so it decides which recovery the reader is offered.
+		"goneComponent": {
+			entryRefusal(os.ErrNotExist, "sub"),
+			"is no longer in this workspace",
+			"document-save-issue.ts classifier and save-alert.tsx goneFolder",
+		},
 	}
 
 	for name, term := range contract {
