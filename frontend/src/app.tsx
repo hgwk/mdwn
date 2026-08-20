@@ -1,4 +1,4 @@
-import { BookOpenText, Code2, FolderOpen, FolderPlus, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react"
+import { BookOpenText, Code2, PanelLeftClose, PanelLeftOpen } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { ConsumeLaunchPath } from "../wailsjs/go/main/App"
@@ -16,6 +16,7 @@ import { DOCUMENT_PANEL_ID, documentTabId, TabBar } from "@/components/tab-bar"
 import { TrashEntryDialog } from "@/components/trash-entry-dialog"
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog"
 import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 import { useTheme } from "@/hooks/use-theme"
@@ -151,42 +152,13 @@ export function App() {
 
   return (
     <main className="flex h-full flex-col overflow-hidden bg-background text-foreground">
-      {/* One window-wide bar: the traffic lights, the workspace, the tabs and
-          the save state all live in the same container. */}
+      {/* One window-wide bar carrying only what governs the window: the traffic
+          lights, the sidebar, and the tabs. Everything that belongs to the
+          workspace or to the open document sits beside that thing instead. */}
       <header
         className="drag-region flex h-13 shrink-0 items-center gap-1 border-b bg-sidebar pe-0"
         style={{ paddingInlineStart: trafficLightInset || undefined }}
       >
-        <Tooltip>
-          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="New folder" onClick={() => setCreateFolderOpen(true)} />}>
-            <FolderPlus />
-          </TooltipTrigger>
-          <TooltipContent side="bottom">New folder</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="sm"
-                className="ms-2 min-w-0 max-w-56 shrink justify-start gap-2 text-[11px] font-semibold"
-                onClick={() => void workspace.openWorkspace()}
-              />
-            }
-          >
-            <FolderOpen />
-            <span className="truncate">{workspace.snapshot.name}</span>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">Open a different folder</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger
-            render={<Button variant="ghost" size="icon-sm" aria-label="New document" onClick={() => setCreateOpen(true)} />}
-          >
-            <Plus />
-          </TooltipTrigger>
-          <TooltipContent side="bottom">New document</TooltipContent>
-        </Tooltip>
         <Tooltip>
           <TooltipTrigger
             render={
@@ -203,19 +175,12 @@ export function App() {
           </TooltipTrigger>
           <TooltipContent side="bottom">{sidebarOpen ? "Hide the sidebar" : "Show the sidebar"}</TooltipContent>
         </Tooltip>
-        <Tooltip>
-          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={editorMode.mode === "source" ? "Show formatted preview" : "Show Markdown source"} onClick={editorMode.toggle} />}>
-            {editorMode.mode === "source" ? <BookOpenText /> : <Code2 />}
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{editorMode.mode === "source" ? "Formatted preview" : "Markdown source"} · ⇧⌘M</TooltipContent>
-        </Tooltip>
         <TabBar
           documents={workspace.documents}
           activePath={workspace.activePath}
           onActivate={workspace.activateDocument}
           onClose={workspace.closeDocument}
         />
-        <SaveIndicator state={workspace.saveState} />
       </header>
 
       <SaveAlert
@@ -247,6 +212,9 @@ export function App() {
             onSetLabel={workspace.setFinderLabel}
             onChooseIcon={workspace.chooseFinderIcon}
             onResetIcon={workspace.resetFinderIcon}
+            onNewDocument={() => setCreateOpen(true)}
+            onNewFolder={() => setCreateFolderOpen(true)}
+            onOpenWorkspace={() => void workspace.openWorkspace()}
             trashSupported={trashSupport.supported}
             trashDisplayName={trashSupport.displayName}
             onResizeStart={sidebar.beginResize}
@@ -273,6 +241,26 @@ export function App() {
                 Choose a document from the sidebar
               </p>
             </div>
+          )}
+          {/* Both of these are state of the open document, so they sit under it
+              rather than in the window bar. At the sidebar footer's height they
+              read as one status line across the window. A failure never relies
+              on the quiet indicator here: it opens the banner at the top. With
+              no document there is no such state, and saying "Saved" over an
+              empty pane would be claiming something untrue. */}
+          {activeDocument && (
+            <>
+              <Separator />
+              <footer className="flex h-10 shrink-0 items-center justify-end gap-1 pe-2 ps-4">
+                <Tooltip>
+                  <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={editorMode.mode === "source" ? "Show formatted preview" : "Show Markdown source"} onClick={editorMode.toggle} />}>
+                    {editorMode.mode === "source" ? <BookOpenText /> : <Code2 />}
+                  </TooltipTrigger>
+                  <TooltipContent side="top">{editorMode.mode === "source" ? "Formatted preview" : "Markdown source"} · ⇧⌘M</TooltipContent>
+                </Tooltip>
+                <SaveIndicator state={workspace.saveState} />
+              </footer>
+            </>
           )}
         </section>
       </div>

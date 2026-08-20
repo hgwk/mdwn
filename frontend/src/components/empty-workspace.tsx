@@ -21,7 +21,7 @@ export function EmptyWorkspace({ busy, error, onOpen }: EmptyWorkspaceProps) {
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-[-0.02em]">MDWN</h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            Open a folder to edit the Markdown files inside it. The text on disk stays the only copy.
+            Open a folder to edit the Markdown documents inside it. The text on disk stays the only copy.
           </p>
         </div>
         <div className="mt-7 flex items-center gap-3 ps-5">

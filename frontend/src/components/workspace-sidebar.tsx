@@ -1,8 +1,11 @@
+import { FilePlus, FolderOpen, FolderPlus } from "lucide-react"
 import { useMemo } from "react"
 
 import { FileTree } from "@/components/file-tree"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { ThemeMode } from "@/lib/theme"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
 
@@ -21,6 +24,9 @@ interface WorkspaceSidebarProps {
   onSetLabel: (path: string, label: number) => void
   onChooseIcon: (path: string) => void
   onResetIcon: (path: string) => void
+  onNewDocument: () => void
+  onNewFolder: () => void
+  onOpenWorkspace: () => void
   trashSupported: boolean
   trashDisplayName: string
   onResizeStart: (event: React.PointerEvent) => void
@@ -54,6 +60,9 @@ export function WorkspaceSidebar({
   onSetLabel,
   onChooseIcon,
   onResetIcon,
+  onNewDocument,
+  onNewFolder,
+  onOpenWorkspace,
   trashSupported,
   trashDisplayName,
   onResizeStart,
@@ -70,19 +79,51 @@ export function WorkspaceSidebar({
       <div className="flex min-h-0 flex-1 flex-col">
         <SectionLabel>Favorites</SectionLabel>
         {favorites.length > 0 ? (
-          <FileTree entries={favorites} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onTrash={onTrash} onMove={onMove} onSetLabel={onSetLabel} onChooseIcon={onChooseIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} ariaLabel="Favorite files and folders" />
+          <FileTree entries={favorites} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onTrash={onTrash} onMove={onMove} onSetLabel={onSetLabel} onChooseIcon={onChooseIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} ariaLabel="Favorite documents and folders" />
         ) : (
-          <p className="px-4 pb-4 leading-5 text-muted-foreground">Star a file or folder to keep it here.</p>
+          <p className="px-4 pb-4 leading-5 text-muted-foreground">Star a document or folder to keep it here.</p>
         )}
         <Separator />
-        <SectionLabel>Files</SectionLabel>
-        <FileTree entries={snapshot.tree} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onTrash={onTrash} onMove={onMove} onSetLabel={onSetLabel} onChooseIcon={onChooseIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} rootDropPath={snapshot.path} ariaLabel="Workspace files" grow />
+        {/* Creating acts on this tree, so the controls sit on its heading. The
+            window bar is left with only what governs the window. */}
+        <SectionLabel
+          actions={
+            <>
+              <IconAction label="New document" onClick={onNewDocument}><FilePlus /></IconAction>
+              <IconAction label="New folder" onClick={onNewFolder}><FolderPlus /></IconAction>
+            </>
+          }
+        >
+          Documents
+        </SectionLabel>
+        <FileTree entries={snapshot.tree} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onTrash={onTrash} onMove={onMove} onSetLabel={onSetLabel} onChooseIcon={onChooseIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} rootDropPath={snapshot.path} ariaLabel="Workspace documents" grow />
       </div>
       <Separator />
-      <footer className="flex h-10 shrink-0 items-center justify-between ps-4 pe-2">
-        <span className="text-muted-foreground">
-          {total} {total === 1 ? "document" : "documents"}
-        </span>
+      {/* “which folder, how many documents” belongs in one line. Splitting the
+          folder name to the top of the window hid that relationship. */}
+      <footer className="flex h-10 shrink-0 items-center justify-between gap-1 ps-2 pe-2">
+        <div className="flex min-w-0 items-center">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Open a different folder"
+                  className="min-w-0 shrink justify-start gap-2 font-medium"
+                  onClick={onOpenWorkspace}
+                />
+              }
+            >
+              <FolderOpen className="size-3 shrink-0" />
+              <span className="truncate">{snapshot.name}</span>
+            </TooltipTrigger>
+            <TooltipContent side="top">Open a different folder</TooltipContent>
+          </Tooltip>
+          <span className="shrink-0 whitespace-nowrap text-muted-foreground">
+            · {total} {total === 1 ? "document" : "documents"}
+          </span>
+        </div>
         <ThemeToggle mode={themeMode} onCycle={onCycleTheme} />
       </footer>
       <div
@@ -110,6 +151,22 @@ export function WorkspaceSidebar({
   )
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <h2 className="shrink-0 px-4 pb-2 pt-4 font-medium text-muted-foreground">{children}</h2>
+function SectionLabel({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) {
+  return (
+    <div className="flex shrink-0 items-center justify-between gap-1 pb-2 pe-2 ps-4 pt-4">
+      <h2 className="min-w-0 truncate font-medium text-muted-foreground">{children}</h2>
+      {actions && <div className="flex shrink-0 items-center">{actions}</div>}
+    </div>
+  )
+}
+
+function IconAction({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} />}>
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
+  )
 }
