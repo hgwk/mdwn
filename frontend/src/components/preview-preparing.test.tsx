@@ -49,4 +49,35 @@ describe("the formatted preview while it is being built", () => {
 
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/could not be opened/i))
   })
+
+  /** Recording every painted frame with requestAnimationFrame showed the message
+      was useless where it mattered: the loop recorded nothing between the click
+      and t=14462ms, then "Preparing the formatted view" for one frame, then the
+      preview 66ms later. React commits and runs the effect inside the same frame
+      budget, so the compositor never produced a frame and the reader stared at
+      the stale source view for fourteen seconds. The build has to wait for a
+      paint first. */
+  it("waits for a painted frame before it starts building", async () => {
+    const pending = deferred<{ source: string; update: () => void; destroy: () => Promise<void> }>()
+    createPreview.mockReturnValue(pending.promise)
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      frames.push(callback)
+      return frames.length
+    })
+    vi.stubGlobal("cancelAnimationFrame", () => {})
+
+    render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+
+    expect(screen.getByRole("status").textContent).toMatch(/preparing the formatted view/i)
+    expect(createPreview).not.toHaveBeenCalled()
+
+    // Two frames: one to let the message paint, the next to start the work.
+    while (frames.length > 0) frames.shift()!(0)
+    expect(createPreview).toHaveBeenCalledOnce()
+
+    pending.resolve({ source: "# big", update: () => {}, destroy: async () => {} })
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull())
+    vi.unstubAllGlobals()
+  })
 })

@@ -79,12 +79,22 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
     let disposed = false
     let preview: MarkdownPreview | null = null
 
-    // Without this, a preview that fails to start leaves an empty pane and an
-    // unhandled rejection: the document looks like it lost its text. The source
-    // view still holds it, so say what happened and point there.
-    void (async () => {
+    // Building the preview blocks the main thread, and React runs this effect
+    // inside the same frame budget as the commit, so the compositor never got a
+    // frame out: recording every painted frame showed nothing between the click
+    // and the finished preview fourteen seconds later, with the message flashing
+    // for one frame at the end. Two frames hand the browser a paint first - one
+    // to schedule, one that runs after it - so the message is what the reader
+    // looks at for the whole stall.
+    let secondFrame = 0
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => void build())
+    })
+
+    async function build() {
       try {
-        const instance = await createMarkdownPreview(host.current!, content)
+        if (disposed || !host.current) return
+        const instance = await createMarkdownPreview(host.current, content)
         if (disposed) {
           void instance.destroy()
           return
@@ -96,10 +106,12 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
       } catch {
         if (!disposed) setState("failed")
       }
-    })()
+    }
 
     return () => {
       disposed = true
+      cancelAnimationFrame(firstFrame)
+      cancelAnimationFrame(secondFrame)
       previewRef.current = null
       if (preview) void preview.destroy()
     }
