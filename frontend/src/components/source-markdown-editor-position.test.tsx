@@ -8,9 +8,9 @@ import { forgetEditorPositions } from "@/lib/editor-position"
 
 const text = Array.from({ length: 60 }, (_, index) => `Line ${index + 1} of the document.`).join("\n")
 
-function show(documentPath: string, content = text) {
+function show(documentSession: number | undefined, content = text) {
   const result = render(
-    <SourceMarkdownEditor documentPath={documentPath} content={content} onChange={() => {}} />,
+    <SourceMarkdownEditor documentSession={documentSession} content={content} onChange={() => {}} />,
   )
   const view = EditorView.findFromDOM(result.container.querySelector<HTMLElement>(".cm-editor")!)!
   return { ...result, view }
@@ -25,22 +25,46 @@ describe("returning to a document that was left open", () => {
   afterEach(cleanup)
 
   it("puts the caret back where it was left", () => {
-    const first = show("/w/long.md")
+    const first = show(1)
     first.view.dispatch({ selection: { anchor: 120, head: 160 } })
     first.unmount()
 
-    const again = show("/w/long.md")
+    const again = show(1)
 
     expect(again.view.state.selection.main.anchor).toBe(120)
     expect(again.view.state.selection.main.head).toBe(160)
   })
 
-  it("opens a document it has not seen at the top", () => {
-    const first = show("/w/long.md")
+  /** Reopening is not returning to a tab that stayed open. The path may hold a
+      different file by then - measured in the app, a three line note created at
+      the path of a 200 paragraph one - and the number is given out once, so the
+      new tab has nothing to restore. */
+  it("opens a reopened document at the top, since it is a new tab", () => {
+    const first = show(1)
     first.view.dispatch({ selection: { anchor: 120, head: 160 } })
     first.unmount()
 
-    const other = show("/w/other.md")
+    const reopened = show(3)
+
+    expect(reopened.view.state.selection.main.head).toBe(0)
+  })
+
+  it("remembers nothing for a document with no session number", () => {
+    const first = show(undefined)
+    first.view.dispatch({ selection: { anchor: 120, head: 160 } })
+    first.unmount()
+
+    const again = show(undefined)
+
+    expect(again.view.state.selection.main.head).toBe(0)
+  })
+
+  it("opens a document it has not seen at the top", () => {
+    const first = show(1)
+    first.view.dispatch({ selection: { anchor: 120, head: 160 } })
+    first.unmount()
+
+    const other = show(2)
 
     expect(other.view.state.selection.main.head).toBe(0)
   })
@@ -49,11 +73,11 @@ describe("returning to a document that was left open", () => {
       document another program has since truncated is out of range, and
       CodeMirror answers an out-of-range selection by throwing. */
   it("survives the document being shortened while the tab sat in the background", () => {
-    const first = show("/w/long.md")
+    const first = show(1)
     first.view.dispatch({ selection: { anchor: 120, head: 160 } })
     first.unmount()
 
-    const again = show("/w/long.md", "tiny")
+    const again = show(1, "tiny")
 
     expect(again.view.state.doc.toString()).toBe("tiny")
     expect(again.view.state.selection.main.head).toBe(4)

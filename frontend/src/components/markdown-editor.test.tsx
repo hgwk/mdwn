@@ -17,10 +17,10 @@ describe("the formatted editor", () => {
 
   it("shows external replacement without reporting an edit", async () => {
     const onChange = vi.fn()
-    const view = render(<MarkdownEditor documentPath="/w/markdown-editor-1.md" content="mine" onChange={onChange} mode="formatted" />)
+    const view = render(<MarkdownEditor documentSession={1} content="mine" onChange={onChange} mode="formatted" />)
     await waitFor(() => expect(view.container.textContent).toContain("mine"))
 
-    view.rerender(<MarkdownEditor documentPath="/w/markdown-editor-1.md" content="the version on disk" onChange={onChange} mode="formatted" />)
+    view.rerender(<MarkdownEditor documentSession={1} content="the version on disk" onChange={onChange} mode="formatted" />)
 
     await waitFor(() => expect(view.container.textContent).toContain("the version on disk"))
     expect(view.container.textContent).not.toContain("mine")
@@ -30,9 +30,9 @@ describe("the formatted editor", () => {
 
   it("uses the latest content when props change while the preview initializes", async () => {
     const onChange = vi.fn()
-    const view = render(<MarkdownEditor documentPath="/w/markdown-editor-2.md" content="stale initial value" onChange={onChange} mode="formatted" />)
+    const view = render(<MarkdownEditor documentSession={1} content="stale initial value" onChange={onChange} mode="formatted" />)
 
-    view.rerender(<MarkdownEditor documentPath="/w/markdown-editor-2.md" content="latest value" onChange={onChange} mode="formatted" />)
+    view.rerender(<MarkdownEditor documentSession={1} content="latest value" onChange={onChange} mode="formatted" />)
 
     await waitFor(() => expect(view.container.textContent).toContain("latest value"))
     expect(view.container.textContent).not.toContain("stale initial value")
@@ -43,7 +43,7 @@ describe("the formatted editor", () => {
     const failing = vi.spyOn(createEditor, "createMarkdownPreview")
     failing.mockImplementation(() => { throw new Error("the preview could not start") })
 
-    const view = render(<MarkdownEditor documentPath="/w/markdown-editor-3.md" content="# hidden" onChange={() => {}} mode="formatted" />)
+    const view = render(<MarkdownEditor documentSession={1} content="# hidden" onChange={() => {}} mode="formatted" />)
 
     // A blank pane with no explanation reads as a document that lost its text.
     await waitFor(() => expect(view.container.textContent).toMatch(/could not be opened/i))

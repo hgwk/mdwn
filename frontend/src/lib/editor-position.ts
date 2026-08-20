@@ -7,7 +7,17 @@
 
     A fresh editor per document is deliberate - it keeps one file's undo history
     and line separator out of another's - so the position is remembered beside it
-    rather than by keeping the view alive. */
+    rather than by keeping the view alive.
+
+    Keyed on which open document this is, never on its path. Paths are reused:
+    closing a tab and creating a different file with the same name opened that new
+    document at the caret left in the old one, and the next keystroke would have
+    landed there. Measured in the app - a three line note created at the path of a
+    200 paragraph one came up with the caret at its end. Nor is the file's own
+    identity the key: an atomic save renames a new file into place, so identity
+    changes every time the document is written. A session number is given out
+    once, follows the document through a rename, and is gone when the tab
+    closes. */
 export interface EditorPosition {
   anchor: number
   head: number
@@ -28,17 +38,17 @@ export interface EditorPosition {
     convenience rather than a record. */
 export const positionLimit = 64
 
-const positions = new Map<string, EditorPosition>()
+const positions = new Map<number, EditorPosition>()
 
 function isOffset(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0
 }
 
-export function rememberEditorPosition(path: string, position: EditorPosition): void {
+export function rememberEditorPosition(session: number, position: EditorPosition): void {
   // Re-inserting moves the entry to the end of the Map's iteration order, which
   // is what makes the first key the least recently left document.
-  positions.delete(path)
-  positions.set(path, position)
+  positions.delete(session)
+  positions.set(session, position)
   while (positions.size > positionLimit) {
     const oldest = positions.keys().next()
     if (oldest.done) return
@@ -51,8 +61,8 @@ export function rememberEditorPosition(path: string, position: EditorPosition): 
     out-of-range position, which CodeMirror answers by throwing - so it is pulled
     back to the end instead. Anything that is not a plain offset is refused
     outright: opening at the top is correct, and better than a guess. */
-export function recallEditorPosition(path: string, documentLength: number): EditorPosition | null {
-  const position = positions.get(path)
+export function recallEditorPosition(session: number, documentLength: number): EditorPosition | null {
+  const position = positions.get(session)
   if (!position) return null
   if (!isOffset(position.anchor) || !isOffset(position.head) || position.head < position.anchor) return null
   if (!isOffset(position.topOffset)) return null

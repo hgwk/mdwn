@@ -7,25 +7,30 @@ import {
   rememberEditorPosition,
 } from "@/lib/editor-position"
 
+/** Keyed on which open document this is - the session number - and not on its
+    path. A path is reused: closing a tab and creating a different file with the
+    same name would have opened that new document at the caret left in the old
+    one, and the next keystroke would land there. A session number is given out
+    once, follows a rename, and is dropped when the tab closes. */
 describe("where the reader was in a document", () => {
   beforeEach(forgetEditorPositions)
 
   it("has nothing to say about a document it has not seen", () => {
-    expect(recallEditorPosition("/w/note.md", 100)).toBeNull()
+    expect(recallEditorPosition(1, 100)).toBeNull()
   })
 
   it("gives back the caret and the scroll it was told", () => {
-    rememberEditorPosition("/w/note.md", { anchor: 40, head: 52, topOffset: 90 })
+    rememberEditorPosition(1, { anchor: 40, head: 52, topOffset: 90 })
 
-    expect(recallEditorPosition("/w/note.md", 100)).toEqual({ anchor: 40, head: 52, topOffset: 90 })
+    expect(recallEditorPosition(1, 100)).toEqual({ anchor: 40, head: 52, topOffset: 90 })
   })
 
   it("keeps documents apart", () => {
-    rememberEditorPosition("/w/a.md", { anchor: 10, head: 10, topOffset: 100 })
-    rememberEditorPosition("/w/b.md", { anchor: 20, head: 20, topOffset: 200 })
+    rememberEditorPosition(1, { anchor: 10, head: 10, topOffset: 100 })
+    rememberEditorPosition(2, { anchor: 20, head: 20, topOffset: 200 })
 
-    expect(recallEditorPosition("/w/a.md", 100)?.anchor).toBe(10)
-    expect(recallEditorPosition("/w/b.md", 100)?.anchor).toBe(20)
+    expect(recallEditorPosition(1, 100)?.anchor).toBe(10)
+    expect(recallEditorPosition(2, 100)?.anchor).toBe(20)
   })
 
   /** The file on disk is the only copy and anything may have rewritten it while
@@ -35,21 +40,21 @@ describe("where the reader was in a document", () => {
       reason: what the reader saw is a place in the text, not a pixel count, so
       it survives a window resized between the two visits. */
   it("pulls a caret past the end of a shortened document back to the end", () => {
-    rememberEditorPosition("/w/note.md", { anchor: 5000, head: 5200, topOffset: 4800 })
+    rememberEditorPosition(1, { anchor: 5000, head: 5200, topOffset: 4800 })
 
-    expect(recallEditorPosition("/w/note.md", 12)).toEqual({ anchor: 12, head: 12, topOffset: 12 })
+    expect(recallEditorPosition(1, 12)).toEqual({ anchor: 12, head: 12, topOffset: 12 })
   })
 
   it("refuses a position it cannot trust rather than passing on a number", () => {
-    rememberEditorPosition("/w/negative.md", { anchor: -1, head: 4, topOffset: 10 })
-    rememberEditorPosition("/w/unordered.md", { anchor: 9, head: 4, topOffset: 10 })
-    rememberEditorPosition("/w/fractional.md", { anchor: 1.5, head: 4, topOffset: 10 })
-    rememberEditorPosition("/w/fractional-top.md", { anchor: 1, head: 4, topOffset: 2.5 })
+    rememberEditorPosition(11, { anchor: -1, head: 4, topOffset: 10 })
+    rememberEditorPosition(12, { anchor: 9, head: 4, topOffset: 10 })
+    rememberEditorPosition(13, { anchor: 1.5, head: 4, topOffset: 10 })
+    rememberEditorPosition(14, { anchor: 1, head: 4, topOffset: 2.5 })
 
-    expect(recallEditorPosition("/w/negative.md", 100)).toBeNull()
-    expect(recallEditorPosition("/w/unordered.md", 100)).toBeNull()
-    expect(recallEditorPosition("/w/fractional.md", 100)).toBeNull()
-    expect(recallEditorPosition("/w/fractional-top.md", 100)).toBeNull()
+    expect(recallEditorPosition(11, 100)).toBeNull()
+    expect(recallEditorPosition(12, 100)).toBeNull()
+    expect(recallEditorPosition(13, 100)).toBeNull()
+    expect(recallEditorPosition(14, 100)).toBeNull()
   })
 
   /** A workspace can be walked for a whole session. This is a convenience, not a
@@ -57,22 +62,22 @@ describe("where the reader was in a document", () => {
       remembering are the ones just left. */
   it("forgets the least recently left document once it is full", () => {
     for (let index = 0; index < positionLimit + 1; index += 1) {
-      rememberEditorPosition(`/w/${index}.md`, { anchor: index, head: index, topOffset: index })
+      rememberEditorPosition(index, { anchor: index, head: index, topOffset: index })
     }
 
-    expect(recallEditorPosition("/w/0.md", 10_000)).toBeNull()
-    expect(recallEditorPosition("/w/1.md", 10_000)?.anchor).toBe(1)
-    expect(recallEditorPosition(`/w/${positionLimit}.md`, 10_000)?.anchor).toBe(positionLimit)
+    expect(recallEditorPosition(0, 10_000)).toBeNull()
+    expect(recallEditorPosition(1, 10_000)?.anchor).toBe(1)
+    expect(recallEditorPosition(positionLimit, 10_000)?.anchor).toBe(positionLimit)
   })
 
   it("counts a document as recently left when it is left again", () => {
     for (let index = 0; index < positionLimit; index += 1) {
-      rememberEditorPosition(`/w/${index}.md`, { anchor: index, head: index, topOffset: index })
+      rememberEditorPosition(index, { anchor: index, head: index, topOffset: index })
     }
-    rememberEditorPosition("/w/0.md", { anchor: 7, head: 7, topOffset: 7 })
-    rememberEditorPosition("/w/new.md", { anchor: 1, head: 1, topOffset: 1 })
+    rememberEditorPosition(0, { anchor: 7, head: 7, topOffset: 7 })
+    rememberEditorPosition(9999, { anchor: 1, head: 1, topOffset: 1 })
 
-    expect(recallEditorPosition("/w/0.md", 10_000)?.anchor).toBe(7)
-    expect(recallEditorPosition("/w/1.md", 10_000)).toBeNull()
+    expect(recallEditorPosition(0, 10_000)?.anchor).toBe(7)
+    expect(recallEditorPosition(1, 10_000)).toBeNull()
   })
 })

@@ -16,7 +16,7 @@ import {
 import "@milkdown/kit/prose/view/style/prosemirror.css"
 
 interface MarkdownEditorProps {
-  documentPath: string
+  documentSession: number | undefined
   content: string
   onChange: (content: string) => void
   mode: EditorMode
@@ -36,8 +36,8 @@ function formattedPreviewIsTooLarge(content: string) {
     || new Blob([content]).size > MAX_FORMATTED_PREVIEW_BYTES
 }
 
-export function MarkdownEditor({ documentPath, content, onChange, mode, readOnly = false }: MarkdownEditorProps) {
-  if (mode === "source") return <SourceMarkdownEditor documentPath={documentPath} content={content} onChange={onChange} readOnly={readOnly} />
+export function MarkdownEditor({ documentSession, content, onChange, mode, readOnly = false }: MarkdownEditorProps) {
+  if (mode === "source") return <SourceMarkdownEditor documentSession={documentSession} content={content} onChange={onChange} readOnly={readOnly} />
   if (formattedPreviewIsTooLarge(content)) {
     return (
       <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">

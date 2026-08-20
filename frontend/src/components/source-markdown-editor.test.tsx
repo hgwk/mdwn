@@ -15,26 +15,26 @@ describe("the source editor", () => {
   afterEach(cleanup)
 
   it("names the editable source surface", () => {
-    render(<SourceMarkdownEditor documentPath="/w/case-1.md" content="# Note" onChange={() => {}} />)
+    render(<SourceMarkdownEditor documentSession={1} content="# Note" onChange={() => {}} />)
 
     expect(screen.getByRole("textbox", { name: "Markdown source" })).toBeTruthy()
   })
 
   it("makes both the editor state and DOM non-editable while a guarded action runs", () => {
-    const view = render(<SourceMarkdownEditor documentPath="/w/case-2.md" content="# Note" onChange={() => {}} readOnly />)
+    const view = render(<SourceMarkdownEditor documentSession={1} content="# Note" onChange={() => {}} readOnly />)
     const editor = editorFrom(view.container)
 
     expect(editor.state.facet(EditorState.readOnly)).toBe(true)
     expect(editor.contentDOM.getAttribute("contenteditable")).toBe("false")
 
-    view.rerender(<SourceMarkdownEditor documentPath="/w/case-2.md" content="# Note" onChange={() => {}} />)
+    view.rerender(<SourceMarkdownEditor documentSession={1} content="# Note" onChange={() => {}} />)
     expect(editor.state.facet(EditorState.readOnly)).toBe(false)
     expect(editor.contentDOM.getAttribute("contenteditable")).toBe("true")
   })
 
   it("reports no edit when a document uses CRLF line endings", () => {
     const onChange = vi.fn()
-    const view = render(<SourceMarkdownEditor documentPath="/w/case-3.md" content={"# Windows note\r\n\r\nalpha\r\nbeta\r\n"} onChange={onChange} />)
+    const view = render(<SourceMarkdownEditor documentSession={1} content={"# Windows note\r\n\r\nalpha\r\nbeta\r\n"} onChange={onChange} />)
 
     expect(onChange).not.toHaveBeenCalled()
     expect(editorFrom(view.container).state.lineBreak).toBe("\r\n")
@@ -42,14 +42,14 @@ describe("the source editor", () => {
 
   it("reports no edit when a document uses LF line endings", () => {
     const onChange = vi.fn()
-    render(<SourceMarkdownEditor documentPath="/w/case-4.md" content={"alpha\nbeta\n"} onChange={onChange} />)
+    render(<SourceMarkdownEditor documentSession={1} content={"alpha\nbeta\n"} onChange={onChange} />)
 
     expect(onChange).not.toHaveBeenCalled()
   })
 
   it("reports no edit when a document uses bare CR line endings", () => {
     const onChange = vi.fn()
-    const view = render(<SourceMarkdownEditor documentPath="/w/case-5.md" content={"alpha\rbeta\r"} onChange={onChange} />)
+    const view = render(<SourceMarkdownEditor documentSession={1} content={"alpha\rbeta\r"} onChange={onChange} />)
 
     expect(onChange).not.toHaveBeenCalled()
     expect(editorFrom(view.container).state.lineBreak).toBe("\r")
@@ -57,9 +57,9 @@ describe("the source editor", () => {
 
   it("synchronizes external content without reporting it as an edit", () => {
     const onChange = vi.fn()
-    const view = render(<SourceMarkdownEditor documentPath="/w/case-6.md" content={"old\r\ncontent\r\n"} onChange={onChange} />)
+    const view = render(<SourceMarkdownEditor documentSession={1} content={"old\r\ncontent\r\n"} onChange={onChange} />)
 
-    view.rerender(<SourceMarkdownEditor documentPath="/w/case-6.md" content={"the version\non disk\n"} onChange={onChange} />)
+    view.rerender(<SourceMarkdownEditor documentSession={1} content={"the version\non disk\n"} onChange={onChange} />)
 
     expect(onChange).not.toHaveBeenCalled()
     expect(editorFrom(view.container).state.lineBreak).toBe("\n")
@@ -67,8 +67,8 @@ describe("the source editor", () => {
 
   it("uses the externally replaced document's separator for subsequent input", () => {
     const onChange = vi.fn()
-    const view = render(<SourceMarkdownEditor documentPath="/w/case-7.md" content={"Windows\r\nnote"} onChange={onChange} />)
-    view.rerender(<SourceMarkdownEditor documentPath="/w/case-7.md" content={"Unix\nnote"} onChange={onChange} />)
+    const view = render(<SourceMarkdownEditor documentSession={1} content={"Windows\r\nnote"} onChange={onChange} />)
+    view.rerender(<SourceMarkdownEditor documentSession={1} content={"Unix\nnote"} onChange={onChange} />)
 
     const editor = editorFrom(view.container)
     editor.dispatch({ changes: { from: editor.state.doc.length, insert: "\nnext" } })
@@ -78,8 +78,8 @@ describe("the source editor", () => {
 
   it("preserves mixed line-ending bytes during an external replacement", () => {
     const onChange = vi.fn()
-    const view = render(<SourceMarkdownEditor documentPath="/w/case-8.md" content="initial" onChange={onChange} />)
-    view.rerender(<SourceMarkdownEditor documentPath="/w/case-8.md" content={"one\r\ntwo\nthree\r"} onChange={onChange} />)
+    const view = render(<SourceMarkdownEditor documentSession={1} content="initial" onChange={onChange} />)
+    view.rerender(<SourceMarkdownEditor documentSession={1} content={"one\r\ntwo\nthree\r"} onChange={onChange} />)
 
     const editor = editorFrom(view.container)
     editor.dispatch({ changes: { from: editor.state.doc.length, insert: "tail" } })

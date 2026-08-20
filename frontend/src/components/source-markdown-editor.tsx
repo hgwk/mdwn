@@ -11,13 +11,15 @@ import { useEffect, useRef } from "react"
 import { recallEditorPosition, rememberEditorPosition } from "@/lib/editor-position"
 
 interface SourceMarkdownEditorProps {
-  documentPath: string
+  /** Which open document this is. Undefined means nothing is remembered, which
+      is the honest answer when the app cannot say which document this is. */
+  documentSession: number | undefined
   content: string
   onChange: (content: string) => void
   readOnly?: boolean
 }
 
-export function SourceMarkdownEditor({ documentPath, content, onChange, readOnly = false }: SourceMarkdownEditorProps) {
+export function SourceMarkdownEditor({ documentSession, content, onChange, readOnly = false }: SourceMarkdownEditorProps) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const lineSeparator = useRef(new Compartment())
@@ -26,10 +28,6 @@ export function SourceMarkdownEditor({ documentPath, content, onChange, readOnly
   const synchronizingExternalContent = useRef(false)
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
-  // The effect below runs once, so it must not close over a path that has since
-  // changed: the position is written back under the document being left.
-  const documentPathRef = useRef(documentPath)
-  documentPathRef.current = documentPath
   // Where the top of the pane was, kept up to date while the editor is alive.
   // The cleanup below cannot work this out for itself: a passive effect's cleanup
   // runs after React has already detached the subtree, and a detached pane has no
@@ -70,7 +68,7 @@ export function SourceMarkdownEditor({ documentPath, content, onChange, readOnly
     // A remembered offset is clamped against the document as CodeMirror measured
     // it, not against content.length: a CRLF file is shorter inside the editor
     // than the string it was built from, and an out-of-range selection throws.
-    const remembered = recallEditorPosition(documentPath, editor.state.doc.length)
+    const remembered = documentSession === undefined ? null : recallEditorPosition(documentSession, editor.state.doc.length)
     // Seeded from what was just restored, never from a measurement: nothing has
     // been measured yet at this point, so measuring here answers 0. React invokes
     // this effect twice in development - mount, clean up, mount - and a cleanup
@@ -103,7 +101,11 @@ export function SourceMarkdownEditor({ documentPath, content, onChange, readOnly
       cancelAnimationFrame(settle)
       editor.scrollDOM.removeEventListener("scroll", recordTop)
       const { anchor, head } = editor.state.selection.main
-      rememberEditorPosition(documentPathRef.current, { anchor, head, topOffset: topOffset.current })
+      // The number cannot change while this editor lives - the editor is keyed on
+      // it - so there is no stale value to guard against here.
+      if (documentSession !== undefined) {
+        rememberEditorPosition(documentSession, { anchor, head, topOffset: topOffset.current })
+      }
       editor.destroy()
       view.current = null
     }

@@ -8,7 +8,7 @@ import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
 
 function show(content: string) {
   const result = render(
-    <SourceMarkdownEditor documentPath="/w/note.md" content={content} onChange={() => {}} />,
+    <SourceMarkdownEditor documentSession={1} content={content} onChange={() => {}} />,
   )
   const view = EditorView.findFromDOM(result.container.querySelector<HTMLElement>(".cm-editor")!)!
   return { ...result, view }
@@ -28,7 +28,7 @@ describe("undo after the text has been replaced from disk", () => {
     first.view.dispatch({ changes: { from: first.view.state.doc.length, insert: "edited" } })
 
     first.rerender(
-      <SourceMarkdownEditor documentPath="/w/note.md" content={"from disk\n"} onChange={() => {}} />,
+      <SourceMarkdownEditor documentSession={1} content={"from disk\n"} onChange={() => {}} />,
     )
     undo(first.view)
 
