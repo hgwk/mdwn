@@ -19,10 +19,31 @@ interface MarkdownEditorProps {
   content: string
   onChange: (content: string) => void
   mode: EditorMode
+  readOnly?: boolean
 }
 
-export function MarkdownEditor({ content, onChange, mode }: MarkdownEditorProps) {
-  if (mode === "source") return <SourceMarkdownEditor content={content} onChange={onChange} />
+// The measured 2.8MB fixture held WebKit's main thread for several seconds.
+// Keep a conservative ceiling below that known failure point: source mode has
+// no parsing cost and remains available for every file size.
+export const MAX_FORMATTED_PREVIEW_BYTES = 512 * 1024
+const formattedPreviewLimitLabel = `${MAX_FORMATTED_PREVIEW_BYTES / 1024} KB`
+
+function formattedPreviewIsTooLarge(content: string) {
+  // Every UTF-16 code unit occupies at least one UTF-8 byte. This fast path
+  // rejects very large files without allocating an equally large encoded copy.
+  return content.length > MAX_FORMATTED_PREVIEW_BYTES
+    || new Blob([content]).size > MAX_FORMATTED_PREVIEW_BYTES
+}
+
+export function MarkdownEditor({ content, onChange, mode, readOnly = false }: MarkdownEditorProps) {
+  if (mode === "source") return <SourceMarkdownEditor content={content} onChange={onChange} readOnly={readOnly} />
+  if (formattedPreviewIsTooLarge(content)) {
+    return (
+      <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">
+        This document is too large for the formatted view ({formattedPreviewLimitLabel} limit). Switch to the Markdown source view to read and edit it.
+      </div>
+    )
+  }
   return <FormattedMarkdownPreview content={content} />
 }
 
@@ -33,6 +54,10 @@ export function MarkdownEditor({ content, onChange, mode }: MarkdownEditorProps)
     reader's browser, and only the schemes a document has any business carrying:
     anything else is refused rather than handed to the operating system. */
 const openableSchemes = ["http:", "https:", "mailto:"]
+
+function destroyPreview(preview: MarkdownPreview) {
+  void preview.destroy().catch(() => { /* The preview is already detached. */ })
+}
 
 function openPreviewLink(event: React.MouseEvent<HTMLDivElement>) {
   const anchor = event.target instanceof Element ? event.target.closest("a") : null
@@ -77,33 +102,35 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
   useEffect(() => {
     if (!host.current) return
     let disposed = false
-    let preview: MarkdownPreview | null = null
 
-    // Building the preview blocks the main thread, and React runs this effect
-    // inside the same frame budget as the commit, so the compositor never got a
-    // frame out: recording every painted frame showed nothing between the click
-    // and the finished preview fourteen seconds later, with the message flashing
-    // for one frame at the end. Two frames hand the browser a paint first - one
-    // to schedule, one that runs after it - so the message is what the reader
-    // looks at for the whole stall.
+    // Milkdown still owns the main thread while an allowed document is parsed.
+    // React can run this effect inside the same frame budget as the commit, so
+    // two frames hand the compositor one paint first: one schedules the second,
+    // and the second starts the build only after the status has been drawn.
     let secondFrame = 0
     const firstFrame = requestAnimationFrame(() => {
       secondFrame = requestAnimationFrame(() => void build())
     })
 
     async function build() {
+      let instance: MarkdownPreview | null = null
       try {
         if (disposed || !host.current) return
-        const instance = await createMarkdownPreview(host.current, content)
+        const initialSource = latestContentRef.current
+        instance = await createMarkdownPreview(host.current, initialSource)
         if (disposed) {
-          void instance.destroy()
+          destroyPreview(instance)
           return
         }
-        preview = instance
         previewRef.current = instance
-        instance.update(latestContentRef.current)
+        const latestSource = latestContentRef.current
+        if (latestSource !== initialSource) instance.update(latestSource)
         setState("ready")
       } catch {
+        if (instance) {
+          if (previewRef.current === instance) previewRef.current = null
+          destroyPreview(instance)
+        }
         if (!disposed) setState("failed")
       }
     }
@@ -112,14 +139,33 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
       disposed = true
       cancelAnimationFrame(firstFrame)
       cancelAnimationFrame(secondFrame)
+      const instance = previewRef.current
       previewRef.current = null
-      if (preview) void preview.destroy()
+      if (instance) destroyPreview(instance)
     }
   }, [])
 
   useEffect(() => {
-    previewRef.current?.update(content)
+    const instance = previewRef.current
+    if (!instance) return
+    try {
+      instance.update(content)
+    } catch {
+      previewRef.current = null
+      destroyPreview(instance)
+      setState("failed")
+    }
   }, [content])
+
+  // Switching here dropped the keyboard on <body>: the source editor held it and
+  // simply unmounted, and this pane had nothing focusable, so the reader saw the
+  // first screen of a long document and could not scroll past it. Claimed only
+  // when nothing else took it, and only once ready - while preparing the host is
+  // inert, and an inert element refuses focus.
+  useEffect(() => {
+    if (state !== "ready") return
+    if (document.activeElement === document.body) host.current?.focus()
+  }, [state])
 
   if (state === "failed") {
     return (
@@ -129,21 +175,30 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
     )
   }
 
-  // Building the preview blocks the main thread - about seven seconds for a
-  // 2.8MB document on a cold start - so nothing can repaint while it runs. This
-  // effect is scheduled after paint, which makes this the last thing drawn, and
-  // an empty pane for those seconds reads exactly like the failure above. The
-  // host stays mounted underneath because Milkdown needs something to attach to.
+  // The size gate refuses the measured multi-second case, but allowed documents
+  // still parse synchronously. Keep the status painted while that shorter work
+  // runs. The host stays mounted underneath because Milkdown needs a root.
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div
+      aria-busy={state === "preparing" ? true : undefined}
+      className="relative flex min-h-0 flex-1 flex-col"
+    >
       {state === "preparing" && (
-        <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">
+        <div role="status" aria-live="polite" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">
           Preparing the formatted view. A long document can take a few seconds, and your text is untouched.
         </div>
       )}
+      {/* The preview is read-only and has nothing focusable inside it, so a
+          reader without a pointer saw the first screen and nothing else: measured
+          at 11700px of content in a 707px pane. A focusable scroller gets the
+          arrow and page keys from the browser, and needs a name to be one. */}
       <div
         ref={host}
-        className={cn("milkdown-editor min-h-0 overflow-y-auto", state === "ready" ? "flex-1" : "h-0 overflow-hidden")}
+        tabIndex={state === "ready" ? 0 : -1}
+        aria-label="Formatted Markdown preview"
+        aria-hidden={state === "preparing" ? true : undefined}
+        inert={state === "preparing" ? true : undefined}
+        className={cn("milkdown-editor min-h-0 overflow-y-auto outline-none", state === "ready" ? "flex-1" : "h-0 overflow-hidden")}
         onClick={openPreviewLink}
       />
     </div>

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { createPreview } = vi.hoisted(() => ({ createPreview: vi.fn() }))
 vi.mock("@/editor/create-editor", () => ({ createMarkdownPreview: createPreview }))
 
-import { MarkdownEditor } from "@/components/markdown-editor"
+import { MAX_FORMATTED_PREVIEW_BYTES, MarkdownEditor } from "@/components/markdown-editor"
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -14,70 +14,223 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-/** Switching a 2.8MB document to the formatted view blocks the main thread for
-    about seven seconds on a cold start - measured in the running app with a
-    100ms ticker that lost 67 of its first 76 turns. Nothing can repaint during
-    that, so whatever is on screen when the parse begins is what the reader stares
-    at, and an empty pane reads exactly like the failure message this component
-    already has. The effect runs after paint, so a word committed before it is
-    the last thing painted. */
+function preview(source = "# big") {
+  return { source, update: vi.fn(), destroy: vi.fn(async () => {}) }
+}
+
+function installFrameQueue() {
+  let nextID = 0
+  const callbacks = new Map<number, FrameRequestCallback>()
+  const request = vi.fn((callback: FrameRequestCallback) => {
+    const id = ++nextID
+    callbacks.set(id, callback)
+    return id
+  })
+  const cancel = vi.fn((id: number) => callbacks.delete(id))
+  vi.stubGlobal("requestAnimationFrame", request)
+  vi.stubGlobal("cancelAnimationFrame", cancel)
+  return {
+    cancel,
+    request,
+    pendingIDs: () => [...callbacks.keys()],
+    runNext() {
+      const next = callbacks.entries().next()
+      if (next.done) throw new Error("no animation frame is pending")
+      const [id, callback] = next.value
+      callbacks.delete(id)
+      callback(id * 16)
+      return id
+    },
+  }
+}
+
+afterEach(() => {
+  cleanup()
+  createPreview.mockReset()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+/** The status needs one real paint before Milkdown gets the main thread. Large
+    files never enter Milkdown at all; source mode remains the lossless fallback. */
+let frames: FrameRequestCallback[] = []
+
 describe("the formatted preview while it is being built", () => {
-  afterEach(() => { cleanup(); createPreview.mockReset() })
-
-  it("says it is preparing until the preview is ready", async () => {
-    const pending = deferred<{ source: string; update: () => void; destroy: () => Promise<void> }>()
+  beforeEach(() => {
+    frames = []
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.push(callback); return frames.length })
+    vi.stubGlobal("cancelAnimationFrame", () => {})
+  })
+  it("exposes a busy status and hides the unfinished document from assistive technology", async () => {
+    const frames = installFrameQueue()
+    const pending = deferred<ReturnType<typeof preview>>()
     createPreview.mockReturnValue(pending.promise)
-
     const view = render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    const host = view.container.querySelector<HTMLElement>(".milkdown-editor")!
+    const wrapper = host.parentElement!
 
     expect(screen.getByRole("status").textContent).toMatch(/preparing the formatted view/i)
-    // The host has to be in the document already, or there is nothing to attach to.
-    expect(view.container.querySelector(".milkdown-editor")).not.toBeNull()
+    expect(screen.getByRole("status").getAttribute("aria-live")).toBe("polite")
+    expect(wrapper.getAttribute("aria-busy")).toBe("true")
+    expect(host.getAttribute("aria-hidden")).toBe("true")
+    expect(host.hasAttribute("inert")).toBe(true)
 
-    pending.resolve({ source: "# big", update: () => {}, destroy: async () => {} })
+    act(() => { frames.runNext(); frames.runNext() })
+    pending.resolve(preview())
 
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull())
-    expect(view.container.querySelector(".milkdown-editor")).not.toBeNull()
+    expect(wrapper.hasAttribute("aria-busy")).toBe(false)
+    expect(host.hasAttribute("aria-hidden")).toBe(false)
+    expect(host.hasAttribute("inert")).toBe(false)
   })
 
-  it("still reports a preview that cannot be opened", async () => {
+  it("reports a preview failure without first creating an unhandled rejection", async () => {
+    const frames = installFrameQueue()
     const pending = deferred<never>()
     createPreview.mockReturnValue(pending.promise)
     render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
-
-    pending.reject(new Error("no"))
-
-    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/could not be opened/i))
-  })
-
-  /** Recording every painted frame with requestAnimationFrame showed the message
-      was useless where it mattered: the loop recorded nothing between the click
-      and t=14462ms, then "Preparing the formatted view" for one frame, then the
-      preview 66ms later. React commits and runs the effect inside the same frame
-      budget, so the compositor never produced a frame and the reader stared at
-      the stale source view for fourteen seconds. The build has to wait for a
-      paint first. */
-  it("waits for a painted frame before it starts building", async () => {
-    const pending = deferred<{ source: string; update: () => void; destroy: () => Promise<void> }>()
-    createPreview.mockReturnValue(pending.promise)
-    const frames: FrameRequestCallback[] = []
-    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-      frames.push(callback)
-      return frames.length
-    })
-    vi.stubGlobal("cancelAnimationFrame", () => {})
-
-    render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
-
-    expect(screen.getByRole("status").textContent).toMatch(/preparing the formatted view/i)
-    expect(createPreview).not.toHaveBeenCalled()
-
-    // Two frames: one to let the message paint, the next to start the work.
-    while (frames.length > 0) frames.shift()!(0)
+    act(() => { frames.runNext(); frames.runNext() })
     expect(createPreview).toHaveBeenCalledOnce()
 
+    await act(async () => {
+      pending.reject(new Error("no"))
+      await Promise.resolve()
+    })
+
+    expect(screen.getByRole("status").textContent).toMatch(/could not be opened/i)
+  })
+
+  it("starts building on a distinct second frame", () => {
+    const frames = installFrameQueue()
+    createPreview.mockReturnValue(new Promise(() => {}))
+    render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+
+    expect(frames.pendingIDs()).toHaveLength(1)
+    act(() => { frames.runNext() })
+    expect(createPreview).not.toHaveBeenCalled()
+    expect(frames.pendingIDs()).toHaveLength(1)
+
+    act(() => { frames.runNext() })
+    expect(createPreview).toHaveBeenCalledOnce()
+  })
+
+  it.each(["first", "second"] as const)("cancels the pending %s frame when unmounted", (frame) => {
+    const frames = installFrameQueue()
+    createPreview.mockReturnValue(new Promise(() => {}))
+    const view = render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    if (frame === "second") act(() => { frames.runNext() })
+    const pending = frames.pendingIDs()[0]
+
+    view.unmount()
+
+    expect(frames.cancel).toHaveBeenCalledWith(pending)
+    expect(frames.pendingIDs()).not.toContain(pending)
+    expect(createPreview).not.toHaveBeenCalled()
+  })
+
+  it("destroys a preview that finishes after unmount", async () => {
+    const frames = installFrameQueue()
+    const pending = deferred<ReturnType<typeof preview>>()
+    const instance = preview()
+    createPreview.mockReturnValue(pending.promise)
+    const view = render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    act(() => { frames.runNext(); frames.runNext() })
+    view.unmount()
+
+    pending.resolve(instance)
+
+    await waitFor(() => expect(instance.destroy).toHaveBeenCalledOnce())
+    expect(instance.update).not.toHaveBeenCalled()
+  })
+
+  it("starts with the latest content instead of parsing a superseded document twice", async () => {
+    const frames = installFrameQueue()
+    const pending = deferred<ReturnType<typeof preview>>()
+    const instance = preview("latest value")
+    createPreview.mockReturnValue(pending.promise)
+    const view = render(<MarkdownEditor content="stale value" onChange={() => {}} mode="formatted" />)
+    view.rerender(<MarkdownEditor content="latest value" onChange={() => {}} mode="formatted" />)
+
+    act(() => { frames.runNext(); frames.runNext() })
+    expect(createPreview).toHaveBeenCalledWith(expect.any(HTMLElement), "latest value")
+    pending.resolve(instance)
+
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull())
+    expect(instance.update).not.toHaveBeenCalled()
+  })
+
+  it("destroys and detaches an instance whose catch-up update fails", async () => {
+    const frames = installFrameQueue()
+    const pending = deferred<ReturnType<typeof preview>>()
+    const instance = preview("first")
+    instance.update.mockImplementation(() => { throw new Error("cannot update") })
+    createPreview.mockReturnValue(pending.promise)
+    const view = render(<MarkdownEditor content="first" onChange={() => {}} mode="formatted" />)
+    act(() => { frames.runNext(); frames.runNext() })
+    view.rerender(<MarkdownEditor content="newest" onChange={() => {}} mode="formatted" />)
+
+    pending.resolve(instance)
+
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/could not be opened/i))
+    expect(instance.update).toHaveBeenCalledOnce()
+    expect(instance.destroy).toHaveBeenCalledOnce()
+    view.rerender(<MarkdownEditor content="later" onChange={() => {}} mode="formatted" />)
+    expect(instance.update).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ["ASCII", "x".repeat(MAX_FORMATTED_PREVIEW_BYTES + 1)],
+    ["multibyte", "한".repeat(Math.floor(MAX_FORMATTED_PREVIEW_BYTES / 3) + 1)],
+  ])("keeps an oversized %s document out of Milkdown", (_label, content) => {
+    const frames = installFrameQueue()
+    const view = render(<MarkdownEditor content={content} onChange={() => {}} mode="formatted" />)
+
+    expect(screen.getByRole("status").textContent).toMatch(/too large.*source view/i)
+    expect(view.container.querySelector(".milkdown-editor")).toBeNull()
+    expect(createPreview).not.toHaveBeenCalled()
+    expect(frames.request).not.toHaveBeenCalled()
+  })
+
+  /** Measured in the running app on a 400 paragraph note: the preview holds
+      11700px of content in a 707px pane, has no focusable element inside it, and
+      its scroller is not focusable either - so a reader without a pointer sees
+      the first screen and nothing else. And switching to it dropped focus on
+      <body>, because the source editor held it and simply unmounted. */
+  it("gives the preview a focusable, named scroller", async () => {
+    const pending = deferred<{ source: string; update: () => void; destroy: () => Promise<void> }>()
+    createPreview.mockReturnValue(pending.promise)
+    const view = render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    while (frames.length > 0) frames.shift()!(0)
     pending.resolve({ source: "# big", update: () => {}, destroy: async () => {} })
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull())
-    vi.unstubAllGlobals()
+
+    const scroller = view.container.querySelector(".milkdown-editor") as HTMLElement
+    expect(scroller.tabIndex).toBe(0)
+    expect(scroller.getAttribute("aria-label")).toBeTruthy()
+  })
+
+  it("takes focus when the preview is ready and nothing else holds it", async () => {
+    const pending = deferred<{ source: string; update: () => void; destroy: () => Promise<void> }>()
+    createPreview.mockReturnValue(pending.promise)
+    const view = render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    while (frames.length > 0) frames.shift()!(0)
+    pending.resolve({ source: "# big", update: () => {}, destroy: async () => {} })
+
+    await waitFor(() => expect(document.activeElement).toBe(view.container.querySelector(".milkdown-editor")))
+  })
+
+  it("leaves focus alone when something else already has it", async () => {
+    const elsewhere = document.createElement("button")
+    document.body.appendChild(elsewhere)
+    elsewhere.focus()
+    const pending = deferred<{ source: string; update: () => void; destroy: () => Promise<void> }>()
+    createPreview.mockReturnValue(pending.promise)
+    render(<MarkdownEditor content="# big" onChange={() => {}} mode="formatted" />)
+    while (frames.length > 0) frames.shift()!(0)
+    pending.resolve({ source: "# big", update: () => {}, destroy: async () => {} })
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull())
+
+    expect(document.activeElement).toBe(elsewhere)
+    elsewhere.remove()
   })
 })
