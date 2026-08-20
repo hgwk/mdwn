@@ -20,14 +20,38 @@ describe("where the reader was in a document", () => {
   })
 
   it("gives back the caret and the scroll it was told", () => {
-    rememberEditorPosition(1, { anchor: 40, head: 52, topOffset: 90 })
+    rememberEditorPosition(1, { anchor: 40, head: 52, topOffset: 90, scroll: null, documentLength: 100 })
 
-    expect(recallEditorPosition(1, 100)).toEqual({ anchor: 40, head: 52, topOffset: 90 })
+    expect(recallEditorPosition(1, 100)).toMatchObject({ anchor: 40, head: 52, topOffset: 90 })
+  })
+
+  /** The line offset alone cannot say where inside a soft-wrapped line the reader
+      was, and Markdown prose is written as one long line per paragraph. Measured
+      in the app on a single 40000 character line: the caret came back at 13986
+      and the pane at the top of the document, so the caret was offscreen and the
+      next keystroke would land somewhere the reader could not see. CodeMirror's
+      own scroll snapshot knows about wrapping, so it is carried alongside and
+      preferred - but only for the document it was taken from. */
+  it("hands back the editor's own scroll snapshot for the document it was taken from", () => {
+    const snapshot = { opaque: "effect" }
+    rememberEditorPosition(1, { anchor: 40, head: 52, topOffset: 90, scroll: snapshot, documentLength: 100 })
+
+    expect(recallEditorPosition(1, 100)?.scroll).toBe(snapshot)
+  })
+
+  it("refuses the snapshot when the document is no longer the length it was measured at", () => {
+    const snapshot = { opaque: "effect" }
+    rememberEditorPosition(1, { anchor: 40, head: 52, topOffset: 90, scroll: snapshot, documentLength: 100 })
+
+    const recalled = recallEditorPosition(1, 60)
+
+    expect(recalled?.scroll).toBeNull()
+    expect(recalled?.topOffset).toBe(60)
   })
 
   it("keeps documents apart", () => {
-    rememberEditorPosition(1, { anchor: 10, head: 10, topOffset: 100 })
-    rememberEditorPosition(2, { anchor: 20, head: 20, topOffset: 200 })
+    rememberEditorPosition(1, { anchor: 10, head: 10, topOffset: 100, scroll: null, documentLength: 100 })
+    rememberEditorPosition(2, { anchor: 20, head: 20, topOffset: 200, scroll: null, documentLength: 100 })
 
     expect(recallEditorPosition(1, 100)?.anchor).toBe(10)
     expect(recallEditorPosition(2, 100)?.anchor).toBe(20)
@@ -40,16 +64,16 @@ describe("where the reader was in a document", () => {
       reason: what the reader saw is a place in the text, not a pixel count, so
       it survives a window resized between the two visits. */
   it("pulls a caret past the end of a shortened document back to the end", () => {
-    rememberEditorPosition(1, { anchor: 5000, head: 5200, topOffset: 4800 })
+    rememberEditorPosition(1, { anchor: 5000, head: 5200, topOffset: 4800, scroll: null, documentLength: 6000 })
 
-    expect(recallEditorPosition(1, 12)).toEqual({ anchor: 12, head: 12, topOffset: 12 })
+    expect(recallEditorPosition(1, 12)).toMatchObject({ anchor: 12, head: 12, topOffset: 12 })
   })
 
   it("refuses a position it cannot trust rather than passing on a number", () => {
-    rememberEditorPosition(11, { anchor: -1, head: 4, topOffset: 10 })
-    rememberEditorPosition(12, { anchor: 9, head: 4, topOffset: 10 })
-    rememberEditorPosition(13, { anchor: 1.5, head: 4, topOffset: 10 })
-    rememberEditorPosition(14, { anchor: 1, head: 4, topOffset: 2.5 })
+    rememberEditorPosition(11, { anchor: -1, head: 4, topOffset: 10, scroll: null, documentLength: 100 })
+    rememberEditorPosition(12, { anchor: 9, head: 4, topOffset: 10, scroll: null, documentLength: 100 })
+    rememberEditorPosition(13, { anchor: 1.5, head: 4, topOffset: 10, scroll: null, documentLength: 100 })
+    rememberEditorPosition(14, { anchor: 1, head: 4, topOffset: 2.5, scroll: null, documentLength: 100 })
 
     expect(recallEditorPosition(11, 100)).toBeNull()
     expect(recallEditorPosition(12, 100)).toBeNull()
@@ -62,7 +86,7 @@ describe("where the reader was in a document", () => {
       remembering are the ones just left. */
   it("forgets the least recently left document once it is full", () => {
     for (let index = 0; index < positionLimit + 1; index += 1) {
-      rememberEditorPosition(index, { anchor: index, head: index, topOffset: index })
+      rememberEditorPosition(index, { anchor: index, head: index, topOffset: index, scroll: null, documentLength: 10_000 })
     }
 
     expect(recallEditorPosition(0, 10_000)).toBeNull()
@@ -72,10 +96,10 @@ describe("where the reader was in a document", () => {
 
   it("counts a document as recently left when it is left again", () => {
     for (let index = 0; index < positionLimit; index += 1) {
-      rememberEditorPosition(index, { anchor: index, head: index, topOffset: index })
+      rememberEditorPosition(index, { anchor: index, head: index, topOffset: index, scroll: null, documentLength: 10_000 })
     }
-    rememberEditorPosition(0, { anchor: 7, head: 7, topOffset: 7 })
-    rememberEditorPosition(9999, { anchor: 1, head: 1, topOffset: 1 })
+    rememberEditorPosition(0, { anchor: 7, head: 7, topOffset: 7, scroll: null, documentLength: 10_000 })
+    rememberEditorPosition(9999, { anchor: 1, head: 1, topOffset: 1, scroll: null, documentLength: 10_000 })
 
     expect(recallEditorPosition(0, 10_000)?.anchor).toBe(7)
     expect(recallEditorPosition(1, 10_000)).toBeNull()

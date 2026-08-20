@@ -21,6 +21,22 @@
 export interface EditorPosition {
   anchor: number
   head: number
+  /** CodeMirror's own scroll snapshot, which knows about soft wrapping, or null.
+
+      The offset below cannot say where inside a wrapped line the reader was, and
+      Markdown prose is written as one long line per paragraph. Measured in the
+      app on a document that is a single 40000 character line: the caret came back
+      at 13986 and the pane at the top of the file, so the caret sat offscreen and
+      the next keystroke would have landed somewhere the reader could not see.
+
+      Preferred when it applies, and it only applies to the document it was taken
+      from - hence documentLength. Anything else falls back to the offset, which
+      is a plain number that can be checked and clamped. */
+  scroll: unknown
+  /** The document's length when the snapshot was taken, so a document that
+      changed while the tab sat in the background is not restored from a snapshot
+      that no longer describes it. */
+  documentLength: number
   /** The document offset of the line the reader had at the top of the pane.
 
       A pixel scroll offset was the obvious thing to keep and the wrong one. It
@@ -72,6 +88,8 @@ export function recallEditorPosition(session: number, documentLength: number): E
     anchor: Math.min(position.anchor, documentLength),
     head: Math.min(position.head, documentLength),
     topOffset: Math.min(position.topOffset, documentLength),
+    scroll: position.documentLength === documentLength ? position.scroll : null,
+    documentLength,
   }
 }
 

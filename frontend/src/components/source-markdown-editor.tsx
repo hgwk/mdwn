@@ -2,13 +2,14 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { markdown } from "@codemirror/lang-markdown"
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
 import { searchKeymap } from "@codemirror/search"
-import { Compartment, EditorState } from "@codemirror/state"
+import { Compartment, EditorState, type StateEffect } from "@codemirror/state"
 import { EditorView, keymap } from "@codemirror/view"
 import { GFM } from "@lezer/markdown"
 import { tags } from "@lezer/highlight"
 import { useEffect, useRef } from "react"
 
 import { recallEditorPosition, rememberEditorPosition } from "@/lib/editor-position"
+import { scrollSnapshotOf, topVisibleOffset } from "@/lib/editor-viewport"
 
 interface SourceMarkdownEditorProps {
   /** Which open document this is. Undefined means nothing is remembered, which
@@ -34,6 +35,18 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
   // geometry - the measurement came back as the top of the file, which put the
   // reader on line 1 with the caret restored 110 lines further down.
   const topOffset = useRef(0)
+  // CodeMirror's own snapshot of where the pane is, which the offset above cannot
+  // express inside a soft-wrapped line. Kept beside it, not instead of it: the
+  // offset is a number that can be checked, and is what a changed document falls
+  // back to.
+  const scrollSnapshot = useRef<unknown>(null)
+  // A snapshot holds a document position, so an edit above it moves what it
+  // points at, and its length has to be recorded at the same moment it is taken.
+  // Captured on scroll and on every edit: recording the length later instead
+  // would refuse a good snapshot the moment the reader typed after scrolling,
+  // which is most of the time.
+  const snapshotLength = useRef(0)
+  const capture = useRef<() => void>(() => {})
 
   useEffect(() => {
     if (!host.current) return
@@ -58,6 +71,7 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
             if (update.docChanged && !synchronizingExternalContent.current) {
               onChangeRef.current(documentText(update.state))
             }
+            if (update.docChanged) capture.current()
           }),
           sourceTheme,
         ],
@@ -75,15 +89,26 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     // that ran before the reader had scrolled once wrote that 0 over the position
     // the first mount had just restored, which the second mount then read back.
     topOffset.current = remembered?.topOffset ?? 0
+    scrollSnapshot.current = remembered?.scroll ?? null
+    snapshotLength.current = editor.state.doc.length
     if (remembered) {
-      editor.dispatch({
-        selection: { anchor: remembered.anchor, head: remembered.head },
-        // The caret is restored first and would be scrolled to; this puts the
-        // line the reader actually had at the top back at the top, and goes
-        // through CodeMirror's measure cycle rather than touching scrollTop,
-        // which is still clamped to 0 at this point in the view's life.
-        effects: EditorView.scrollIntoView(remembered.topOffset, { y: "start" }),
-      })
+      // Both routes go through CodeMirror's measure cycle rather than touching
+      // scrollTop, which is still clamped to 0 at this point in the view's life.
+      // The snapshot is exact, including inside a wrapped line, so it is tried
+      // first; the offset puts the line the reader had at the top back at the
+      // top, which is all that can be said without one.
+      const selection = { anchor: remembered.anchor, head: remembered.head }
+      const byOffset = () => EditorView.scrollIntoView(remembered.topOffset, { y: "start" })
+      try {
+        editor.dispatch({
+          selection,
+          effects: (remembered.scroll as StateEffect<unknown> | null) ?? byOffset(),
+        })
+      } catch {
+        // A snapshot describes a document, and this one no longer describes this
+        // one closely enough for CodeMirror to place it. The offset always can.
+        editor.dispatch({ selection, effects: byOffset() })
+      }
     }
     // The restore scrolls, and that scroll would be recorded like any other. Its
     // measurement comes back a few pixels above the line it just aligned, which
@@ -91,7 +116,13 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     // visit, 209, 208, 207. Until the restore has landed the seeded value is
     // already the truth and nothing needs recording.
     let restoreSettled = remembered === null
-    const recordTop = () => { if (restoreSettled) topOffset.current = topVisibleOffset(editor) }
+    const recordTop = () => {
+      if (!restoreSettled) return
+      topOffset.current = topVisibleOffset(editor)
+      scrollSnapshot.current = scrollSnapshotOf(editor)
+      snapshotLength.current = editor.state.doc.length
+    }
+    capture.current = recordTop
     editor.scrollDOM.addEventListener("scroll", recordTop, { passive: true })
     const settle = requestAnimationFrame(() => {
       requestAnimationFrame(() => { restoreSettled = true })
@@ -104,7 +135,12 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
       // The number cannot change while this editor lives - the editor is keyed on
       // it - so there is no stale value to guard against here.
       if (documentSession !== undefined) {
-        rememberEditorPosition(documentSession, { anchor, head, topOffset: topOffset.current })
+        rememberEditorPosition(documentSession, {
+          anchor, head,
+          topOffset: topOffset.current,
+          scroll: scrollSnapshot.current,
+          documentLength: snapshotLength.current,
+        })
       }
       editor.destroy()
       view.current = null
@@ -173,29 +209,6 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     Text.toString() always rejoins with \n. */
 function documentText(state: EditorState): string {
   return state.doc.sliceString(0, state.doc.length, state.lineBreak)
-}
-
-/** What the reader had at the top of the pane, as a place in the text rather
-    than a pixel count, so it survives the pane being resized between two visits
-    and does not have to be applied before CodeMirror has measured anything.
-
-    Asked by height rather than by coordinates. A coordinate probe has to pick an
-    x as well, and both plausible choices are wrong: the scroller's own left edge
-    is 96px outside the text, which answered with the top of the file, and one
-    pixel inside the pane's top edge answered with the line above once the pane
-    had been aligned, so each visit crept one line upwards.
-
-    This reads geometry, so it is guarded: a pane detached or measured at zero has
-    no answer to give, and CodeMirror says so by throwing. The caret's own line is
-    the right thing to fall back on - it is where the reader was. */
-function topVisibleOffset(editor: EditorView): number {
-  const caret = editor.state.selection.main.head
-  try {
-    const visible = editor.scrollDOM.getBoundingClientRect()
-    return editor.lineBlockAtHeight(visible.top - editor.documentTop).from
-  } catch {
-    return caret
-  }
 }
 
 function lineSeparatorOf(content: string): string {
