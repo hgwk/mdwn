@@ -27,12 +27,16 @@ func TestAtomicCommitRollsBackAChangeMadeAfterCandidateCreation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	candidateInfo, err := candidate.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
 	candidate.Close()
 	defer directory.remove(name)
 	if err = os.WriteFile(filepath.Join(root, "note.md"), []byte("external"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	err = commitExistingSave(directory, name, "note.md", func(displaced string) error {
+	err = commitExistingSave(directory, name, "note.md", candidateInfo, func(displaced string) error {
 		return validateDisplacedSource(directory, displaced, source)
 	})
 	if !errors.Is(err, ErrConflict) {
@@ -59,12 +63,16 @@ func TestAtomicCommitRechecksReadOnlyMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	candidateInfo, err := candidate.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
 	candidate.Close()
 	defer directory.remove(name)
 	if err = os.Chmod(path, 0o444); err != nil {
 		t.Fatal(err)
 	}
-	err = commitExistingSave(directory, name, "note.md", func(displaced string) error {
+	err = commitExistingSave(directory, name, "note.md", candidateInfo, func(displaced string) error {
 		return validateDisplacedSource(directory, displaced, source)
 	})
 	if !errors.Is(err, ErrReadOnly) {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -14,30 +14,51 @@ interface RenameEntryDialogProps {
 export function RenameEntryDialog({ entry, onOpenChange, onRename }: RenameEntryDialogProps) {
   const [name, setName] = useState("")
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+  const requestGeneration = useRef(0)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    requestGeneration.current += 1
     setName(entry?.name ?? "")
     setRefusal(null)
+    submittingRef.current = false
+    setSubmitting(false)
   }, [entry])
+
+  const changeOpen = (open: boolean) => {
+    if (!open && submittingRef.current) return
+    onOpenChange(open)
+  }
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!entry || !name.trim()) return
+    if (!entry || !name.trim() || submittingRef.current) return
+    const request = ++requestGeneration.current
+    submittingRef.current = true
+    setSubmitting(true)
     try {
       setRefusal(null)
       await onRename(entry.path, name.trim())
+      if (requestGeneration.current !== request) return
       onOpenChange(false)
     } catch (cause) {
+      if (requestGeneration.current !== request) return
       // The workspace banner also carries this, but it sits behind this modal's
       // dimmed overlay: submitting used to leave the dialog open saying nothing,
       // so pressing Rename again looked like it did nothing at all.
       setRefusal(String(cause).replace(/^Error:\s*/, ""))
+    } finally {
+      if (requestGeneration.current === request) {
+        submittingRef.current = false
+        setSubmitting(false)
+      }
     }
   }
 
   return (
-    <Dialog open={Boolean(entry)} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog open={Boolean(entry)} onOpenChange={changeOpen}>
+      <DialogContent showCloseButton={!submitting}>
         <form onSubmit={submit}>
           <DialogHeader>
             <DialogTitle>Rename {entry?.isDir ? "folder" : "document"}</DialogTitle>
@@ -47,10 +68,10 @@ export function RenameEntryDialog({ entry, onOpenChange, onRename }: RenameEntry
                 : "The item stays in its current folder."}
             </DialogDescription>
           </DialogHeader>
-          <Input className="my-5" autoFocus value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} />
+          <Input className="my-5" name="entry-name" aria-label={entry?.isDir ? "Folder name" : "Document name"} autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} />
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-            <Button type="submit" disabled={!name.trim()}>Rename</Button>
+            <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
+            <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? "Renaming…" : "Rename"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

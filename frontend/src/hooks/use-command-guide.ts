@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from "react"
 
-export function useCommandGuide() {
+import { isMac } from "@/lib/platform"
+
+export function useCommandGuide(onMac = isMac) {
   const [visible, setVisible] = useState(false)
   const timer = useRef<number | null>(null)
 
   useEffect(() => {
+    const primaryModifier = onMac ? "Meta" : "Control"
+    const modifierOnly = new Set(["Meta", "Control", "Shift", "Alt"])
     const clear = () => {
       if (timer.current !== null) window.clearTimeout(timer.current)
       timer.current = null
@@ -15,15 +19,16 @@ export function useCommandGuide() {
       // leaves the guide on screen when neither arrives - Cmd+O opens a native
       // picker, and the webview does not reliably see the modifier released
       // behind it.
-      if (event.key !== "Meta") {
+      if (event.key !== primaryModifier && !modifierOnly.has(event.key)) {
         clear()
         return
       }
+      if (event.key !== primaryModifier) return
       if (event.repeat || timer.current !== null) return
       timer.current = window.setTimeout(() => setVisible(true), 350)
     }
     const keyup = (event: KeyboardEvent) => {
-      if (event.key === "Meta") clear()
+      if (event.key === primaryModifier) clear()
     }
     window.addEventListener("keydown", keydown)
     window.addEventListener("keyup", keyup)
@@ -34,7 +39,7 @@ export function useCommandGuide() {
       window.removeEventListener("keyup", keyup)
       window.removeEventListener("blur", clear)
     }
-  }, [])
+  }, [onMac])
 
   return visible
 }

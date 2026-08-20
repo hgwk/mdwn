@@ -22,6 +22,10 @@ export function DuplicateDocument(arg1) {
   return window['go']['main']['App']['DuplicateDocument'](arg1);
 }
 
+export function InspectEntry(arg1) {
+  return window['go']['main']['App']['InspectEntry'](arg1);
+}
+
 export function MoveEntry(arg1, arg2) {
   return window['go']['main']['App']['MoveEntry'](arg1, arg2);
 }
@@ -62,8 +66,8 @@ export function SetFinderLabel(arg1, arg2) {
   return window['go']['main']['App']['SetFinderLabel'](arg1, arg2);
 }
 
-export function TrashEntry(arg1) {
-  return window['go']['main']['App']['TrashEntry'](arg1);
+export function TrashEntry(arg1, arg2) {
+  return window['go']['main']['App']['TrashEntry'](arg1, arg2);
 }
 
 export function TrashSupport() {

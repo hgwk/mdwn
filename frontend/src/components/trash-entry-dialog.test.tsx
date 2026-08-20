@@ -1,19 +1,26 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { TrashEntryDialog } from "@/components/trash-entry-dialog"
-import type { WorkspaceEntry } from "@/types"
+import type { TrashTarget, WorkspaceEntry } from "@/types"
 
 const file = (name: string): WorkspaceEntry => ({ name, path: `/w/${name}`, isDir: false }) as WorkspaceEntry
 
 const folder = (children: WorkspaceEntry[]): WorkspaceEntry =>
   ({ name: "notes", path: "/w/notes", isDir: true, children }) as WorkspaceEntry
+const target = (entry: WorkspaceEntry, identity = "01020304"): TrashTarget => ({ entry, identity })
+
+function deferred() {
+  let resolve!: () => void
+  const promise = new Promise<void>((done) => { resolve = done })
+  return { promise, resolve }
+}
 
 function show(entry: WorkspaceEntry) {
   render(
     <TrashEntryDialog
-      entry={entry}
+      target={target(entry)}
       onOpenChange={() => {}}
       onTrash={async () => {}}
       displayName="Trash"
@@ -53,7 +60,7 @@ describe("a trash that is refused", () => {
   it("says in the prompt why nothing was moved", async () => {
     render(
       <TrashEntryDialog
-        entry={file("stuck.md")}
+        target={target(file("stuck.md"))}
         onOpenChange={() => {}}
         onTrash={() => Promise.reject(new Error("“stuck.md” couldn’t be moved to the trash"))}
         displayName="Trash"
@@ -70,7 +77,7 @@ describe("a trash that is refused", () => {
     const onOpenChange = vi.fn()
     render(
       <TrashEntryDialog
-        entry={file("gone.md")}
+        target={target(file("gone.md"))}
         onOpenChange={onOpenChange}
         onTrash={() => Promise.resolve()}
         displayName="Trash"
@@ -81,5 +88,62 @@ describe("a trash that is refused", () => {
     fireEvent.click(screen.getByRole("button", { name: /Move to Trash/i }))
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
+  it("moves an entry at most once while the request is pending", async () => {
+    let finish!: () => void
+    const pending = new Promise<void>((resolve) => { finish = resolve })
+    const onTrash = vi.fn(() => pending)
+    render(
+      <TrashEntryDialog target={target(file("once.md"))} onOpenChange={() => {}} onTrash={onTrash} displayName="Trash" recoverable />,
+    )
+    const button = screen.getByRole("button", { name: /Move to Trash/i })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(onTrash).toHaveBeenCalledOnce()
+    expect(onTrash).toHaveBeenCalledWith("/w/once.md", "01020304")
+    finish()
+    await waitFor(() => expect(screen.queryByText(/Moving…/)).toBeNull())
+  })
+
+  it("does not dismiss a pending move through Escape or the backdrop", async () => {
+    const pending = deferred()
+    const onOpenChange = vi.fn()
+    render(
+      <TrashEntryDialog target={target(file("once.md"))} onOpenChange={onOpenChange} onTrash={() => pending.promise} displayName="Trash" recoverable />,
+    )
+    fireEvent.click(screen.getByRole("button", { name: /Move to Trash/i }))
+    fireEvent.keyDown(document, { key: "Escape" })
+    const overlay = document.querySelector<HTMLElement>("[data-slot='alert-dialog-overlay']")!
+    fireEvent.pointerDown(overlay)
+    fireEvent.pointerUp(overlay)
+    fireEvent.click(overlay)
+    await act(async () => { await Promise.resolve() })
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    pending.resolve()
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
+  it("ignores a stale Trash completion after the target changes", async () => {
+    const first = deferred()
+    const second = deferred()
+    const onOpenChange = vi.fn()
+    const onTrash = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const view = render(
+      <TrashEntryDialog target={target(file("old.md"), "old-id")} onOpenChange={onOpenChange} onTrash={onTrash} displayName="Trash" recoverable />,
+    )
+    fireEvent.click(screen.getByRole("button", { name: /Move to Trash/i }))
+    view.rerender(
+      <TrashEntryDialog target={target(file("current.md"), "current-id")} onOpenChange={onOpenChange} onTrash={onTrash} displayName="Trash" recoverable />,
+    )
+    fireEvent.click(screen.getByRole("button", { name: /Move to Trash/i }))
+
+    await act(async () => { first.resolve(); await first.promise })
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByText(/current.md/)).toBeTruthy()
+
+    await act(async () => { second.resolve(); await second.promise })
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledOnce())
   })
 })

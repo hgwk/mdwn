@@ -3,6 +3,7 @@
 package workspace
 
 import (
+	"errors"
 	"os"
 
 	"golang.org/x/sys/windows"
@@ -27,7 +28,23 @@ func copySaveMetadata(source, destination *os.File) error {
 	if err != nil {
 		return err
 	}
-	return windows.SetNamedSecurityInfo(destination.Name(), windows.SE_FILE_OBJECT, saveSecurity, owner, group, dacl, nil)
+	if err = windows.SetSecurityInfo(windows.Handle(destination.Fd()), windows.SE_FILE_OBJECT,
+		windows.DACL_SECURITY_INFORMATION, nil, nil, dacl, nil); err != nil {
+		return err
+	}
+	// A shared document may be writable without granting WRITE_OWNER. Preserve
+	// ownership when the handle allows it, but do not reject the content save for
+	// the same best-effort ownership field that Unix also tolerates.
+	err = windows.SetSecurityInfo(windows.Handle(destination.Fd()), windows.SE_FILE_OBJECT,
+		windows.OWNER_SECURITY_INFORMATION|windows.GROUP_SECURITY_INFORMATION, owner, group, nil, nil)
+	if tolerableWindowsOwnershipError(err) {
+		return nil
+	}
+	return err
+}
+
+func tolerableWindowsOwnershipError(err error) bool {
+	return errors.Is(err, os.ErrPermission)
 }
 
 func saveMetadataFingerprint(file *os.File) (string, error) {

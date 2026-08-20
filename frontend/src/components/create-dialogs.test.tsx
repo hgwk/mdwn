@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { CreateDocumentDialog } from "@/components/create-document-dialog"
@@ -8,6 +8,12 @@ import { CreateFolderDialog } from "@/components/create-folder-dialog"
 function submit(name: string, action: string) {
   fireEvent.change(screen.getByRole("textbox"), { target: { value: name } })
   fireEvent.click(screen.getByRole("button", { name: action }))
+}
+
+function deferred() {
+  let resolve!: () => void
+  const promise = new Promise<void>((done) => { resolve = done })
+  return { promise, resolve }
 }
 
 /** Same shape as the rename dialog: a refusal reported only through the
@@ -59,5 +65,75 @@ describe("the create dialogs", () => {
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("")
+  })
+
+  it.each(["document", "folder"])("submits the %s creation at most once", async (kind) => {
+    let finish!: () => void
+    const pending = new Promise<void>((resolve) => { finish = resolve })
+    const onCreate = vi.fn(() => pending)
+    kind === "document"
+      ? render(<CreateDocumentDialog open workspacePath="/w" onOpenChange={() => {}} onCreate={onCreate} />)
+      : render(<CreateFolderDialog open parent="/w" onOpenChange={() => {}} onCreate={onCreate} />)
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "new-item" } })
+    const form = screen.getByRole("textbox").closest("form")!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    expect(onCreate).toHaveBeenCalledOnce()
+    finish()
+    await waitFor(() => expect(screen.queryByText(/Creating…/)).toBeNull())
+  })
+
+  it.each(["document", "folder"])("keeps the pending %s dialog open across every dismiss gesture", async (kind) => {
+    const pending = deferred()
+    const onOpenChange = vi.fn()
+    kind === "document"
+      ? render(<CreateDocumentDialog open workspacePath="/w" onOpenChange={onOpenChange} onCreate={() => pending.promise} />)
+      : render(<CreateFolderDialog open parent="/w" onOpenChange={onOpenChange} onCreate={() => pending.promise} />)
+    submit("new-item", "Create")
+
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull()
+    fireEvent.keyDown(document, { key: "Escape" })
+    const overlay = document.querySelector<HTMLElement>("[data-slot='dialog-overlay']")!
+    fireEvent.pointerDown(overlay)
+    fireEvent.pointerUp(overlay)
+    fireEvent.click(overlay)
+    await act(async () => { await Promise.resolve() })
+
+    expect(onOpenChange).not.toHaveBeenCalled()
+    pending.resolve()
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
+  it("ignores an old creation completion after the dialog target is replaced", async () => {
+    const first = deferred()
+    const second = deferred()
+    const onOpenChange = vi.fn()
+    const onCreate = vi.fn()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+    const view = render(
+      <CreateDocumentDialog open workspacePath="/w" onOpenChange={onOpenChange} onCreate={onCreate} />,
+    )
+    submit("old.md", "Create")
+    view.rerender(<CreateDocumentDialog open={false} workspacePath="/w" onOpenChange={onOpenChange} onCreate={onCreate} />)
+    view.rerender(<CreateDocumentDialog open workspacePath="/other" onOpenChange={onOpenChange} onCreate={onCreate} />)
+    submit("current.md", "Create")
+
+    await act(async () => { first.resolve(); await first.promise })
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByRole("textbox", { name: "Document name" })).toHaveProperty("value", "current.md")
+
+    await act(async () => { second.resolve(); await second.promise })
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledOnce())
+  })
+
+  it("names the create fields for forms and assistive technology", () => {
+    const view = render(
+      <CreateDocumentDialog open workspacePath="/w" onOpenChange={() => {}} onCreate={async () => {}} />,
+    )
+    expect(screen.getByRole("textbox", { name: "Document name" }).getAttribute("name")).toBe("document-name")
+    view.rerender(<CreateDocumentDialog open={false} workspacePath="/w" onOpenChange={() => {}} onCreate={async () => {}} />)
+    view.rerender(<CreateFolderDialog open parent="/w" onOpenChange={() => {}} onCreate={async () => {}} />)
+    expect(screen.getByRole("textbox", { name: "Folder name" }).getAttribute("name")).toBe("folder-name")
   })
 })

@@ -11,6 +11,7 @@ export const bindings = {
   RenameEntry: vi.fn(),
   CreateFolder: vi.fn(),
   MoveEntry: vi.fn(),
+  InspectEntry: vi.fn(),
   TrashEntry: vi.fn(),
   SetFinderLabel: vi.fn(),
   ChooseFinderIcon: vi.fn(),
@@ -23,6 +24,7 @@ export const bindings = {
 vi.mock("../../wailsjs/go/main/App", () => bindings)
 
 export const document = { path: "/w/note.md", name: "note.md", content: "on disk", version: "v1" }
+export const trashIdentity = "01020304"
 export const workspace = { path: "/w", name: "w", entries: [] }
 
 export function resetBindings() {

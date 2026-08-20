@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -27,12 +28,21 @@ func TestErrorPhrasesTheFrontendMatchesOn(t *testing.T) {
 		"workspace": {
 			ErrWorkspaceMissing,
 			"workspace folder is missing",
-			"use-workspace.ts startup reopen",
+			"use-workspace.ts startup reopen and save-alert.tsx goneWorkspace",
 		},
 		"cancelled": {
 			ErrSelectionCancelled,
 			"selection cancelled",
 			"use-workspace.ts openWorkspace and chooseFinderIcon",
+		},
+		// entryRefusal produces this for a path component that has gone. During
+		// a save that component is the document's folder, and the banner turns it
+		// into "your edit is the only copy left - recreate the folder to save it"
+		// instead of the dead end it used to be.
+		"goneComponent": {
+			entryRefusal(os.ErrNotExist, "sub"),
+			"is no longer in this workspace",
+			"save-alert.tsx goneFolder",
 		},
 	}
 

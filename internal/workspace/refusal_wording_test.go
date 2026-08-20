@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -84,5 +85,30 @@ func TestConfiguredTrashRefusalCarriesNoPath(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "note.md") {
 		t.Fatalf("refusal does not name the document: %v", err)
+	}
+}
+
+func TestWorkspaceRefusalNeverWrapsAnAbsolutePath(t *testing.T) {
+	root := filepath.Join(string(filepath.Separator), "private", "reader", "workspace")
+	for _, cause := range []error{
+		&os.PathError{Op: "open", Path: root, Err: errors.New("device failed")},
+		errors.New("backend included " + root),
+	} {
+		err := workspaceRefusal(cause, root)
+		if strings.Contains(err.Error(), root) {
+			t.Fatalf("workspace refusal leaked its path: %v", err)
+		}
+		if !strings.Contains(err.Error(), "workspace") {
+			t.Fatalf("workspace refusal lost the folder name: %v", err)
+		}
+	}
+}
+
+func TestDuplicateRefusalStripsFilesystemPaths(t *testing.T) {
+	root := resolvedTempDir(t)
+	cause := &os.PathError{Op: "write", Path: filepath.Join(root, "note copy.md"), Err: errors.New("disk full")}
+	err := duplicateRefusal("note copy.md", "could not be written", cause)
+	if strings.Contains(err.Error(), root) || !strings.Contains(err.Error(), "note copy.md") {
+		t.Fatalf("unsafe duplicate refusal: %v", err)
 	}
 }

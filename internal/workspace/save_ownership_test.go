@@ -5,6 +5,7 @@ package workspace
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"syscall"
 	"testing"
 )
@@ -36,4 +37,48 @@ func TestOwnershipFailuresThatMustNotStopASave(t *testing.T) {
 			t.Errorf("%s: should still stop the save: %v", name, err)
 		}
 	}
+}
+
+func TestCommitValidationDetectsOwnershipChanges(t *testing.T) {
+	root := resolvedTempDir(t)
+	path := filepath.Join(root, "note.md")
+	if err := os.WriteFile(path, []byte("before"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	directory, err := openStableDirectory(root, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
+	source, err := openSaveSource(directory, "note.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer source.file.Close()
+	stat := source.info.Sys().(*syscall.Stat_t)
+	newGroup := alternateTestGroup(t, int(stat.Gid))
+	if err = os.Chown(path, -1, newGroup); err != nil {
+		t.Skipf("cannot change the test file group: %v", err)
+	}
+	if err = validateDisplacedSource(directory, "note.md", source); !errors.Is(err, ErrConflict) {
+		t.Fatalf("ownership change was not rejected: %v", err)
+	}
+}
+
+func alternateTestGroup(t *testing.T, current int) int {
+	t.Helper()
+	groups, err := os.Getgroups()
+	if err != nil {
+		t.Skipf("cannot list groups: %v", err)
+	}
+	for _, group := range groups {
+		if group != current {
+			return group
+		}
+	}
+	if os.Geteuid() == 0 {
+		return current + 1
+	}
+	t.Skip("the current account has no alternate group for an ownership race")
+	return current
 }

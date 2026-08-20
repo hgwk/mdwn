@@ -11,12 +11,13 @@ import (
 )
 
 type App struct {
-	ctx        context.Context
-	workspace  *workspace.Service
-	launchMu   sync.Mutex
-	launchPath string
-	quitMu     sync.Mutex
-	allowQuit  bool
+	ctx         context.Context
+	workspace   *workspace.Service
+	workspaceMu sync.Mutex
+	launchMu    sync.Mutex
+	launchPath  string
+	quitMu      sync.Mutex
+	allowQuit   bool
 }
 
 func (a *App) beforeClose(ctx context.Context) bool {
@@ -45,22 +46,22 @@ func NewApp() *App {
 }
 
 func (a *App) startup(ctx context.Context) {
-	a.ctx = ctx
 	a.launchMu.Lock()
+	a.ctx = ctx
 	hasLaunchPath := a.launchPath != ""
 	a.launchMu.Unlock()
 	if hasLaunchPath {
-		runtime.EventsEmit(a.ctx, "mdwn:file-open")
+		runtime.EventsEmit(ctx, "mdwn:file-open")
 	}
 }
 
 func (a *App) handleFileOpen(path string) {
 	a.launchMu.Lock()
 	a.launchPath = path
-	ready := a.ctx != nil
+	ctx := a.ctx
 	a.launchMu.Unlock()
-	if ready {
-		runtime.EventsEmit(a.ctx, "mdwn:file-open")
+	if ctx != nil {
+		runtime.EventsEmit(ctx, "mdwn:file-open")
 	}
 }
 
@@ -88,6 +89,8 @@ func (a *App) OpenWorkspace() (workspace.Snapshot, error) {
 }
 
 func (a *App) ReopenWorkspace(path string) (workspace.Snapshot, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
 	return a.workspace.Open(path)
 }
 
@@ -98,42 +101,68 @@ func (a *App) OpenFile(path string) (workspace.OpenedFile, error) {
 }
 
 func (a *App) ReadDocument(path string) (workspace.Document, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
 	return a.workspace.Read(path)
 }
 
 func (a *App) SaveDocument(path, content, expectedVersion string) (workspace.Document, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
 	return a.workspace.Save(path, content, expectedVersion)
 }
 
 func (a *App) CreateDocument(parent, name string) (workspace.Document, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
 	return a.workspace.Create(parent, name)
 }
 
 func (a *App) DuplicateDocument(path string) (workspace.Document, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
 	return a.workspace.Duplicate(path)
 }
 
 func (a *App) RenameEntry(path, name string) (workspace.RenameResult, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
 	return a.workspace.Rename(path, name)
 }
 
 func (a *App) CreateFolder(parent, name string) (workspace.Snapshot, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
 	return a.workspace.CreateFolder(parent, name)
 }
 
 func (a *App) MoveEntry(path, targetFolder string) (workspace.RenameResult, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
 	return a.workspace.Move(path, targetFolder)
 }
 
-func (a *App) TrashEntry(path string) (workspace.TrashResult, error) {
-	return a.workspace.Trash(path)
+func (a *App) InspectEntry(path string) (string, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
+	return a.workspace.InspectEntry(path)
+}
+
+func (a *App) TrashEntry(path, expectedIdentity string) (workspace.TrashResult, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
+	return a.workspace.Trash(path, expectedIdentity)
 }
 
 func (a *App) TrashSupport() workspace.TrashSupport {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
 	return a.workspace.TrashSupport()
 }
 
 func (a *App) SetFinderLabel(path string, label int) (workspace.Snapshot, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
 	return a.workspace.SetFinderLabel(path, label)
 }
 
@@ -148,9 +177,13 @@ func (a *App) ChooseFinderIcon(path string) (workspace.Snapshot, error) {
 	if imagePath == "" {
 		return workspace.Snapshot{}, fmt.Errorf("icon %w", workspace.ErrSelectionCancelled)
 	}
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
 	return a.workspace.SetFinderIcon(path, imagePath)
 }
 
 func (a *App) ResetFinderIcon(path string) (workspace.Snapshot, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
 	return a.workspace.ResetFinderIcon(path)
 }

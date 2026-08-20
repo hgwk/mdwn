@@ -12,6 +12,10 @@ func copySaveMetadata(source, destination *os.File) error {
 	return copySaveOwnership(source, destination)
 }
 
-func saveMetadataFingerprint(*os.File) (string, error) {
-	return fmt.Sprintf("%x", sha256.Sum256(nil)), nil
+func saveMetadataFingerprint(file *os.File) (string, error) {
+	ownership, err := saveOwnershipFingerprint(file)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(ownership))), nil
 }

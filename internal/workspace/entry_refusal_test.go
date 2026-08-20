@@ -32,8 +32,12 @@ func TestEntryOperationsReportNamesNotPaths(t *testing.T) {
 			run:  func() error { _, err := service.Duplicate(missing); return err },
 			want: `"missing.md" is no longer in this workspace`,
 		},
+		"inspect a document that is gone": {
+			run:  func() error { _, err := service.InspectEntry(missing); return err },
+			want: `"missing.md" is no longer in this workspace`,
+		},
 		"trash a document that is gone": {
-			run:  func() error { _, err := service.Trash(missing); return err },
+			run:  func() error { _, err := service.Trash(missing, "untrusted"); return err },
 			want: `"missing.md" is no longer in this workspace`,
 		},
 	}

@@ -12,6 +12,8 @@ export function CreateFolder(arg1:string,arg2:string):Promise<workspace.Snapshot
 
 export function DuplicateDocument(arg1:string):Promise<workspace.Document>;
 
+export function InspectEntry(arg1:string):Promise<string>;
+
 export function MoveEntry(arg1:string,arg2:string):Promise<workspace.RenameResult>;
 
 export function OpenFile(arg1:string):Promise<workspace.OpenedFile>;
@@ -32,6 +34,6 @@ export function SaveDocument(arg1:string,arg2:string,arg3:string):Promise<worksp
 
 export function SetFinderLabel(arg1:string,arg2:number):Promise<workspace.Snapshot>;
 
-export function TrashEntry(arg1:string):Promise<workspace.TrashResult>;
+export function TrashEntry(arg1:string,arg2:string):Promise<workspace.TrashResult>;
 
 export function TrashSupport():Promise<workspace.TrashSupport>;

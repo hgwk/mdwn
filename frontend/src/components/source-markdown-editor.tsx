@@ -2,7 +2,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { markdown } from "@codemirror/lang-markdown"
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
 import { searchKeymap } from "@codemirror/search"
-import { EditorState } from "@codemirror/state"
+import { Compartment, EditorState } from "@codemirror/state"
 import { EditorView, keymap } from "@codemirror/view"
 import { GFM } from "@lezer/markdown"
 import { tags } from "@lezer/highlight"
@@ -16,6 +16,8 @@ interface SourceMarkdownEditorProps {
 export function SourceMarkdownEditor({ content, onChange }: SourceMarkdownEditorProps) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
+  const lineSeparator = useRef(new Compartment())
+  const synchronizingExternalContent = useRef(false)
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
 
@@ -31,10 +33,13 @@ export function SourceMarkdownEditor({ content, onChange }: SourceMarkdownEditor
           syntaxHighlighting(inkHighlightStyle),
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
           EditorState.tabSize.of(2),
-          EditorState.lineSeparator.of(lineSeparatorOf(content)),
+          lineSeparator.current.of(EditorState.lineSeparator.of(lineSeparatorOf(content))),
+          EditorView.contentAttributes.of({ "aria-label": "Markdown source" }),
           EditorView.lineWrapping,
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) onChangeRef.current(documentText(update.state))
+            if (update.docChanged && !synchronizingExternalContent.current) {
+              onChangeRef.current(documentText(update.state))
+            }
           }),
           sourceTheme,
         ],
@@ -50,8 +55,23 @@ export function SourceMarkdownEditor({ content, onChange }: SourceMarkdownEditor
 
   useEffect(() => {
     const editor = view.current
-    if (!editor || documentText(editor.state) === content) return
-    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: content } })
+    if (!editor) return
+    const nextSeparator = lineSeparatorOf(content)
+    if (documentText(editor.state) === content && editor.state.lineBreak === nextSeparator) return
+
+    synchronizingExternalContent.current = true
+    try {
+      if (editor.state.lineBreak !== nextSeparator) {
+        editor.dispatch({
+          effects: lineSeparator.current.reconfigure(EditorState.lineSeparator.of(nextSeparator)),
+        })
+      }
+      if (documentText(editor.state) !== content) {
+        editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: content } })
+      }
+    } finally {
+      synchronizingExternalContent.current = false
+    }
   }, [content])
 
   return <div ref={host} className="min-h-0 flex-1 overflow-hidden" />
@@ -98,5 +118,6 @@ const sourceTheme = EditorView.theme({
   ".cm-gutters": { display: "none" },
   ".cm-activeLine": { backgroundColor: "color-mix(in oklch, var(--foreground) 3%, transparent)" },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "color-mix(in oklch, var(--foreground) 16%, transparent) !important" },
+  ".cm-content:focus-visible": { outline: "1px solid color-mix(in oklch, var(--ring) 55%, transparent)", outlineOffset: "-1px" },
   "&.cm-focused": { outline: "none" },
 })

@@ -4,6 +4,13 @@ import { BrowserOpenURL } from "../../wailsjs/runtime/runtime"
 import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
 import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
 import type { EditorMode } from "@/hooks/use-editor-mode"
+import {
+  decodeMarkdownFragment,
+  isLocalMarkdownHref,
+  OPEN_MARKDOWN_LINK_EVENT,
+  scrollMarkdownFragment,
+  type OpenMarkdownLinkDetail,
+} from "@/lib/markdown-link"
 
 import "@milkdown/kit/prose/view/style/prosemirror.css"
 
@@ -26,15 +33,28 @@ export function MarkdownEditor({ content, onChange, mode }: MarkdownEditorProps)
     anything else is refused rather than handed to the operating system. */
 const openableSchemes = ["http:", "https:", "mailto:"]
 
-function openLinkOutside(event: React.MouseEvent) {
+function openPreviewLink(event: React.MouseEvent<HTMLDivElement>) {
   const anchor = event.target instanceof Element ? event.target.closest("a") : null
   if (!anchor) return
   event.preventDefault()
   const href = anchor.getAttribute("href")
   if (!href) return
+
+  if (href.startsWith("#")) {
+    const fragment = decodeMarkdownFragment(href.slice(1))
+    if (fragment) scrollMarkdownFragment(event.currentTarget, fragment)
+    return
+  }
+  if (isLocalMarkdownHref(href)) {
+    window.dispatchEvent(new CustomEvent<OpenMarkdownLinkDetail>(OPEN_MARKDOWN_LINK_EVENT, {
+      detail: { href },
+    }))
+    return
+  }
+
   let url: URL
   try {
-    url = new URL(href, "about:blank")
+    url = new URL(href)
   } catch {
     return
   }
@@ -95,5 +115,5 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
     )
   }
 
-  return <div ref={host} className="milkdown-editor min-h-0 flex-1 overflow-y-auto" onClick={openLinkOutside} />
+  return <div ref={host} className="milkdown-editor min-h-0 flex-1 overflow-y-auto" onClick={openPreviewLink} />
 }

@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import type { WorkspaceEntry } from "@/types"
+import type { TrashTarget, WorkspaceEntry } from "@/types"
 
 interface TrashEntryDialogProps {
-  entry: WorkspaceEntry | null
+  target: TrashTarget | null
   onOpenChange: (open: boolean) => void
-  onTrash: (path: string) => Promise<void>
+  onTrash: (path: string, identity: string) => Promise<void>
   displayName: string
   recoverable: boolean
 }
@@ -26,24 +26,51 @@ function subject(entry: WorkspaceEntry) {
   return `The folder and the ${total} documents inside it`
 }
 
-export function TrashEntryDialog({ entry, onOpenChange, onTrash, displayName, recoverable }: TrashEntryDialogProps) {
+export function TrashEntryDialog({ target, onOpenChange, onTrash, displayName, recoverable }: TrashEntryDialogProps) {
+  const entry = target?.entry ?? null
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+  const requestGeneration = useRef(0)
 
-  useEffect(() => setRefusal(null), [entry])
+  useLayoutEffect(() => {
+    requestGeneration.current += 1
+    setRefusal(null)
+    submittingRef.current = false
+    setSubmitting(false)
+  }, [target])
+
+  const changeOpen = (open: boolean) => {
+    if (!open && submittingRef.current) return
+    onOpenChange(open)
+  }
 
   // The workspace banner also carries this, but it sits behind the dimmed
   // overlay: confirming a trash that cannot happen used to leave the prompt open
   // saying nothing, so pressing the destructive button again looked inert.
   const confirm = () => {
-    if (!entry) return
+    if (!target || submittingRef.current) return
+    const request = ++requestGeneration.current
+    submittingRef.current = true
+    setSubmitting(true)
     setRefusal(null)
-    void onTrash(entry.path)
-      .then(() => onOpenChange(false))
-      .catch((cause) => setRefusal(String(cause).replace(/^Error:\s*/, "")))
+    void onTrash(target.entry.path, target.identity)
+      .then(() => {
+        if (requestGeneration.current === request) onOpenChange(false)
+      })
+      .catch((cause) => {
+        if (requestGeneration.current === request) setRefusal(String(cause).replace(/^Error:\s*/, ""))
+      })
+      .finally(() => {
+        if (requestGeneration.current === request) {
+          submittingRef.current = false
+          setSubmitting(false)
+        }
+      })
   }
 
   return (
-    <AlertDialog open={Boolean(entry)} onOpenChange={onOpenChange}>
+    <AlertDialog open={Boolean(entry)} onOpenChange={changeOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Move “{entry?.name}” to {displayName}?</AlertDialogTitle>
@@ -54,9 +81,9 @@ export function TrashEntryDialog({ entry, onOpenChange, onTrash, displayName, re
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel render={<Button variant="outline" />}>Cancel</AlertDialogCancel>
-          <AlertDialogAction render={<Button variant="destructive" />} onClick={confirm}>
-            Move to {displayName}
+          <AlertDialogCancel disabled={submitting} render={<Button variant="outline" disabled={submitting} />}>Cancel</AlertDialogCancel>
+          <AlertDialogAction disabled={submitting} render={<Button variant="destructive" disabled={submitting} />} onClick={confirm}>
+            {submitting ? "Moving…" : `Move to ${displayName}`}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

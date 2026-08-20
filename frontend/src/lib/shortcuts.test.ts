@@ -2,8 +2,15 @@ import { describe, expect, it } from "vitest"
 
 import { commandForKey, shortcutKeys, shortcuts } from "@/lib/shortcuts"
 
-function press(key: string, modifiers: { meta?: boolean; ctrl?: boolean; shift?: boolean } = {}) {
-  return { key, metaKey: Boolean(modifiers.meta), ctrlKey: Boolean(modifiers.ctrl), shiftKey: Boolean(modifiers.shift) }
+function press(key: string, modifiers: { meta?: boolean; ctrl?: boolean; shift?: boolean; alt?: boolean; repeat?: boolean } = {}) {
+  return {
+    key,
+    metaKey: Boolean(modifiers.meta),
+    ctrlKey: Boolean(modifiers.ctrl),
+    shiftKey: Boolean(modifiers.shift),
+    altKey: Boolean(modifiers.alt),
+    repeat: Boolean(modifiers.repeat),
+  }
 }
 
 /** The window listener accepted metaKey OR ctrlKey on every platform, which
@@ -42,6 +49,13 @@ describe("the shortcut table", () => {
   it("ignores a key with no modifier at all", () => {
     expect(commandForKey(press("n"), true)).toBeNull()
     expect(commandForKey(press("s"), false)).toBeNull()
+  })
+
+  it("does not claim Alt combinations or repeated toggle keys", () => {
+    expect(commandForKey(press("s", { meta: true, alt: true }), true)).toBeNull()
+    expect(commandForKey(press("s", { ctrl: true, alt: true }), false)).toBeNull()
+    expect(commandForKey(press("\\", { meta: true, repeat: true }), true)).toBeNull()
+    expect(commandForKey(press("m", { ctrl: true, shift: true, repeat: true }), false)).toBeNull()
   })
 
   /** The guide used to be a second hardcoded list beside the matcher, so a key

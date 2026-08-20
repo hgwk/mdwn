@@ -1,0 +1,10 @@
+[
+  { "command": "new-document", "label": "New document", "key": "n", "shift": false, "nativeMenuLabel": "New Document", "nativeMenuGroup": 1 },
+  { "command": "new-folder", "label": "New folder", "key": "n", "shift": true, "nativeMenuLabel": "New Folder", "nativeMenuGroup": 1 },
+  { "command": "open-folder", "label": "Open folder", "key": "o", "shift": false, "nativeMenuLabel": "Open Folder…", "nativeMenuGroup": 1 },
+  { "command": "save", "label": "Save", "key": "s", "shift": false, "nativeMenuLabel": "Save", "nativeMenuGroup": 2 },
+  { "command": "duplicate-document", "label": "Duplicate", "key": "d", "shift": true, "nativeMenuLabel": "Duplicate Document", "nativeMenuGroup": 2 },
+  { "command": "close-tab", "label": "Close tab", "key": "w", "shift": false, "nativeMenuLabel": "Close Tab", "nativeMenuGroup": 3 },
+  { "command": "toggle-source", "label": "Toggle source", "key": "m", "shift": true },
+  { "command": "toggle-sidebar", "label": "Toggle sidebar", "key": "\\", "shift": false }
+]

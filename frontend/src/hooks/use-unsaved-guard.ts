@@ -38,10 +38,12 @@ export function useUnsavedGuard(sessions: Sessions) {
     affected: (document: DocumentSession) => boolean,
     run: () => Promise<T>,
   ): Promise<T> => {
+    if (guardedAction.current || resolving.current) {
+      return Promise.reject(new ActionBusy("another action is awaiting confirmation or still running"))
+    }
     const affectedDocuments = sessions.documentsRef.current.filter(affected)
     const dirty = affectedDocuments.filter((document) => document.dirty)
     if (!dirty.length) return run()
-    if (guardedAction.current) return Promise.reject(new ActionBusy("another action is awaiting confirmation"))
     setUnsavedAction({ ...action, documentNames: dirty.map((document) => document.name) })
     return new Promise<T>((resolve, reject) => {
       guardedAction.current = {
@@ -52,7 +54,7 @@ export function useUnsavedGuard(sessions: Sessions) {
         discardBaseline: sessions.capturePersisted(affectedDocuments.map((document) => document.path)),
       }
     })
-  }, [sessions.documentsRef])
+  }, [sessions.capturePersisted, sessions.documentsRef])
 
   const resolveUnsavedAction = useCallback(async (choice: UnsavedChoice) => {
     const pending = guardedAction.current
@@ -68,33 +70,25 @@ export function useUnsavedGuard(sessions: Sessions) {
         return
       }
 
-      const affected = sessions.documentsRef.current.filter(pending.affected)
       if (choice === "save") {
-        const paths = affected.filter((document) => document.dirty).map((document) => document.path)
-        if (!(await sessions.saveDocuments(paths))) {
-          guardedAction.current = null
-          setUnsavedAction(null)
+        if (!(await sessions.settleMatching(pending.affected))) {
           // The banner above already says why the save failed. What is missing
           // is which document stopped the action the reader asked for.
           const blocking = sessions.documentsRef.current
-            .filter((document) => paths.includes(document.path) && document.dirty)
+            .filter((document) => pending.affected(document) && document.dirty)
             .map((document) => `“${document.name}”`)
-          pending.reject(new Error(blocking.length
+          throw new Error(blocking.length
             ? `${blocking.join(", ")} could not be saved, so nothing was changed.`
-            : "A document could not be saved, so nothing was changed."))
-          return
+            : "A document could not be saved, so nothing was changed.")
         }
       } else {
         resume = await sessions.suspendAndRollbackSaves(pending.discardBaseline)
       }
 
+      const result = await pending.run()
       guardedAction.current = null
       setUnsavedAction(null)
-      try {
-        pending.resolve(await pending.run())
-      } catch (cause) {
-        pending.reject(cause)
-      }
+      pending.resolve(result)
     } catch (cause) {
       guardedAction.current = null
       setUnsavedAction(null)
@@ -104,7 +98,7 @@ export function useUnsavedGuard(sessions: Sessions) {
       resolving.current = false
       setResolvingUnsaved(false)
     }
-  }, [sessions.documentsRef, sessions.saveDocuments, sessions.suspendAndRollbackSaves])
+  }, [sessions.documentsRef, sessions.settleMatching, sessions.suspendAndRollbackSaves])
 
   return { unsavedAction, resolvingUnsaved, runGuarded, resolveUnsavedAction }
 }

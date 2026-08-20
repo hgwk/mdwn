@@ -31,12 +31,19 @@ func copySaveMetadata(source, destination *os.File) error {
 }
 
 func saveMetadataFingerprint(file *os.File) (string, error) {
+	ownership, err := saveOwnershipFingerprint(file)
+	if err != nil {
+		return "", err
+	}
 	names, err := linuxXattrNames(file)
 	if err != nil {
 		return "", err
 	}
 	sort.Strings(names)
 	hash := sha256.New()
+	hash.Write([]byte("ownership\x00"))
+	hash.Write([]byte(ownership))
+	hash.Write([]byte{0})
 	for _, name := range names {
 		value, valueErr := linuxXattr(file, name)
 		if valueErr != nil {

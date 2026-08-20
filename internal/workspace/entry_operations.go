@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"unicode/utf8"
 )
 
 // entryRefusal keeps MDWN's absolute paths out of anything the reader sees and
@@ -38,60 +37,6 @@ func bareCause(err error) error {
 		return pathError.Err
 	}
 	return err
-}
-
-func (s *Service) Duplicate(path string) (Document, error) {
-	resolved, err := s.resolveMarkdown(path)
-	if err != nil {
-		return Document{}, err
-	}
-	content, err := os.ReadFile(resolved)
-	if err != nil {
-		return Document{}, entryRefusal(err, filepath.Base(resolved))
-	}
-	// Read refuses these bytes, so this door has to as well - and before
-	// creating anything, so a refused duplicate leaves no file behind. Passing
-	// them on would hand back replacement characters carrying the original
-	// bytes' hash, which matches the file and so lets the next save through.
-	if !utf8.Valid(content) {
-		return Document{}, fmt.Errorf("%q %w", filepath.Base(resolved), ErrNotUTF8)
-	}
-	extension := filepath.Ext(resolved)
-	stem := strings.TrimSuffix(filepath.Base(resolved), extension)
-	for index := 1; ; index++ {
-		suffix := " copy"
-		if index > 1 {
-			suffix = fmt.Sprintf(" copy %d", index)
-		}
-		candidate := filepath.Join(filepath.Dir(resolved), stem+suffix+extension)
-		file, createErr := os.OpenFile(candidate, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-		if errors.Is(createErr, os.ErrExist) {
-			continue
-		}
-		if createErr != nil {
-			return Document{}, entryRefusal(createErr, filepath.Base(candidate))
-		}
-		if _, createErr = file.Write(content); createErr != nil {
-			return Document{}, discardDuplicate(file, candidate, createErr)
-		}
-		if createErr = file.Close(); createErr != nil {
-			return Document{}, discardDuplicate(nil, candidate, createErr)
-		}
-		return documentFrom(candidate, content), nil
-	}
-}
-
-func discardDuplicate(file *os.File, path string, cause error) error {
-	var cleanupErrors []error
-	if file != nil {
-		if err := file.Close(); err != nil {
-			cleanupErrors = append(cleanupErrors, fmt.Errorf("close partial duplicate: %w", err))
-		}
-	}
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		cleanupErrors = append(cleanupErrors, fmt.Errorf("remove partial duplicate: %w", err))
-	}
-	return errors.Join(append([]error{cause}, cleanupErrors...)...)
 }
 
 func (s *Service) Rename(path, requestedName string) (RenameResult, error) {
@@ -154,11 +99,37 @@ func (s *Service) Move(path, targetFolder string) (RenameResult, error) {
 	return s.moveResolved(resolved, filepath.Join(target, filepath.Base(resolved)), info.IsDir())
 }
 
-func (s *Service) Trash(path string) (TrashResult, error) {
-	resolved, info, err := s.entry(path)
+func (s *Service) InspectEntry(path string) (string, error) {
+	resolved, _, err := s.entry(path)
+	if err != nil {
+		return "", err
+	}
+	inspected, err := s.inspectResolvedEntry(resolved)
+	if err != nil {
+		return "", inspectionRefusal(err, filepath.Base(resolved))
+	}
+	return inspected.identity, nil
+}
+
+func (s *Service) Trash(path, expectedIdentity string) (TrashResult, error) {
+	resolved, _, err := s.entry(path)
 	if err != nil {
 		return TrashResult{}, err
 	}
+	name := filepath.Base(resolved)
+	if strings.TrimSpace(expectedIdentity) == "" {
+		return TrashResult{}, fmt.Errorf("%q was not verified; nothing was moved to Trash", name)
+	}
+	inspected, err := s.inspectResolvedEntry(resolved)
+	if err != nil {
+		return TrashResult{}, inspectionRefusal(err, name)
+	}
+	if inspected.identity != expectedIdentity {
+		return TrashResult{}, fmt.Errorf("%q changed while Trash confirmation was open; nothing was moved", name)
+	}
+	// Native Trash APIs accept a path rather than the verified handle. A process
+	// with the same filesystem authority can still replace that final path in the
+	// very small interval between this comparison and the platform call.
 	if s.trashRoot != "" {
 		err = moveToConfiguredTrash(resolved, s.trashRoot)
 	} else {
@@ -168,7 +139,26 @@ func (s *Service) Trash(path string) (TrashResult, error) {
 		return TrashResult{}, err
 	}
 	snapshot, err := s.Open(s.root)
-	return TrashResult{Workspace: snapshot, Path: resolved, IsDir: info.IsDir()}, err
+	return TrashResult{Workspace: snapshot, Path: resolved, IsDir: inspected.isDir}, err
+}
+
+func (s *Service) inspectResolvedEntry(resolved string) (inspectedEntry, error) {
+	directory, name, err := s.openPathDirectory(resolved)
+	if err != nil {
+		return inspectedEntry{}, err
+	}
+	defer directory.Close()
+	return inspectEntryIdentity(directory, name)
+}
+
+func inspectionRefusal(err error, name string) error {
+	if errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("%q is no longer in this workspace", name)
+	}
+	if errors.Is(err, os.ErrPermission) {
+		return fmt.Errorf("%q could not be verified with the current permissions", name)
+	}
+	return fmt.Errorf("%q could not be verified", name)
 }
 
 func (s *Service) TrashSupport() TrashSupport {

@@ -14,6 +14,7 @@ type saveSource struct {
 	info        os.FileInfo
 	content     []byte
 	metadataKey string
+	readOnly    bool
 }
 
 // How long a save waits for another program to let go of the file. Long enough
@@ -55,7 +56,7 @@ func (s *Service) Save(path, content, expectedVersion string) (document Document
 		if expectedVersion != "" && versionOf(source.content) != expectedVersion {
 			return Document{}, ErrConflict
 		}
-		if source.info.Mode().Perm()&0o200 == 0 {
+		if source.readOnly {
 			return Document{}, ErrReadOnly
 		}
 	} else if expectedVersion != "" {
@@ -65,14 +66,22 @@ func (s *Service) Save(path, content, expectedVersion string) (document Document
 	if err != nil {
 		return Document{}, err
 	}
-	defer func() { _ = directory.remove(candidateName) }()
+	defer func() {
+		if mayRemoveSaveCandidate(err) {
+			_ = directory.remove(candidateName)
+		}
+	}()
+	candidateInfo, err := candidate.Stat()
+	if err != nil {
+		return Document{}, err
+	}
 	if err = candidate.Close(); err != nil {
 		return Document{}, err
 	}
 	if source == nil {
-		err = commitNewSave(directory, candidateName, base)
+		err = commitNewSave(directory, candidateName, base, candidateInfo)
 	} else {
-		err = commitExistingSave(directory, candidateName, base, func(displaced string) error {
+		err = commitExistingSave(directory, candidateName, base, candidateInfo, func(displaced string) error {
 			return validateDisplacedSource(directory, displaced, source)
 		})
 	}
@@ -105,11 +114,14 @@ func openSaveSource(directory *saveDirectory, name string) (*saveSource, error) 
 		file.Close()
 		return nil, err
 	}
-	return &saveSource{file: file, info: info, content: content, metadataKey: metadataKey}, nil
+	return &saveSource{
+		file: file, info: info, content: content, metadataKey: metadataKey,
+		readOnly: documentIsReadOnly(directory, name, file, info),
+	}, nil
 }
 
 func writeSaveCandidate(directory *saveDirectory, content string, source *saveSource) (*os.File, string, error) {
-	file, name, err := directory.createCandidate()
+	file, name, err := directory.createCandidate(source != nil)
 	if err != nil {
 		return nil, "", err
 	}
@@ -147,15 +159,7 @@ func validateDisplacedSource(directory *saveDirectory, name string, source *save
 		return err
 	}
 	defer current.file.Close()
-	writable, err := directory.openFile(name, true)
-	if err != nil {
-		if errors.Is(err, os.ErrPermission) {
-			return ErrReadOnly
-		}
-		return err
-	}
-	writable.Close()
-	if current.info.Mode().Perm()&0o200 == 0 {
+	if current.readOnly {
 		return ErrReadOnly
 	}
 	if !os.SameFile(source.info, current.info) || versionOf(source.content) != versionOf(current.content) {
@@ -172,6 +176,17 @@ func sanitizedSaveError(err error, resolved string) error {
 	// banner can be showing a failure that belongs to a document other than the
 	// one on screen.
 	name := filepath.Base(resolved)
+	if errors.Is(err, errSaveRollback) {
+		return fmt.Errorf("%q could not be restored after a failed save; recovery files were preserved in the same folder: %w",
+			name, errSaveRollback)
+	}
+	// The workspace going away is not a fact about this document, and
+	// workspaceRefusal has already named the folder that is gone. The fallback
+	// below would replace that with "cannot be written here", blaming the
+	// document for a location that no longer exists.
+	if errors.Is(err, ErrWorkspaceMissing) {
+		return err
+	}
 	for _, sentinel := range []error{ErrRecreated, ErrConflict, ErrMissing, ErrReadOnly, ErrLocked} {
 		if errors.Is(err, sentinel) {
 			return fmt.Errorf("%q %w", name, sentinel)

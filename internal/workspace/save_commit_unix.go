@@ -2,19 +2,28 @@
 
 package workspace
 
-func commitNewSave(directory *saveDirectory, candidate, target string) error {
+import (
+	"errors"
+	"os"
+)
+
+func commitNewSave(directory *saveDirectory, candidate, target string, _ os.FileInfo) error {
 	return renameNoReplaceAt(directory, candidate, target)
 }
 
-func commitExistingSave(directory *saveDirectory, candidate, target string, validate func(string) error) error {
+func commitExistingSave(directory *saveDirectory, candidate, target string, _ os.FileInfo, validate func(string) error) error {
 	if err := exchangeSaveFiles(directory, candidate, target); err != nil {
 		return err
 	}
 	if err := validate(candidate); err != nil {
 		if rollbackErr := exchangeSaveFiles(directory, candidate, target); rollbackErr != nil {
-			return errSaveRollback
+			return failedSaveRollback(errors.Join(err, rollbackErr))
 		}
 		return err
 	}
-	return directory.remove(candidate)
+	// The target is already the validated new file. Failure to unlink the old
+	// inode must not make the caller retry with a stale version and report a
+	// conflict; the deferred cleanup gets one more best-effort attempt.
+	_ = directory.remove(candidate)
+	return nil
 }

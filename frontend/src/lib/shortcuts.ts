@@ -1,3 +1,5 @@
+import shortcutManifest from "@/lib/shortcuts.json"
+
 export interface Shortcut {
   readonly command: string
   readonly label: string
@@ -9,14 +11,7 @@ export interface Shortcut {
     matcher and a hardcoded list side by side, so a key could be changed in one
     and quietly become a lie in the other. */
 export const shortcuts: readonly Shortcut[] = [
-  { command: "new-document", label: "New document", key: "n", shift: false },
-  { command: "new-folder", label: "New folder", key: "n", shift: true },
-  { command: "open-folder", label: "Open folder", key: "o", shift: false },
-  { command: "save", label: "Save", key: "s", shift: false },
-  { command: "close-tab", label: "Close tab", key: "w", shift: false },
-  { command: "duplicate-document", label: "Duplicate", key: "d", shift: true },
-  { command: "toggle-source", label: "Toggle source", key: "m", shift: true },
-  { command: "toggle-sidebar", label: "Toggle sidebar", key: "\\", shift: false },
+  ...shortcutManifest,
 ]
 
 /** The listener accepted metaKey OR ctrlKey everywhere, which claims a chord on
@@ -24,9 +19,10 @@ export const shortcuts: readonly Shortcut[] = [
     the system's own caret movements inside a text view, and on Windows the Meta
     key is the Windows key. Only the platform's own modifier counts. */
 export function commandForKey(
-  event: { key: string; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean },
+  event: { key: string; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey?: boolean; repeat?: boolean },
   onMac: boolean,
 ): string | null {
+  if (event.altKey || event.repeat) return null
   if (onMac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return null
   const key = event.key.toLowerCase()
   // Matching the letter alone made Save answer to Shift+Meta+S as well, and

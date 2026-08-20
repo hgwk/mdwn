@@ -4,17 +4,19 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { useCommandGuide } from "@/hooks/use-command-guide"
 
-const hold = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Meta" }))
-const press = (key: string) => window.dispatchEvent(new KeyboardEvent("keydown", { key, metaKey: true }))
+const hold = (key: string) => window.dispatchEvent(new KeyboardEvent("keydown", { key }))
+const press = (key: string, modifier: "Meta" | "Control") => window.dispatchEvent(new KeyboardEvent("keydown", { key, metaKey: modifier === "Meta", ctrlKey: modifier === "Control" }))
 
 describe("the shortcut guide", () => {
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it("appears while the modifier is held", () => {
     vi.useFakeTimers()
-    const view = renderHook(() => useCommandGuide())
+    const view = renderHook(() => useCommandGuide(true))
 
-    act(() => { hold() })
+    act(() => { hold("Meta") })
     act(() => { vi.advanceTimersByTime(400) })
 
     expect(view.result.current).toBe(true)
@@ -22,15 +24,32 @@ describe("the shortcut guide", () => {
 
   it("goes away once a shortcut is committed", () => {
     vi.useFakeTimers()
-    const view = renderHook(() => useCommandGuide())
-    act(() => { hold() })
+    const view = renderHook(() => useCommandGuide(true))
+    act(() => { hold("Meta") })
     act(() => { vi.advanceTimersByTime(400) })
     expect(view.result.current).toBe(true)
 
     // Cmd+O opens a native picker, and the webview may never see the keyup for
     // Meta. The guide must not outlive the gesture that summoned it.
-    act(() => { press("o") })
+    act(() => { press("o", "Meta") })
 
+    expect(view.result.current).toBe(false)
+  })
+
+  it("uses Control off macOS and keeps the guide through modifier combinations", () => {
+    vi.useFakeTimers()
+    const view = renderHook(() => useCommandGuide(false))
+
+    act(() => { hold("Control") })
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(view.result.current).toBe(true)
+
+    for (const key of ["Shift", "Alt", "Control", "Meta"]) {
+      act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: true })) })
+      expect(view.result.current).toBe(true)
+    }
+
+    act(() => { press("s", "Control") })
     expect(view.result.current).toBe(false)
   })
 })

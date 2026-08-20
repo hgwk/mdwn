@@ -1,11 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { RenameEntryDialog } from "@/components/rename-entry-dialog"
 import type { WorkspaceEntry } from "@/types"
 
 const entry = { name: "note.md", path: "/w/note.md", isDir: false } as WorkspaceEntry
+
+function deferred() {
+  let resolve!: () => void
+  const promise = new Promise<void>((done) => { resolve = done })
+  return { promise, resolve }
+}
 
 function show(onRename: (path: string, name: string) => Promise<void>) {
   return render(<RenameEntryDialog entry={entry} onOpenChange={() => {}} onRename={onRename} />)
@@ -50,5 +56,62 @@ describe("RenameEntryDialog", () => {
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(onRename).toHaveBeenCalledWith("/w/note.md", "fresh.md")
+  })
+
+  it("submits a rename at most once while it is pending", async () => {
+    let finish!: () => void
+    const pending = new Promise<void>((resolve) => { finish = resolve })
+    const onRename = vi.fn(() => pending)
+    show(onRename)
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "fresh.md" } })
+    const form = screen.getByRole("textbox").closest("form")!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    expect(onRename).toHaveBeenCalledOnce()
+    finish()
+    await waitFor(() => expect(screen.queryByText(/Renaming…/)).toBeNull())
+  })
+
+  it("blocks dismiss gestures while a rename is pending", async () => {
+    const pending = deferred()
+    const onOpenChange = vi.fn()
+    render(<RenameEntryDialog entry={entry} onOpenChange={onOpenChange} onRename={() => pending.promise} />)
+    submit("fresh.md")
+
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull()
+    fireEvent.keyDown(document, { key: "Escape" })
+    const overlay = document.querySelector<HTMLElement>("[data-slot='dialog-overlay']")!
+    fireEvent.pointerDown(overlay)
+    fireEvent.pointerUp(overlay)
+    fireEvent.click(overlay)
+    await act(async () => { await Promise.resolve() })
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    pending.resolve()
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
+  it("ignores a stale rename completion after the target changes", async () => {
+    const first = deferred()
+    const second = deferred()
+    const next = { ...entry, name: "other.md", path: "/w/other.md" } as WorkspaceEntry
+    const onOpenChange = vi.fn()
+    const onRename = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const view = render(<RenameEntryDialog entry={entry} onOpenChange={onOpenChange} onRename={onRename} />)
+    submit("old-result.md")
+    view.rerender(<RenameEntryDialog entry={next} onOpenChange={onOpenChange} onRename={onRename} />)
+    submit("current-result.md")
+
+    await act(async () => { first.resolve(); await first.promise })
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByRole("textbox", { name: "Document name" })).toHaveProperty("value", "current-result.md")
+
+    await act(async () => { second.resolve(); await second.promise })
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledOnce())
+  })
+
+  it("gives the filename field an accessible form name", () => {
+    show(async () => {})
+    expect(screen.getByRole("textbox", { name: "Document name" }).getAttribute("name")).toBe("entry-name")
   })
 })

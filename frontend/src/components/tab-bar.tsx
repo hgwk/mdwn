@@ -1,6 +1,7 @@
 import { X } from "lucide-react"
 import { useEffect, useRef, type KeyboardEvent } from "react"
 
+import { pathSegments } from "@/lib/remap-path"
 import { cn } from "@/lib/utils"
 import type { DocumentSession } from "@/types"
 
@@ -17,17 +18,64 @@ interface TabBarProps {
   onClose: (path: string) => void
 }
 
-/** Two documents can share a name in different folders. Left alone the tabs
-    read identically, which invites editing the wrong file, so a clashing name
-    carries its parent folder. */
+function documentStem(name: string) {
+  return name.replace(/\.(md|markdown)$/i, "")
+}
+
+function ancestorPrefix(ancestors: string[], depth: number) {
+  return depth ? ancestors.slice(-depth).join("/") : ""
+}
+
+/** Add the shortest set of ancestors that makes duplicate document names
+    unique. Both slash styles are accepted because sessions can be opened from
+    a Windows workspace while the UI itself uses one portable separator. */
 function tabLabels(documents: DocumentSession[]) {
-  const stems = documents.map((document) => document.name.replace(/\.(md|markdown)$/i, ""))
-  const seen = new Map<string, number>()
-  for (const stem of stems) seen.set(stem, (seen.get(stem) ?? 0) + 1)
-  return stems.map((stem, index) => {
-    if ((seen.get(stem) ?? 0) < 2) return stem
-    const parent = documents[index].path.split("/").slice(-2, -1)[0]
-    return parent ? `${parent}/${stem}` : stem
+  const entries = documents.map((document) => {
+    const parts = pathSegments(document.path)
+    return {
+      stem: documentStem(document.name),
+      name: document.name,
+      ancestors: parts.slice(0, -1),
+    }
+  })
+  const counts = new Map<string, number>()
+  for (const entry of entries) counts.set(entry.stem, (counts.get(entry.stem) ?? 0) + 1)
+  const depths = entries.map((entry) => (counts.get(entry.stem) ?? 0) > 1 ? 1 : 0)
+
+  let changed = true
+  while (changed) {
+    const labels = entries.map((entry, index) => {
+      const depth = depths[index]
+      const prefix = ancestorPrefix(entry.ancestors, depth)
+      return prefix ? `${prefix}/${entry.stem}` : entry.stem
+    })
+    const collisions = new Map<string, number[]>()
+    labels.forEach((label, index) => collisions.set(label, [...(collisions.get(label) ?? []), index]))
+    changed = false
+    for (const indexes of collisions.values()) {
+      if (indexes.length < 2) continue
+      for (const index of indexes) {
+        if (depths[index] < entries[index].ancestors.length) {
+          depths[index] += 1
+          changed = true
+        }
+      }
+    }
+  }
+
+  const labels = entries.map((entry, index) => {
+    const prefix = ancestorPrefix(entry.ancestors, depths[index])
+    return prefix ? `${prefix}/${entry.stem}` : entry.stem
+  })
+  const finalCounts = new Map<string, number>()
+  for (const label of labels) finalCounts.set(label, (finalCounts.get(label) ?? 0) + 1)
+  const nameCounts = new Map<string, number>()
+  for (const entry of entries) nameCounts.set(entry.name, (nameCounts.get(entry.name) ?? 0) + 1)
+  return labels.map((label, index) => {
+    if ((finalCounts.get(label) ?? 0) < 2) return label
+    if ((nameCounts.get(entries[index].name) ?? 0) < 2) return entries[index].name
+    const prefix = ancestorPrefix(entries[index].ancestors, depths[index])
+    return prefix ? `${prefix}/${entries[index].name}` : entries[index].name
   })
 }
 
@@ -41,9 +89,21 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
   // screen with no way to reach it in a window that has no scrollbar. A tab
   // that was just appended has no geometry yet, so wait for layout before
   // asking the browser to reveal it.
+  // Arrow keys moved the selection but the keyboard only got one step: opening
+  // the next document remounts the editor, which focuses itself on mount, so
+  // focus left the tablist and every press after the first went to the editor.
+  // Taking focus back in the same frame as the scroll puts it after that mount.
+  // Only a keyboard move does this - opening a document from the tree should
+  // leave the reader in the editor, which is why it asked for the document.
+  const restoreFocus = useRef(false)
+
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       activeTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
+      if (restoreFocus.current) {
+        restoreFocus.current = false
+        activeTab.current?.focus()
+      }
     })
     return () => cancelAnimationFrame(frame)
   }, [activePath, documents.length])
@@ -52,6 +112,7 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
     const document = documents[index]
     if (!document) return
     tabs.current.get(document.path)?.focus()
+    restoreFocus.current = true
     onActivate(document.path)
   }
 
@@ -110,7 +171,7 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
               <button
                 type="button"
                 className="absolute inset-0 grid place-items-center opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
-                aria-label={`Close ${document.name}`}
+                aria-label={`Close ${labels[index]}`}
                 onClick={() => onClose(document.path)}
               >
                 <X className="size-3" />

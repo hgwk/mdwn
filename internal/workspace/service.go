@@ -124,11 +124,13 @@ func (s *Service) Read(path string) (Document, error) {
 		return Document{}, fmt.Errorf("%q %w", filepath.Base(resolved), ErrNotUTF8)
 	}
 	document := documentFrom(resolved, data)
-	// Saving replaces the file through an atomic rename, which the file's own
-	// mode cannot stop, so MDWN honours the mark itself. Report it up front
-	// rather than letting the first save be the surprise.
-	if info, statErr := file.Stat(); statErr == nil && info.Mode().Perm()&0o200 == 0 {
-		document.ReadOnly = true
+	// Saving replaces the file through an atomic rename, so report native
+	// read-only markers and ACL denials before the first attempted save - and
+	// the folder too, since the rename needs a temporary file beside the
+	// document and a folder that takes no new entries stops the save just as
+	// surely as a read-only document does.
+	if info, statErr := file.Stat(); statErr == nil {
+		document.ReadOnly = documentIsReadOnly(directory, base, file, info) || !directoryAcceptsAnEntry(directory)
 	}
 	return document, nil
 }
@@ -219,10 +221,19 @@ func rejectSymlinkComponents(root, relative string) error {
 }
 
 func workspaceRefusal(err error, root string) error {
-	if errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("%w: %s", ErrWorkspaceMissing, filepath.Base(root))
+	name := filepath.Base(filepath.Clean(root))
+	if name == "." || name == string(filepath.Separator) || name == filepath.VolumeName(root) {
+		name = "selected folder"
 	}
-	return err
+	if errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("%w: %s", ErrWorkspaceMissing, name)
+	}
+	if errors.Is(err, os.ErrPermission) {
+		return fmt.Errorf("workspace %q cannot be opened: %w", name, os.ErrPermission)
+	}
+	// Do not wrap arbitrary filesystem failures here. PathError and LinkError
+	// carry absolute paths, and custom filesystem errors may embed one in text.
+	return fmt.Errorf("workspace %q could not be opened", name)
 }
 
 func documentFrom(path string, content []byte) Document {

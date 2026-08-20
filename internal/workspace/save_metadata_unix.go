@@ -4,6 +4,7 @@ package workspace
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"syscall"
 )
@@ -32,4 +33,16 @@ func copySaveOwnership(source, destination *os.File) error {
 		return err
 	}
 	return nil
+}
+
+func saveOwnershipFingerprint(file *os.File) (string, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return "", err
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return "", nil
+	}
+	return fmt.Sprintf("%d:%d", stat.Uid, stat.Gid), nil
 }

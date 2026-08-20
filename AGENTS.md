@@ -18,6 +18,8 @@ sync, backlinks, graph, or plugin system without explicit approval.
   CommonMark/GFM preview. Do not add a hand-written hybrid live-preview layer.
 - Design tokens and primitives come from the shadcn preset recorded in
   `frontend/components.json`. Do not duplicate those tokens elsewhere.
+- `frontend/src/lib/shortcuts.json` is the shortcut manifest used by the
+  frontend and native menu. Add or change application shortcuts there.
 - Keep normal hand-written source files at or below 300 lines, following the
   workspace-level gate.
 

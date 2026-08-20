@@ -189,6 +189,54 @@ describe("TabBar", () => {
     expect(labels).toContain("archive/risky")
   })
 
+  it("uses the shortest unique ancestor when immediate parents also match", () => {
+    const clashing = [
+      { name: "risky.md", path: "/w/team/archive/risky.md", content: "", version: "v1", dirty: false },
+      { name: "risky.md", path: "/w/other/archive/risky.md", content: "", version: "v1", dirty: false },
+    ] as DocumentSession[]
+
+    render(<TabBar documents={clashing} activePath={clashing[0].path} onActivate={() => {}} onClose={() => {}} />)
+
+    expect(screen.getByRole("tab", { name: "team/archive/risky" })).toBeTruthy()
+    expect(screen.getByRole("tab", { name: "other/archive/risky" })).toBeTruthy()
+  })
+
+  it("handles Windows separators while disambiguating nested documents", () => {
+    const clashing = [
+      { name: "risky.md", path: String.raw`C:\\w\\team\\archive\\risky.md`, content: "", version: "v1", dirty: false },
+      { name: "risky.md", path: String.raw`C:\\w\\other\\archive\\risky.md`, content: "", version: "v1", dirty: false },
+    ] as DocumentSession[]
+
+    render(<TabBar documents={clashing} activePath={clashing[0].path} onActivate={() => {}} onClose={() => {}} />)
+
+    expect(screen.getByRole("tab", { name: "team/archive/risky" })).toBeTruthy()
+    expect(screen.getByRole("tab", { name: "other/archive/risky" })).toBeTruthy()
+  })
+
+  it("falls back to extensions when two formats share a stem and folder", () => {
+    const clashing = [
+      { name: "guide.md", path: "/w/guide.md", content: "", version: "v1", dirty: false },
+      { name: "guide.markdown", path: "/w/guide.markdown", content: "", version: "v1", dirty: false },
+    ] as DocumentSession[]
+
+    render(<TabBar documents={clashing} activePath={clashing[0].path} onActivate={() => {}} onClose={() => {}} />)
+
+    expect(screen.getByRole("tab", { name: "guide.md" })).toBeTruthy()
+    expect(screen.getByRole("tab", { name: "guide.markdown" })).toBeTruthy()
+  })
+
+  it("gives duplicate close controls the same unique context as their tabs", () => {
+    const clashing = [
+      { name: "risky.md", path: "/w/team/risky.md", content: "", version: "v1", dirty: false },
+      { name: "risky.md", path: "/w/other/risky.md", content: "", version: "v1", dirty: false },
+    ] as DocumentSession[]
+
+    render(<TabBar documents={clashing} activePath={clashing[0].path} onActivate={() => {}} onClose={() => {}} />)
+
+    expect(screen.getByRole("button", { name: "Close team/risky" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Close other/risky" })).toBeTruthy()
+  })
+
   it("gives every tab its full path to hover", () => {
     const single = [
       { name: "alpha.md", path: "/w/alpha.md", content: "", version: "v1", dirty: false },
@@ -197,5 +245,58 @@ describe("TabBar", () => {
     render(<TabBar documents={single} activePath="/w/alpha.md" onActivate={() => {}} onClose={() => {}} />)
 
     expect(screen.getByRole("tab", { selected: true }).title).toBe("/w/alpha.md")
+  })
+
+  /** Arrow keys moved the selection but the keyboard only got one step: opening
+      the next document remounts the editor, and CodeMirror focuses itself on
+      mount, so focus left the tablist and every press after the first went to
+      the editor instead. Reproduced in the running app - three ArrowRights, one
+      tab moved. The tab strip has to take its focus back once layout settles. */
+  it("keeps focus on the tab it moved to, even when something else takes it first", () => {
+    const frames = installAnimationFrameMock()
+    installScrollMock()
+    const onActivate = vi.fn()
+    const view = render(
+      <TabBar documents={documents.slice(0, 3)} activePath="/w/alpha.md" onActivate={onActivate} onClose={() => {}} />,
+    )
+
+    const tabs = screen.getAllByRole("tab")
+    tabs[0].focus()
+    fireEvent.keyDown(tabs[0], { key: "ArrowRight" })
+    expect(onActivate).toHaveBeenCalledWith("/w/bravo.md")
+
+    // What the editor does the moment the new document mounts.
+    const thief = document.createElement("button")
+    document.body.appendChild(thief)
+    thief.focus()
+    expect(document.activeElement).toBe(thief)
+
+    view.rerender(
+      <TabBar documents={documents.slice(0, 3)} activePath="/w/bravo.md" onActivate={onActivate} onClose={() => {}} />,
+    )
+    frames.request.mock.calls.forEach((_call, index) => frames.run(index + 1))
+
+    expect(document.activeElement).toBe(screen.getAllByRole("tab")[1])
+    thief.remove()
+  })
+
+  it("leaves focus alone when the document was opened some other way", () => {
+    const frames = installAnimationFrameMock()
+    installScrollMock()
+    const view = render(
+      <TabBar documents={documents.slice(0, 3)} activePath="/w/alpha.md" onActivate={() => {}} onClose={() => {}} />,
+    )
+
+    const elsewhere = document.createElement("button")
+    document.body.appendChild(elsewhere)
+    elsewhere.focus()
+
+    view.rerender(
+      <TabBar documents={documents.slice(0, 3)} activePath="/w/charlie.md" onActivate={() => {}} onClose={() => {}} />,
+    )
+    frames.request.mock.calls.forEach((_call, index) => frames.run(index + 1))
+
+    expect(document.activeElement).toBe(elsewhere)
+    elsewhere.remove()
   })
 })

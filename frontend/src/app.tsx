@@ -6,6 +6,7 @@ import { EventsOn, WindowToggleMaximise } from "../wailsjs/runtime/runtime"
 
 import { CreateDocumentDialog } from "@/components/create-document-dialog"
 import { CreateFolderDialog } from "@/components/create-folder-dialog"
+import { DocumentPath } from "@/components/document-path"
 import { EmptyDocumentPanel } from "@/components/empty-document-panel"
 import { EmptyWorkspace } from "@/components/empty-workspace"
 import { MarkdownEditor } from "@/components/markdown-editor"
@@ -23,6 +24,8 @@ import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 import { useTheme } from "@/hooks/use-theme"
 import { useFavorites } from "@/hooks/use-favorites"
 import { useEditorMode } from "@/hooks/use-editor-mode"
+import { useMarkdownLinks } from "@/hooks/use-markdown-links"
+import { useTrashTarget } from "@/hooks/use-trash-target"
 import { useCommandGuide } from "@/hooks/use-command-guide"
 import { useSidebarWidth } from "@/hooks/use-sidebar-width"
 import { useWorkspace } from "@/hooks/use-workspace"
@@ -45,11 +48,12 @@ export function App() {
   const [createOpen, setCreateOpen] = useState(false)
   const [createFolderOpen, setCreateFolderOpen] = useState(false)
   const [renamingEntry, setRenamingEntry] = useState<WorkspaceEntry | null>(null)
-  const [trashingEntry, setTrashingEntry] = useState<WorkspaceEntry | null>(null)
+  const trashTarget = useTrashTarget(workspace.snapshot?.path, workspace.inspectTrashTarget)
   const activeDocument = useMemo(
     () => workspace.documents.find((document) => document.path === workspace.activePath),
     [workspace.activePath, workspace.documents],
   )
+  useMarkdownLinks(workspace.snapshot?.path, workspace.activePath, workspace.openDocument)
 
   useEffect(() => {
     const toggleOnHeaderDoubleClick = (event: MouseEvent) => {
@@ -106,7 +110,7 @@ export function App() {
       }
     }
     const unsubscribe = EventsOn("mdwn:command", runCommand)
-    // Six of the chords in lib/shortcuts.ts are also accelerators on the native
+    // Six chords in lib/shortcuts.json are also accelerators on the native
     // menu (menu.go), which reaches runCommand through the mdwn:command event.
     // That is not a double-fire: NSApplication offers a key-down to the main
     // menu first, and only forwards it down the responder chain when no item
@@ -202,7 +206,7 @@ export function App() {
             onCycleTheme={cycleTheme}
             onToggleFavorite={favorites.toggle}
             onRename={setRenamingEntry}
-            onTrash={setTrashingEntry}
+            onTrash={trashTarget.request}
             onMove={moveAndRemapFavourites}
             onSetLabel={workspace.setFinderLabel}
             onChooseIcon={workspace.chooseFinderIcon}
@@ -242,14 +246,17 @@ export function App() {
           {activeDocument && (
             <>
               <Separator />
-              <footer className="flex h-10 shrink-0 items-center justify-end gap-1 pe-2 ps-4">
-                <Tooltip>
-                  <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={editorMode.mode === "source" ? "Show formatted preview" : "Show Markdown source"} onClick={editorMode.toggle} />}>
-                    {editorMode.mode === "source" ? <BookOpenText /> : <Code2 />}
-                  </TooltipTrigger>
-                  <TooltipContent side="top">{editorMode.mode === "source" ? "Formatted preview" : "Markdown source"} · {toggleSourceKeys}</TooltipContent>
-                </Tooltip>
-                <SaveIndicator state={workspace.saveState} />
+              <footer className="flex h-10 shrink-0 items-center gap-1 pe-2 ps-4">
+                <DocumentPath workspacePath={workspace.snapshot.path} documentPath={activeDocument.path} />
+                <div className="ms-auto flex shrink-0 items-center gap-1">
+                  <Tooltip>
+                    <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={editorMode.mode === "source" ? "Show formatted preview" : "Show Markdown source"} onClick={editorMode.toggle} />}>
+                      {editorMode.mode === "source" ? <BookOpenText /> : <Code2 />}
+                    </TooltipTrigger>
+                    <TooltipContent side="top">{editorMode.mode === "source" ? "Formatted preview" : "Markdown source"} · {toggleSourceKeys}</TooltipContent>
+                  </Tooltip>
+                  <SaveIndicator state={workspace.saveStateForPath(activeDocument.path)} />
+                </div>
               </footer>
             </>
           )}
@@ -272,10 +279,10 @@ export function App() {
         }}
       />
       <TrashEntryDialog
-        entry={trashingEntry}
-        onOpenChange={(open) => { if (!open) setTrashingEntry(null) }}
-        onTrash={async (path) => {
-          const result = await workspace.trashEntry(path)
+        target={trashTarget.target}
+        onOpenChange={trashTarget.changeOpen}
+        onTrash={async (path, identity) => {
+          const result = await workspace.trashEntry(path, identity)
           favorites.remove(result)
         }}
         displayName={trashSupport.displayName}

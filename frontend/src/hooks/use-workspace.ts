@@ -1,31 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ChooseFinderIcon, CreateDocument, CreateFolder, DuplicateDocument, MoveEntry, OpenFile, OpenWorkspace, QuitApplication, ReadDocument, RenameEntry, ReopenWorkspace, ResetFinderIcon, SetFinderLabel, TrashEntry } from "../../wailsjs/go/main/App"
+import { InspectEntry, OpenFile, OpenWorkspace, QuitApplication, ReadDocument, ReopenWorkspace, TrashEntry } from "../../wailsjs/go/main/App"
+import { useDocumentAutosave } from "@/hooks/use-document-autosave"
 import { useDocumentSessions } from "@/hooks/use-document-sessions"
 import { ActionBusy, ActionCancelled, useUnsavedGuard } from "@/hooks/use-unsaved-guard"
-import { isSameOrDescendant, pathName, remapPath } from "@/lib/remap-path"
-import type { RenameResult, WorkspaceSnapshot } from "@/types"
+import { useWorkspaceEntryActions } from "@/hooks/use-workspace-entry-actions"
+import { useWorkspaceOperationQueue } from "@/hooks/use-workspace-operation-queue"
+import { isSameOrDescendant } from "@/lib/remap-path"
+import { findWorkspaceEntry, workspaceEntries } from "@/lib/workspace-snapshot"
+import type { TrashTarget, WorkspaceEntry, WorkspaceSnapshot } from "@/types"
 export type { Conflict } from "@/hooks/use-document-sessions"
 export type { UnsavedAction } from "@/hooks/use-unsaved-guard"
 const recentWorkspaceKey = "mdwn.recent-workspace"
-/** Dismissing a native picker is not a failure, so it is not reported. Matching
-    any message containing "cancel" also hid genuine errors, so this is the one
-    phrase MDWN produces for it - pinned by
-    internal/workspace/error_contract_test.go. */
 const wasDismissed = (cause: unknown) => String(cause).includes("selection cancelled")
-
 export function useWorkspace() {
   const sessions = useDocumentSessions()
   const [snapshot, setSnapshotState] = useState<WorkspaceSnapshot | null>(null)
   const [activePath, setActivePath] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busyCount, setBusyCount] = useState(0)
   const [operationError, setOperationError] = useState<string | null>(null)
   const snapshotRef = useRef<WorkspaceSnapshot | null>(null)
   const workspaceGeneration = useRef(0)
+  const snapshotGeneration = useRef(0)
+  const trashInspection = useRef(0)
+  const runWorkspaceOperation = useWorkspaceOperationQueue()
   const { unsavedAction, resolvingUnsaved, runGuarded, resolveUnsavedAction } = useUnsavedGuard(sessions)
+  useDocumentAutosave(sessions)
   const setSnapshot = useCallback((next: WorkspaceSnapshot | null) => {
     if (snapshotRef.current?.path !== next?.path) workspaceGeneration.current += 1
+    if (snapshotRef.current !== next) snapshotGeneration.current += 1
     snapshotRef.current = next
     setSnapshotState(next)
+  }, [])
+  const entryActions = useWorkspaceEntryActions({
+    sessions, snapshotRef, setSnapshot, setActivePath, setOperationError, runWorkspaceOperation,
+  })
+  const reportGuardFailure = useCallback((cause: unknown) => {
+    if (cause instanceof ActionBusy) setOperationError("Answer the open prompt before continuing.")
+    else if (!(cause instanceof ActionCancelled)) setOperationError(String(cause))
   }, [])
   const applySnapshot = useCallback((next: WorkspaceSnapshot) => {
     setSnapshot(next)
@@ -35,40 +46,38 @@ export function useWorkspace() {
     localStorage.setItem(recentWorkspaceKey, next.path)
   }, [sessions.setDocuments, setSnapshot])
   const openWorkspace = useCallback(async () => {
-    setBusy(true)
+    setBusyCount((current) => current + 1)
     try {
-      const next = await OpenWorkspace()
-      await runGuarded(
-        { title: "Save changes before switching folders?", description: "Unsaved changes will otherwise be discarded." },
-        () => true,
-        async () => {
-          await ReopenWorkspace(next.path)
-          applySnapshot(next)
-        },
-      )
+      await runWorkspaceOperation(async () => {
+        const selected = await OpenWorkspace()
+        await runGuarded(
+          { title: "Save changes before switching folders?", description: "Unsaved changes will otherwise be discarded." },
+          () => true,
+          async () => {
+            const active = await ReopenWorkspace(selected.path)
+            applySnapshot(active)
+          },
+        )
+      })
     } catch (cause) {
-      const message = String(cause)
-      if (!(cause instanceof ActionCancelled) && !wasDismissed(cause)) setOperationError(message)
+      if (!wasDismissed(cause)) reportGuardFailure(cause)
     } finally {
-      setBusy(false)
+      setBusyCount((current) => Math.max(0, current - 1))
     }
-  }, [applySnapshot, runGuarded])
+  }, [applySnapshot, reportGuardFailure, runGuarded, runWorkspaceOperation])
   useEffect(() => {
     const recent = localStorage.getItem(recentWorkspaceKey)
     if (!recent) return
     let cancelled = false
-    ReopenWorkspace(recent).then((next) => {
+    runWorkspaceOperation(async () => {
+      const next = await ReopenWorkspace(recent)
       if (!cancelled && !snapshotRef.current && !sessions.documentsRef.current.length) applySnapshot(next)
     }).catch((cause) => {
-      // Only forget the folder when it is actually gone. An unmounted drive or
-      // a sleeping share is temporary, and losing the remembered workspace over
-      // it would cost the reader their place for good.
-      // Phrase pinned by internal/workspace/error_contract_test.go.
       if (String(cause).includes("workspace folder is missing")) localStorage.removeItem(recentWorkspaceKey)
       else if (!cancelled) setOperationError(String(cause))
     })
     return () => { cancelled = true }
-  }, [applySnapshot, sessions.documentsRef])
+  }, [applySnapshot, runWorkspaceOperation, sessions.documentsRef])
   const openDocument = useCallback(async (path: string) => {
     const generation = workspaceGeneration.current
     setActivePath(path)
@@ -88,226 +97,143 @@ export function useWorkspace() {
   }, [sessions.documentsRef, sessions.replaceDocuments])
   const openFile = useCallback(async (path: string) => {
     try {
-      const opened = await OpenFile(path)
-      if (opened.workspace.path === snapshotRef.current?.path) {
-        setSnapshot(opened.workspace)
-        sessions.replaceDocuments((current) => current.some((item) => item.path === opened.document.path)
-          ? current
-          : [...current, { ...opened.document, dirty: false }])
-        setActivePath(opened.document.path)
-        return
-      }
-      await runGuarded(
-        { title: "Save changes before opening this file?", description: "Opening it will switch to a different folder." },
-        () => true,
-        async () => {
-          await ReopenWorkspace(opened.workspace.path)
-          setSnapshot(opened.workspace)
-          sessions.setDocuments([{ ...opened.document, dirty: false }])
+      await runWorkspaceOperation(async () => {
+        const opened = await OpenFile(path)
+        if (opened.workspace.path === snapshotRef.current?.path) {
+          const active = await ReopenWorkspace(opened.workspace.path)
+          setSnapshot(active)
+          sessions.replaceDocuments((current) => current.some((item) => item.path === opened.document.path)
+            ? current
+            : [...current, { ...opened.document, dirty: false }])
           setActivePath(opened.document.path)
-          localStorage.setItem(recentWorkspaceKey, opened.workspace.path)
-        },
-      )
+          return
+        }
+        await runGuarded(
+          { title: "Save changes before opening this file?", description: "Opening it will switch to a different folder." },
+          () => true,
+          async () => {
+            const active = await ReopenWorkspace(opened.workspace.path)
+            setSnapshot(active)
+            sessions.setDocuments([{ ...opened.document, dirty: false }])
+            setActivePath(opened.document.path)
+            localStorage.setItem(recentWorkspaceKey, active.path)
+          },
+        )
+      })
       setOperationError(null)
     } catch (cause) {
-      if (!(cause instanceof ActionCancelled)) setOperationError(String(cause))
+      reportGuardFailure(cause)
     }
-  }, [runGuarded, sessions.replaceDocuments, sessions.setDocuments, setSnapshot])
-
-  useEffect(() => {
-    if (!sessions.documents.some((document) => document.dirty)) return
-    const timer = window.setTimeout(() => {
-      for (const document of sessions.documentsRef.current) {
-        if (document.dirty) void sessions.saveOnce(document.path)
-      }
-    }, 800)
-    return () => window.clearTimeout(timer)
-  }, [sessions.documents, sessions.documentsRef, sessions.saveOnce])
+  }, [reportGuardFailure, runGuarded, runWorkspaceOperation, sessions.replaceDocuments, sessions.setDocuments, setSnapshot])
   const closeDocument = useCallback(async (path: string) => {
     const closingIndex = sessions.documentsRef.current.findIndex((document) => document.path === path)
     if (closingIndex < 0) return
     const drop = () => {
-      const remaining = sessions.replaceDocuments((current) => current.filter((document) => document.path !== path))
+      const remaining = sessions.removeDocuments((document) => document.path === path)
       setActivePath((current) => current === path
         ? remaining[Math.min(closingIndex, remaining.length - 1)]?.path ?? null
         : current)
     }
     if (!(await sessions.settleMatching((document) => document.path === path))) {
-      // The save cannot succeed - a read-only file, a vanished one. Closing used
-      // to do nothing at all here, with no explanation and no way out, so ask.
       try {
         await runGuarded(
           { title: "Close without saving?", description: "This document could not be saved." },
           (candidate) => candidate.path === path,
           async () => drop(),
         )
-      } catch {
-        // Cancelled, or the reader chose to keep the buffer; leave the tab open.
-      }
+      } catch (cause) { reportGuardFailure(cause) }
       return
     }
     drop()
-  }, [runGuarded, sessions.documentsRef, sessions.replaceDocuments, sessions.settleMatching])
-  const createDocument = useCallback(async (parent: string, name: string) => {
+  }, [reportGuardFailure, runGuarded, sessions.documentsRef, sessions.removeDocuments, sessions.settleMatching])
+  const inspectTrashTarget = useCallback(async (entry: WorkspaceEntry): Promise<TrashTarget | null> => {
+    const request = ++trashInspection.current
+    const workspaceAtStart = workspaceGeneration.current
+    const snapshotAtStart = snapshotGeneration.current
+    const originalSnapshot = snapshotRef.current
+    const originalEntry = originalSnapshot ? findWorkspaceEntry(workspaceEntries(originalSnapshot), entry.path) : null
+    if (!originalSnapshot || originalEntry !== entry) return null
     try {
-      const document = await CreateDocument(parent, name)
-      if (snapshotRef.current) setSnapshot(await ReopenWorkspace(snapshotRef.current.path))
-      sessions.replaceDocuments((current) => [...current, { ...document, dirty: false }])
-      setActivePath(document.path)
+      const identity = await runWorkspaceOperation(() => InspectEntry(entry.path))
+      const stale = request !== trashInspection.current
+        || workspaceGeneration.current !== workspaceAtStart
+        || snapshotGeneration.current !== snapshotAtStart
+        || snapshotRef.current !== originalSnapshot
+      if (stale) return null
       setOperationError(null)
+      return { entry, identity }
     } catch (cause) {
-      setOperationError(String(cause))
-      throw cause
-    }
-  }, [sessions.replaceDocuments, setSnapshot])
-  const duplicateDocument = useCallback(async (path: string) => {
-    try {
-      // Duplicate reads the file, so the buffer has to be on disk first. When it
-      // cannot get there - a read-only file, a vanished one - copying would
-      // produce the bytes from before the edit, so say so rather than dropping
-      // the request without a word.
-      if (!(await sessions.settleMatching((entry) => entry.path === path))) {
-        setOperationError(`“${pathName(path)}” could not be saved, so it was not duplicated.`)
-        return
+      const current = request === trashInspection.current
+        && workspaceGeneration.current === workspaceAtStart
+        && snapshotGeneration.current === snapshotAtStart
+        && snapshotRef.current === originalSnapshot
+      if (current) {
+        setOperationError(String(cause))
       }
-      const document = await DuplicateDocument(path)
-      if (snapshotRef.current) setSnapshot(await ReopenWorkspace(snapshotRef.current.path))
-      sessions.replaceDocuments((current) => [...current, { ...document, dirty: false }])
-      setActivePath(document.path)
-      setOperationError(null)
-    } catch (cause) {
-      setOperationError(String(cause))
+      return null
     }
-  }, [sessions.replaceDocuments, sessions.settleMatching, setSnapshot])
-  const applyPathChange = useCallback((result: RenameResult) => {
-    setSnapshot(result.workspace)
-    sessions.replaceDocuments((current) => current.map((document) => {
-      const nextPath = remapPath(document.path, result.oldPath, result.newPath, result.isDir)
-      return nextPath === document.path ? document : { ...document, path: nextPath, name: pathName(nextPath) }
-    }))
-    setActivePath((current) => current ? remapPath(current, result.oldPath, result.newPath, result.isDir) : null)
-  }, [sessions.replaceDocuments, setSnapshot])
-  const renameEntry = useCallback(async (path: string, name: string) => {
-    try {
-      if (!(await sessions.settleMatching((document) => isSameOrDescendant(document.path, path)))) throw new Error("open documents could not be saved before rename")
-      const result = await RenameEntry(path, name)
-      applyPathChange(result)
-      setOperationError(null)
-      return result
-    } catch (cause) {
-      setOperationError(String(cause))
+  }, [runWorkspaceOperation])
+  const trashEntry = useCallback(async (path: string, expectedIdentity: string) => {
+    const workspaceAtStart = workspaceGeneration.current
+    const snapshotAtStart = snapshotGeneration.current
+    const originalSnapshot = snapshotRef.current
+    const originalEntry = originalSnapshot && originalSnapshot.path !== path
+      ? findWorkspaceEntry(workspaceEntries(originalSnapshot), path)
+      : null
+    if (originalSnapshot && originalSnapshot.path !== path && !originalEntry) {
+      const cause = new Error("The item is no longer in this workspace.")
+      setOperationError(cause.message)
       throw cause
     }
-  }, [applyPathChange, sessions.settleMatching])
-
-  const createFolder = useCallback(async (parent: string, name: string) => {
-    try { setSnapshot(await CreateFolder(parent, name)); setOperationError(null) }
-    catch (cause) { setOperationError(String(cause)); throw cause }
-  }, [setSnapshot])
-
-  const moveEntry = useCallback(async (path: string, targetFolder: string) => {
-    try {
-      if (!(await sessions.settleMatching((document) => isSameOrDescendant(document.path, path)))) throw new Error("open documents could not be saved before move")
-      const result = await MoveEntry(path, targetFolder)
-      applyPathChange(result)
-      setOperationError(null)
-      return result
-    } catch (cause) {
-      setOperationError(String(cause))
-      throw cause
+    const assertCurrentTarget = () => {
+      const current = snapshotRef.current
+      const unchanged = workspaceGeneration.current === workspaceAtStart
+        && snapshotGeneration.current === snapshotAtStart
+        && current === originalSnapshot
+      const sameTarget = !originalSnapshot || (originalSnapshot.path === path
+        ? current === originalSnapshot
+        : findWorkspaceEntry(current ? workspaceEntries(current) : undefined, path) === originalEntry)
+      if (!unchanged || !sameTarget) throw new Error("The item changed before it could be moved to Trash.")
     }
-  }, [applyPathChange, sessions.settleMatching])
-
-  const trashEntry = useCallback(async (path: string) => {
-    // Trashing asks before it acts, but the editor may not have reported its
-    // change yet, in which case nothing looks dirty, the prompt is skipped and
-    // the bytes from before the edit go to Trash. CodeMirror reads DOM
-    // mutations through an observer rather than synchronously - which is why
-    // this cannot simply read state - so yield across both a frame and a task
-    // to cover either way the observer is scheduled.
-    //
-    // This is the one place left that waits on the editor instead of asking it.
-    // Making it exact needs MarkdownEditor to expose its current text, so an
-    // action can read the buffer rather than wait for it to arrive.
     await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
+    try { assertCurrentTarget() } catch (cause) { reportGuardFailure(cause); throw cause }
     return runGuarded(
     { title: "Save changes before moving to Trash?", description: "Open documents inside this item have unsaved changes." },
     (document) => isSameOrDescendant(document.path, path),
     async () => {
-      const result = await TrashEntry(path)
+      const result = await runWorkspaceOperation(async () => {
+        assertCurrentTarget()
+        const moved = await TrashEntry(path, expectedIdentity)
+        assertCurrentTarget()
+        return moved
+      })
       setSnapshot(result.workspace)
-      sessions.setDocuments(sessions.documentsRef.current.filter((document) => !isSameOrDescendant(document.path, result.path)))
+      sessions.removeDocuments((document) => isSameOrDescendant(document.path, result.path))
       setActivePath((current) => current && isSameOrDescendant(current, result.path) ? null : current)
       setOperationError(null)
       return result
     },
     ).catch((cause) => {
-      if (!(cause instanceof ActionCancelled)) setOperationError(String(cause))
+      reportGuardFailure(cause)
       throw cause
     })
-  }, [runGuarded, sessions.documentsRef, sessions.setDocuments, setSnapshot])
-
-  const setFinderLabel = useCallback(async (path: string, label: number) => {
-    try { setSnapshot(await SetFinderLabel(path, label)); setOperationError(null) }
-    catch (cause) { setOperationError(String(cause)) }
-  }, [setSnapshot])
-
-  const chooseFinderIcon = useCallback(async (path: string) => {
-    try { setSnapshot(await ChooseFinderIcon(path)); setOperationError(null) }
-    catch (cause) { if (!wasDismissed(cause)) setOperationError(String(cause)) }
-  }, [setSnapshot])
-
-  const resetFinderIcon = useCallback(async (path: string) => {
-    try { setSnapshot(await ResetFinderIcon(path)); setOperationError(null) }
-    catch (cause) { setOperationError(String(cause)) }
-  }, [setSnapshot])
-
+  }, [reportGuardFailure, runGuarded, runWorkspaceOperation, sessions.removeDocuments, setSnapshot])
   const quitApplication = useCallback(() => runGuarded(
     { title: "Save changes before quitting?", description: "Unsaved changes will otherwise be discarded." },
     () => true,
     async () => QuitApplication(),
   ).catch((cause) => {
-    // Closing the window lands here. A quit dropped because another prompt is
-    // still waiting used to leave the reader clicking with nothing happening.
-    if (cause instanceof ActionBusy) setOperationError("Answer the open prompt before quitting.")
-    else if (!(cause instanceof ActionCancelled)) setOperationError(String(cause))
-  }), [runGuarded])
-
+    reportGuardFailure(cause)
+  }), [reportGuardFailure, runGuarded])
   const dismissError = useCallback(() => {
     setOperationError(null)
     sessions.dismissSaveErrors()
   }, [sessions.dismissSaveErrors])
-
   return {
-    ...sessions,
-    snapshot,
-    activePath,
-    busy,
-    // Prefer the failure that belongs to the document being read, but never
-    // hide a failure in another open document - background autosave keeps
-    // retrying them, and the messages name their file.
+    ...sessions, snapshot, activePath, busy: busyCount > 0,
     error: (activePath ? sessions.saveFailures[activePath] : undefined) ?? sessions.saveErrors[0] ?? operationError,
-    // Kept separate so a refusal that follows from a failing save is still
-    // reported: the save failure owns the banner's first line.
-    actionError: operationError,
-    unsavedAction,
-    resolvingUnsaved,
-    resolveUnsavedAction,
-    dismissError,
-    openWorkspace,
-    openDocument,
-    openFile,
-    activateDocument: setActivePath,
-    closeDocument,
-    createDocument,
-    duplicateDocument,
-    renameEntry,
-    createFolder,
-    moveEntry,
-    trashEntry,
-    setFinderLabel,
-    chooseFinderIcon,
-    resetFinderIcon,
-    quitApplication,
+    actionError: operationError, unsavedAction, resolvingUnsaved, resolveUnsavedAction, dismissError,
+    openWorkspace, openDocument, openFile, activateDocument: setActivePath, closeDocument,
+    ...entryActions, inspectTrashTarget, trashEntry, quitApplication,
   }
 }

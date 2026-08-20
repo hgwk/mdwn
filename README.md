@@ -92,26 +92,22 @@ the left and right arrow keys.
 
 ## Keyboard shortcuts
 
-MDWN follows platform conventions (`Command` on macOS, `Control` elsewhere):
+MDWN follows platform conventions (`Command` on macOS, `Control` elsewhere).
+The in-app guide is generated from
+[`frontend/src/lib/shortcuts.json`](frontend/src/lib/shortcuts.json), the same
+manifest used by the window listener and native File menu.
 
-- `Cmd/Ctrl+N`: new document
-- `Cmd/Ctrl+Shift+N`: new folder
-- `Cmd/Ctrl+O`: open folder
-- `Cmd/Ctrl+S`: save
-- `Cmd/Ctrl+Shift+D`: duplicate the current document
-- `Cmd/Ctrl+W`: close the current tab
-- `Cmd/Ctrl+Shift+M`: switch between Markdown source and formatted preview
-- `Cmd/Ctrl+\`: toggle the sidebar
-- `Cmd/Ctrl+Q`: quit on macOS
+- `Cmd+Q`: quit on macOS through the native app menu
 - Standard undo, redo, cut, copy, paste, select-all, and find shortcuts work in
   the editor.
 
 MDWN opens in source mode by default, so Markdown markers remain visible. The
-view button in the window header switches the same editor area to Milkdown's
+view button in the document footer switches the same editor area to Milkdown's
 read-only formatted CommonMark/GFM preview; the selected mode is remembered.
 
-Holding Command by itself for 350ms shows a compact guide containing the
-currently supported shortcuts; releasing Command dismisses it.
+Holding Command (Control outside macOS) by itself for 350ms shows a compact
+guide containing the currently supported shortcuts; releasing it dismisses the
+guide.
 
 ## Markdown file association on macOS
 

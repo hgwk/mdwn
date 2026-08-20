@@ -44,7 +44,7 @@ func (d *saveDirectory) openFile(name string, writable bool) (*os.File, error) {
 	return os.NewFile(uintptr(fd), name), nil
 }
 
-func (d *saveDirectory) createCandidate() (*os.File, string, error) {
+func (d *saveDirectory) createCandidate(_ bool) (*os.File, string, error) {
 	for attempts := 0; attempts < 20; attempts++ {
 		name, err := temporarySaveName()
 		if err != nil {

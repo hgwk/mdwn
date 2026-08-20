@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -14,24 +14,48 @@ interface CreateDocumentDialogProps {
 export function CreateDocumentDialog({ open, workspacePath, onOpenChange, onCreate }: CreateDocumentDialogProps) {
   const [name, setName] = useState("")
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+  const requestGeneration = useRef(0)
+  useLayoutEffect(() => {
+    requestGeneration.current += 1
+    submittingRef.current = false
+    setSubmitting(false)
+    if (!open) return
+    setRefusal(null)
+  }, [open, workspacePath])
+  const changeOpen = (nextOpen: boolean) => {
+    if (!nextOpen && submittingRef.current) return
+    onOpenChange(nextOpen)
+  }
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!name.trim()) return
+    if (!name.trim() || submittingRef.current) return
+    const request = ++requestGeneration.current
+    submittingRef.current = true
+    setSubmitting(true)
     try {
       setRefusal(null)
       await onCreate(workspacePath, name.trim())
+      if (requestGeneration.current !== request) return
       setName("")
       onOpenChange(false)
     } catch (cause) {
+      if (requestGeneration.current !== request) return
       // The workspace banner also carries this, but it sits behind this modal's
       // dimmed overlay: submitting used to leave the dialog open saying nothing.
       setRefusal(String(cause).replace(/^Error:\s*/, ""))
+    } finally {
+      if (requestGeneration.current === request) {
+        submittingRef.current = false
+        setSubmitting(false)
+      }
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogContent showCloseButton={!submitting}>
         <form onSubmit={submit}>
           <DialogHeader>
             <DialogTitle>New document</DialogTitle>
@@ -41,10 +65,10 @@ export function CreateDocumentDialog({ open, workspacePath, onOpenChange, onCrea
                 : "Creates the file at the root of this workspace. MDWN adds .md if you leave the extension off."}
             </DialogDescription>
           </DialogHeader>
-          <Input className="my-5" autoFocus value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="notes.md" />
+          <Input className="my-5" name="document-name" aria-label="Document name" autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="notes.md" />
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-            <Button type="submit" disabled={!name.trim()}>Create</Button>
+            <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
+            <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? "Creating…" : "Create"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

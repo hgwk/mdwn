@@ -132,7 +132,11 @@ func TestTrashMovesEntryToRecoverableLocation(t *testing.T) {
 	if _, err := service.Open(root); err != nil {
 		t.Fatal(err)
 	}
-	result, err := service.Trash(file)
+	identity, err := service.InspectEntry(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := service.Trash(file, identity)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +163,11 @@ func TestConfiguredTrashCollisionUsesAnotherRecoverableName(t *testing.T) {
 	if _, err := service.Open(root); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Trash(file); err != nil {
+	identity, err := service.InspectEntry(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Trash(file, identity); err != nil {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]string{"note.md": "existing", "note 1.md": "new"} {
@@ -180,12 +188,18 @@ func TestConfiguredTrashReportsRecoverableSupport(t *testing.T) {
 }
 
 func TestDiscardDuplicateRemovesPartialFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "partial.md")
+	root := resolvedTempDir(t)
+	path := filepath.Join(root, "partial.md")
 	if err := os.WriteFile(path, []byte("partial"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	directory, err := openStableDirectory(root, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer directory.Close()
 	cause := errors.New("close failed")
-	if err := discardDuplicate(nil, path, cause); !errors.Is(err, cause) {
+	if err := discardDuplicate(directory, nil, filepath.Base(path), cause); !errors.Is(err, cause) {
 		t.Fatalf("cleanup must preserve the original error: %v", err)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {

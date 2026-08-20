@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -14,23 +14,47 @@ interface CreateFolderDialogProps {
 export function CreateFolderDialog({ open, parent, onOpenChange, onCreate }: CreateFolderDialogProps) {
   const [name, setName] = useState("")
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+  const requestGeneration = useRef(0)
+  useLayoutEffect(() => {
+    requestGeneration.current += 1
+    submittingRef.current = false
+    setSubmitting(false)
+    if (!open) return
+    setRefusal(null)
+  }, [open, parent])
+  const changeOpen = (nextOpen: boolean) => {
+    if (!nextOpen && submittingRef.current) return
+    onOpenChange(nextOpen)
+  }
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!name.trim()) return
+    if (!name.trim() || submittingRef.current) return
+    const request = ++requestGeneration.current
+    submittingRef.current = true
+    setSubmitting(true)
     try {
       setRefusal(null)
       await onCreate(parent, name.trim())
+      if (requestGeneration.current !== request) return
       setName("")
       onOpenChange(false)
     } catch (cause) {
+      if (requestGeneration.current !== request) return
       // The workspace banner also carries this, but it sits behind this modal's
       // dimmed overlay: submitting used to leave the dialog open saying nothing.
       setRefusal(String(cause).replace(/^Error:\s*/, ""))
+    } finally {
+      if (requestGeneration.current === request) {
+        submittingRef.current = false
+        setSubmitting(false)
+      }
     }
   }
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogContent showCloseButton={!submitting}>
         <form onSubmit={submit}>
           <DialogHeader>
             <DialogTitle>New folder</DialogTitle>
@@ -40,10 +64,10 @@ export function CreateFolderDialog({ open, parent, onOpenChange, onCreate }: Cre
                 : "Create an ordinary folder in this workspace."}
             </DialogDescription>
           </DialogHeader>
-          <Input className="my-5" autoFocus value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="Folder name" />
+          <Input className="my-5" name="folder-name" aria-label="Folder name" autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="Folder name" />
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-            <Button type="submit" disabled={!name.trim()}>Create</Button>
+            <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
+            <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? "Creating…" : "Create"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

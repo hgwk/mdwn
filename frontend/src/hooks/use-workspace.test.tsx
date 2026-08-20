@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
-import { bindings, deferred, document, openDocument, resetBindings, workspace } from "./use-workspace.test-support"
+import { bindings, deferred, document, openDocument, resetBindings, trashIdentity, workspace } from "./use-workspace.test-support"
 const { useWorkspace } = await import("@/hooks/use-workspace")
 
 describe("dirty document lifecycle", () => {
@@ -98,6 +98,7 @@ describe("dirty document lifecycle", () => {
 
   it("does not replace dirty buffers when an OS-opened file is cancelled", async () => {
     bindings.OpenWorkspace.mockResolvedValue(workspace)
+    bindings.ReopenWorkspace.mockResolvedValue(workspace)
     const view = renderHook(() => useWorkspace())
     await act(async () => { await view.result.current.openWorkspace() })
     bindings.ReadDocument.mockResolvedValue(document)
@@ -122,7 +123,7 @@ describe("dirty document lifecycle", () => {
     bindings.TrashEntry.mockResolvedValue({ path: "/w", workspace: { ...workspace, entries: [] } })
     const view = await openDocument(useWorkspace)
     let trashing!: Promise<unknown>
-    act(() => { trashing = view.result.current.trashEntry("/w") })
+    act(() => { trashing = view.result.current.trashEntry("/w", trashIdentity) })
     await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
     await act(async () => {
       await view.result.current.resolveUnsavedAction("save")
@@ -130,7 +131,7 @@ describe("dirty document lifecycle", () => {
     })
 
     expect(bindings.SaveDocument).toHaveBeenCalledWith(document.path, "edited in memory", "v1")
-    expect(bindings.TrashEntry).toHaveBeenCalledWith("/w")
+    expect(bindings.TrashEntry).toHaveBeenCalledWith("/w", trashIdentity)
     expect(view.result.current.documents).toEqual([])
   })
 
