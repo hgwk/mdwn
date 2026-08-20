@@ -1,8 +1,10 @@
 import { cn } from "@/lib/utils"
 
-/** Terminates the ink spine: the same marker that flags the active document
-    reports whether that document has reached disk. Every state is a filled
-    square, because an outlined one reads as a missing glyph. */
+/** The same marker that flags the active document reports whether that document
+    has reached disk. Every state is a filled square, because an outlined one
+    reads as a missing glyph. It used to terminate the window bar, where a
+    leading rule separated it from the tabs; in the document footer it is grouped
+    with the view toggle, so that rule would divide things that belong together. */
 export function SaveIndicator({ state }: { state: string }) {
   const failed = state === "Save failed"
   const saving = state === "Saving…"
@@ -11,7 +13,7 @@ export function SaveIndicator({ state }: { state: string }) {
     <span
       aria-live="polite"
       className={cn(
-        "flex shrink-0 items-center gap-2 border-s px-4 text-[11px]",
+        "flex shrink-0 items-center gap-2 ps-2 pe-2 text-[11px]",
         failed ? "text-destructive" : "text-muted-foreground",
       )}
     >

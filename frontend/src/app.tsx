@@ -6,6 +6,7 @@ import { EventsOn, WindowToggleMaximise } from "../wailsjs/runtime/runtime"
 
 import { CreateDocumentDialog } from "@/components/create-document-dialog"
 import { CreateFolderDialog } from "@/components/create-folder-dialog"
+import { EmptyDocumentPanel } from "@/components/empty-document-panel"
 import { EmptyWorkspace } from "@/components/empty-workspace"
 import { MarkdownEditor } from "@/components/markdown-editor"
 import { SaveAlert } from "@/components/save-alert"
@@ -236,11 +237,7 @@ export function App() {
               onChange={(content) => workspace.updateDocument(activeDocument.path, content)}
             />
           ) : (
-            <div className="grid flex-1 place-items-center">
-              <p className="text-[11px] text-muted-foreground">
-                Choose a document from the sidebar
-              </p>
-            </div>
+            <EmptyDocumentPanel sidebarOpen={sidebarOpen} />
           )}
           {/* Both of these are state of the open document, so they sit under it
               rather than in the window bar. At the sidebar footer's height they

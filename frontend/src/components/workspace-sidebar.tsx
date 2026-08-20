@@ -155,7 +155,10 @@ function SectionLabel({ children, actions }: { children: React.ReactNode; action
   return (
     <div className="flex shrink-0 items-center justify-between gap-1 pb-2 pe-2 ps-4 pt-4">
       <h2 className="min-w-0 truncate font-medium text-muted-foreground">{children}</h2>
-      {actions && <div className="flex shrink-0 items-center">{actions}</div>}
+      {/* The negative margin keeps a heading with actions the same height as one
+          without, so the two sections keep one rhythm. The buttons reach into
+          the padding, which is empty either way. */}
+      {actions && <div className="-my-2 flex shrink-0 items-center">{actions}</div>}
     </div>
   )
 }
@@ -163,7 +166,9 @@ function SectionLabel({ children, actions }: { children: React.ReactNode; action
 function IconAction({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
     <Tooltip>
-      <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick} />}>
+      {/* icon-xs draws its glyph at size-3, the size every icon in this tree
+          uses. At icon-sm they were the largest things in the sidebar. */}
+      <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label={label} onClick={onClick} />}>
         {children}
       </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
