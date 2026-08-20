@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest"
+
+import { commandForKey, shortcutKeys, shortcuts } from "@/lib/shortcuts"
+
+function press(key: string, modifiers: { meta?: boolean; ctrl?: boolean; shift?: boolean } = {}) {
+  return { key, metaKey: Boolean(modifiers.meta), ctrlKey: Boolean(modifiers.ctrl), shiftKey: Boolean(modifiers.shift) }
+}
+
+/** The window listener accepted metaKey OR ctrlKey on every platform, which
+    claims a chord on each that belongs to somebody else. On macOS Ctrl+N and
+    Ctrl+O are the system's own caret movements inside a text view, so pressing
+    them in the editor opened a dialog and preventDefault swallowed the movement.
+    On Windows the Meta key is the Windows key, and Win+N is an OS shortcut. Only
+    the platform's own modifier should count. */
+describe("the shortcut table", () => {
+  it("takes Meta and refuses Ctrl on a Mac", () => {
+    expect(commandForKey(press("n", { meta: true }), true)).toBe("new-document")
+    expect(commandForKey(press("n", { ctrl: true }), true)).toBeNull()
+    expect(commandForKey(press("o", { ctrl: true }), true)).toBeNull()
+  })
+
+  it("takes Ctrl and refuses Meta off a Mac", () => {
+    expect(commandForKey(press("n", { ctrl: true }), false)).toBe("new-document")
+    expect(commandForKey(press("n", { meta: true }), false)).toBeNull()
+  })
+
+  it("keeps a shifted chord distinct from its unshifted one", () => {
+    expect(commandForKey(press("n", { meta: true }), true)).toBe("new-document")
+    expect(commandForKey(press("n", { meta: true, shift: true }), true)).toBe("new-folder")
+    expect(commandForKey(press("d", { meta: true }), true)).toBeNull()
+    expect(commandForKey(press("d", { meta: true, shift: true }), true)).toBe("duplicate-document")
+  })
+
+  /** Save used to fire for Shift+Meta+S as well, because only the letter was
+      matched. A chord the app never advertised should not be claimed. */
+  it("does not answer a chord it does not list", () => {
+    expect(commandForKey(press("s", { meta: true }), true)).toBe("save")
+    expect(commandForKey(press("s", { meta: true, shift: true }), true)).toBeNull()
+    expect(commandForKey(press("w", { meta: true, shift: true }), true)).toBeNull()
+  })
+
+  it("ignores a key with no modifier at all", () => {
+    expect(commandForKey(press("n"), true)).toBeNull()
+    expect(commandForKey(press("s"), false)).toBeNull()
+  })
+
+  /** The guide used to be a second hardcoded list beside the matcher, so a key
+      could be changed in one and not the other. Both now read this table. */
+  it("labels every command it can match, and matches every command it labels", () => {
+    for (const entry of shortcuts) {
+      const event = press(entry.key, { meta: true, shift: entry.shift, ctrl: false })
+      expect(commandForKey(event, true)).toBe(entry.command)
+      expect(shortcutKeys(entry, true)).toContain("⌘")
+      if (entry.shift) expect(shortcutKeys(entry, true)).toContain("⇧")
+    }
+  })
+
+  it("writes the modifier the reader actually has to press", () => {
+    const save = shortcuts.find((entry) => entry.command === "save")!
+    expect(shortcutKeys(save, true)).toBe("⌘S")
+    expect(shortcutKeys(save, false)).toBe("Ctrl+S")
+  })
+})

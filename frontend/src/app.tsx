@@ -27,8 +27,11 @@ import { useCommandGuide } from "@/hooks/use-command-guide"
 import { useSidebarWidth } from "@/hooks/use-sidebar-width"
 import { useWorkspace } from "@/hooks/use-workspace"
 import { useTrashSupport } from "@/hooks/use-trash-support"
-import { trafficLightInset } from "@/lib/platform"
+import { isMac, trafficLightInset } from "@/lib/platform"
+import { commandForKey, shortcutKeys, shortcuts } from "@/lib/shortcuts"
 import type { WorkspaceEntry } from "@/types"
+
+const toggleSourceKeys = shortcutKeys(shortcuts.find((entry) => entry.command === "toggle-source")!, isMac)
 
 export function App() {
   const workspace = useWorkspace()
@@ -97,37 +100,28 @@ export function App() {
         case "toggle-sidebar":
           setSidebarOpen((current) => !current)
           break
+        case "toggle-source":
+          editorMode.toggle()
+          break
       }
     }
     const unsubscribe = EventsOn("mdwn:command", runCommand)
-    // Six of these keys are also accelerators on the native menu (menu.go),
-    // which reaches runCommand through the mdwn:command event. That is not a
-    // double-fire: NSApplication offers a key-down to the main menu first, and
-    // only forwards it down the responder chain when no item claims it, so the
-    // webview never sees Cmd+S while the menu owns it. Toggle sidebar and
-    // toggle source have no menu item, which is why they are only here.
+    // Six of the chords in lib/shortcuts.ts are also accelerators on the native
+    // menu (menu.go), which reaches runCommand through the mdwn:command event.
+    // That is not a double-fire: NSApplication offers a key-down to the main
+    // menu first, and only forwards it down the responder chain when no item
+    // claims it, so the webview never sees Cmd+S while the menu owns it. Toggle
+    // sidebar and toggle source have no menu item, which is why they arrive only
+    // through this listener.
     //
-    // So these six are the path used when no menu owns the key - another
+    // So those six are the path used when no menu owns the key - another
     // platform, or a menu that failed to build. Kept for that reason rather
     // than deleted, because neither the fallback nor its removal can be
     // observed from here: the native window takes no scripted keys without
     // accessibility permission, and the browser tab wails dev serves has no
     // menu at all.
     const listener = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey)) return
-      const key = event.key.toLowerCase()
-      let command: string | null = null
-      if (key === "n") command = event.shiftKey ? "new-folder" : "new-document"
-      if (key === "o") command = "open-folder"
-      if (key === "s") command = "save"
-      if (key === "w") command = "close-tab"
-      if (key === "d" && event.shiftKey) command = "duplicate-document"
-      if (key === "\\") command = "toggle-sidebar"
-      if (key === "m" && event.shiftKey) {
-        event.preventDefault()
-        editorMode.toggle()
-        return
-      }
+      const command = commandForKey(event, isMac)
       if (!command) return
       event.preventDefault()
       runCommand(command)
@@ -253,7 +247,7 @@ export function App() {
                   <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={editorMode.mode === "source" ? "Show formatted preview" : "Show Markdown source"} onClick={editorMode.toggle} />}>
                     {editorMode.mode === "source" ? <BookOpenText /> : <Code2 />}
                   </TooltipTrigger>
-                  <TooltipContent side="top">{editorMode.mode === "source" ? "Formatted preview" : "Markdown source"} · ⇧⌘M</TooltipContent>
+                  <TooltipContent side="top">{editorMode.mode === "source" ? "Formatted preview" : "Markdown source"} · {toggleSourceKeys}</TooltipContent>
                 </Tooltip>
                 <SaveIndicator state={workspace.saveState} />
               </footer>
