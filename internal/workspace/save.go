@@ -232,9 +232,13 @@ func sanitizedSaveError(err error, resolved string) error {
 	// MDWN's absolute paths stay private, but the document has to be named: the
 	// banner can be showing a failure that belongs to a document other than the
 	// one on screen.
-	// The same rule as entryRefusal: a 200 character base name made this
-	// message a wall of text in the banner the reader sees most often.
-	name := shortName(filepath.Base(resolved))
+	// Not shortened, unlike entryRefusal: the frontend parses this message and
+	// compares the quoted name against the document's own base name to decide
+	// which recovery to offer (lib/document-save-issue.ts sameDocumentName). An
+	// ellipsis here made every name over 48 characters fall through to a generic
+	// failure, losing both the specific wording and the retry affordance.
+	// Shortening for display belongs in the banner, which does it.
+	name := filepath.Base(resolved)
 	if errors.Is(err, errSaveRollback) {
 		return fmt.Errorf("%q could not be restored after a failed save; recovery files were preserved in the same folder: %w",
 			name, errSaveRollback)
