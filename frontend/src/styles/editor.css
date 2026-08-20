@@ -10,6 +10,21 @@
 .milkdown-editor .ProseMirror p { margin: 0.65rem 0; }
 .milkdown-editor .ProseMirror ul, .milkdown-editor .ProseMirror ol { margin: 0.65rem 0; padding-left: 1.5rem; }
 .milkdown-editor .ProseMirror li > p { margin: 0; }
+/* The preview parsed lists correctly and reserved the gutter above, but drew
+   nothing in it: Tailwind's preflight sets list-style: none, so bullets and
+   numbers were gone and every list read as a run of bare paragraphs - a nested
+   list was distinguishable only by its indent. Milkdown labels each item with the
+   marker it belongs to, including the right number for an ordered list, so the
+   gutter is drawn from that rather than from a counter of our own. */
+.milkdown-editor .ProseMirror li { position: relative; }
+.milkdown-editor .ProseMirror li::before { content: attr(data-label); position: absolute; left: -1.5rem; width: 1.15rem; text-align: right; color: var(--muted-foreground); }
+/* A task carried data-checked and nothing rendered it, so "- [ ] todo" and
+   "- [x] done" were the same line to the reader. A square that is empty or
+   filled, in the two inks this interface has. */
+/* Right edge lined up with where a bullet or a number ends, so a list that
+   mixes tasks and plain items keeps one gutter. */
+.milkdown-editor .ProseMirror li[data-item-type="task"]::before { content: ""; top: 0.5em; left: auto; right: calc(100% + 0.35rem); width: 0.75em; height: 0.75em; border: 1px solid var(--muted-foreground); }
+.milkdown-editor .ProseMirror li[data-item-type="task"][data-checked="true"]::before { border-color: var(--foreground); background: var(--foreground); }
 .milkdown-editor .ProseMirror blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 2px solid var(--border); color: var(--muted-foreground); }
 .milkdown-editor .ProseMirror a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 .milkdown-editor .ProseMirror code { padding: 0.15em 0.35em; background: var(--muted); font-family: var(--font-mono); font-size: 0.875em; }
