@@ -21,6 +21,7 @@ export function SourceMarkdownEditor({ documentPath, content, onChange, readOnly
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const lineSeparator = useRef(new Compartment())
+  const undoHistory = useRef(new Compartment())
   const interaction = useRef(new Compartment())
   const synchronizingExternalContent = useRef(false)
   const onChangeRef = useRef(onChange)
@@ -44,7 +45,7 @@ export function SourceMarkdownEditor({ documentPath, content, onChange, readOnly
         doc: content,
         extensions: [
           markdown({ extensions: [GFM] }),
-          history(),
+          undoHistory.current.of(history()),
           syntaxHighlighting(inkHighlightStyle),
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
           EditorState.tabSize.of(2),
@@ -119,6 +120,17 @@ export function SourceMarkdownEditor({ documentPath, content, onChange, readOnly
     })
   }, [readOnly])
 
+  /** This effect is how the app answers "use the version on disk", and how it
+      picks up a file that changed while the tab sat in the background. Both
+      replace the whole text, and until now both left that replacement sitting in
+      the undo history: one reflexive keystroke put the abandoned text back, and
+      autosave wrote it over the file the reader had just chosen to keep. Measured
+      in the app - a file rewritten outside to "REPLACED FROM OUTSIDE" was gone
+      after a single undo, with no prompt and no conflict banner, because the
+      resolution had already refreshed the version the save checks against.
+
+      Undoing across the boundary cannot be made to mean anything either: the
+      edits before it applied to text that is no longer here. */
   useEffect(() => {
     const editor = view.current
     if (!editor) return
@@ -134,6 +146,11 @@ export function SourceMarkdownEditor({ documentPath, content, onChange, readOnly
       }
       if (documentText(editor.state) !== content) {
         editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: content } })
+        // The text in the editor is no longer the reader's, so neither is the
+        // history behind it. Dropping the history extension and putting it back
+        // starts an empty one: reconfiguring is the only way to clear it.
+        editor.dispatch({ effects: undoHistory.current.reconfigure([]) })
+        editor.dispatch({ effects: undoHistory.current.reconfigure(history()) })
       }
     } finally {
       synchronizingExternalContent.current = false
