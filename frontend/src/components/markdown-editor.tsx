@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react"
 
+import { BrowserOpenURL } from "../../wailsjs/runtime/runtime"
 import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
 import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
 import type { EditorMode } from "@/hooks/use-editor-mode"
@@ -15,6 +16,29 @@ interface MarkdownEditorProps {
 export function MarkdownEditor({ content, onChange, mode }: MarkdownEditorProps) {
   if (mode === "source") return <SourceMarkdownEditor content={content} onChange={onChange} />
   return <FormattedMarkdownPreview content={content} />
+}
+
+/** A WebView follows an anchor in place, so a link inside a document used to
+    replace the whole app with that page: no back button on the native window,
+    every open document gone, and the edits still only in memory with them - and
+    since nothing was closing, the quit guard never ran. Links belong to the
+    reader's browser, and only the schemes a document has any business carrying:
+    anything else is refused rather than handed to the operating system. */
+const openableSchemes = ["http:", "https:", "mailto:"]
+
+function openLinkOutside(event: React.MouseEvent) {
+  const anchor = event.target instanceof Element ? event.target.closest("a") : null
+  if (!anchor) return
+  event.preventDefault()
+  const href = anchor.getAttribute("href")
+  if (!href) return
+  let url: URL
+  try {
+    url = new URL(href, "about:blank")
+  } catch {
+    return
+  }
+  if (openableSchemes.includes(url.protocol)) BrowserOpenURL(url.href)
 }
 
 /**
@@ -71,5 +95,5 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
     )
   }
 
-  return <div ref={host} className="milkdown-editor min-h-0 flex-1 overflow-y-auto" />
+  return <div ref={host} className="milkdown-editor min-h-0 flex-1 overflow-y-auto" onClick={openLinkOutside} />
 }
