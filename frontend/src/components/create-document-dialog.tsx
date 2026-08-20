@@ -61,11 +61,11 @@ export function CreateDocumentDialog({ open, workspacePath, onOpenChange, onCrea
             <DialogTitle>New document</DialogTitle>
             <DialogDescription>
               {refusal
-                ? <span role="alert" className="text-destructive">{refusal}</span>
+                ? <span role="alert" className="block min-w-0 break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>
                 : "Creates the file at the root of this workspace. MDWN adds .md if you leave the extension off."}
             </DialogDescription>
           </DialogHeader>
-          <Input className="my-5" name="document-name" aria-label="Document name" autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="notes.md" />
+          <Input className="my-5 min-w-0" name="document-name" aria-label="Document name" autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="notes.md" />
           <DialogFooter>
             <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
             <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? "Creating…" : "Create"}</Button>

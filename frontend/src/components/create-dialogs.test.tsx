@@ -136,4 +136,25 @@ describe("the create dialogs", () => {
     view.rerender(<CreateFolderDialog open parent="/w" onOpenChange={() => {}} onCreate={async () => {}} />)
     expect(screen.getByRole("textbox", { name: "Folder name" }).getAttribute("name")).toBe("folder-name")
   })
+
+  /** A refused name is shown back to the reader, and the name is theirs. Driven
+      through this dialog in the running app with 300 characters, the unbreakable
+      run pushed the message and the text field past the right edge of the window.
+      The same treatment the workspace banner already uses keeps it inside. */
+  it("keeps a refusal about an unbreakable name inside the dialog", async () => {
+    render(
+      <CreateDocumentDialog
+        open
+        workspacePath="/w"
+        onOpenChange={() => {}}
+        onCreate={() => Promise.reject(new Error(`"${"a".repeat(60)}" could not be used: file name too long`))}
+      />,
+    )
+
+    submit("whatever.md", "Create")
+
+    const alert = await waitFor(() => screen.getByRole("alert"))
+    expect(alert.className).toContain("[overflow-wrap:anywhere]")
+    expect(screen.getByRole("textbox").className).toContain("min-w-0")
+  })
 })

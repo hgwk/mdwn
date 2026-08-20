@@ -8,9 +8,26 @@ import (
 	"strings"
 )
 
+// A refusal names the item so the reader knows which one it is about, but the
+// name comes from them and has no length. A 300 character name produced a 350
+// character message, and driven through the dialog in the running app that
+// unbreakable run pushed the message and the text field past the right edge of
+// the window. The reason is the useful part; the name only has to be
+// recognisable.
+const refusalNameLimit = 48
+
+func shortName(name string) string {
+	runes := []rune(name)
+	if len(runes) <= refusalNameLimit {
+		return name
+	}
+	return string(runes[:refusalNameLimit]) + "…"
+}
+
 // entryRefusal keeps MDWN's absolute paths out of anything the reader sees and
 // names the item that could not be changed.
-func entryRefusal(err error, name string) error {
+func entryRefusal(err error, rawName string) error {
+	name := shortName(rawName)
 	switch {
 	case err == nil:
 		return nil
@@ -39,67 +56,109 @@ func bareCause(err error) error {
 	return err
 }
 
-func (s *Service) Rename(path, requestedName string) (RenameResult, error) {
-	resolved, info, err := s.entry(path)
+func (s *Service) Rename(path, requestedName, expectedIdentity string) (RenameResult, error) {
+	entry, err := s.openStableEntry(path)
 	if err != nil {
+		return RenameResult{}, err
+	}
+	defer entry.Close()
+	if err = s.verifyExpectedEntry(entry, expectedIdentity); err != nil {
 		return RenameResult{}, err
 	}
 	name, err := validName(requestedName)
 	if err != nil {
 		return RenameResult{}, err
 	}
-	if !info.IsDir() {
+	if !entry.inspected.isDir {
 		if filepath.Ext(name) == "" {
-			name += filepath.Ext(resolved)
+			name += filepath.Ext(entry.resolved)
 		}
 		if !isMarkdown(name) {
 			return RenameResult{}, errors.New("markdown files must use .md or .markdown")
 		}
 	}
-	return s.moveResolved(resolved, filepath.Join(filepath.Dir(resolved), name), info.IsDir())
+	return s.renameStableEntry(entry, entry.parent, name, filepath.Join(filepath.Dir(entry.resolved), name))
 }
 
-func (s *Service) CreateFolder(parent, requestedName string) (Snapshot, error) {
+func (s *Service) CreateFolder(parent, requestedName string) (CreateFolderResult, error) {
+	// The current UI creates only at the verified workspace root. A future
+	// nested-folder create surface must carry the parent Entry identity.
 	directory, err := s.resolveWithinRoot(parent)
 	if err != nil {
-		return Snapshot{}, err
+		return CreateFolderResult{}, err
 	}
 	name, err := validName(requestedName)
 	if err != nil {
-		return Snapshot{}, err
+		return CreateFolderResult{}, err
 	}
-	if info, statErr := os.Stat(directory); statErr != nil || !info.IsDir() {
-		return Snapshot{}, errors.New("parent is not a directory")
+	opened, err := s.openWorkspaceDirectory(directory)
+	if err != nil {
+		return CreateFolderResult{}, err
 	}
-	if err = os.Mkdir(filepath.Join(directory, name), 0o755); err != nil {
-		return Snapshot{}, entryRefusal(err, name)
+	defer opened.Close()
+	if err = opened.ensureStable(); err != nil {
+		return CreateFolderResult{}, entryRefusal(err, name)
 	}
-	return s.Open(s.root)
+	before, err := s.snapshotBeforeMutation()
+	if err != nil {
+		return CreateFolderResult{}, err
+	}
+	if err = opened.ensureStable(); err != nil {
+		return CreateFolderResult{}, entryRefusal(err, name)
+	}
+	created, err := createDirectoryAt(opened, name, 0o755)
+	if err != nil {
+		if errors.Is(err, errMutationApplied) {
+			return s.finishCreatedFolder(before, directory, filepath.Join(directory, name), name,
+				func() (Snapshot, error) { return Snapshot{}, err }, created.identity), nil
+		}
+		return CreateFolderResult{}, entryRefusal(err, name)
+	}
+	if err = opened.ensureStable(); err != nil {
+		result := s.finishCreatedFolder(before, directory, filepath.Join(directory, name), name,
+			func() (Snapshot, error) { return Snapshot{}, err }, created.identity)
+		return result, nil
+	}
+	return s.finishCreatedFolder(
+		before, directory, filepath.Join(directory, name), name, s.snapshot, created.identity,
+	), nil
 }
 
-func (s *Service) Move(path, targetFolder string) (RenameResult, error) {
-	resolved, info, err := s.entry(path)
+func (s *Service) Move(
+	path, targetFolder, expectedIdentity, expectedTargetIdentity string,
+) (RenameResult, error) {
+	entry, err := s.openStableEntry(path)
 	if err != nil {
+		return RenameResult{}, err
+	}
+	defer entry.Close()
+	if err = s.verifyExpectedEntry(entry, expectedIdentity); err != nil {
 		return RenameResult{}, err
 	}
 	target, err := s.resolveWithinRoot(targetFolder)
 	if err != nil {
 		return RenameResult{}, err
 	}
-	targetInfo, err := os.Stat(target)
-	if err != nil || !targetInfo.IsDir() {
-		return RenameResult{}, errors.New("move target is not a directory")
+	targetDirectory, err := s.openWorkspaceDirectory(target)
+	if err != nil {
+		return RenameResult{}, err
 	}
-	if info.IsDir() {
-		relative, relErr := filepath.Rel(resolved, target)
+	defer targetDirectory.Close()
+	targetInspected, err := inspectOpenFile(targetDirectory.file, true)
+	if err != nil || !s.expectedIdentityMatches(target, expectedTargetIdentity, targetInspected.identity) {
+		return RenameResult{}, unverifiedEntryRefusal(targetFolder)
+	}
+	if entry.inspected.isDir {
+		relative, relErr := filepath.Rel(entry.resolved, target)
 		if relErr == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 			return RenameResult{}, errors.New("a folder cannot be moved into itself")
 		}
 	}
-	return s.moveResolved(resolved, filepath.Join(target, filepath.Base(resolved)), info.IsDir())
+	destination := filepath.Join(target, filepath.Base(entry.resolved))
+	return s.renameStableEntry(entry, targetDirectory, filepath.Base(destination), destination)
 }
 
-func (s *Service) InspectEntry(path string) (string, error) {
+func (s *Service) InspectEntry(path, expectedIdentity string) (string, error) {
 	resolved, _, err := s.entry(path)
 	if err != nil {
 		return "", err
@@ -107,6 +166,9 @@ func (s *Service) InspectEntry(path string) (string, error) {
 	inspected, err := s.inspectResolvedEntry(resolved)
 	if err != nil {
 		return "", inspectionRefusal(err, filepath.Base(resolved))
+	}
+	if !s.expectedIdentityMatches(resolved, expectedIdentity, inspected.identity) {
+		return "", unverifiedEntryRefusal(resolved)
 	}
 	return inspected.identity, nil
 }
@@ -124,8 +186,25 @@ func (s *Service) Trash(path, expectedIdentity string) (TrashResult, error) {
 	if err != nil {
 		return TrashResult{}, inspectionRefusal(err, name)
 	}
-	if inspected.identity != expectedIdentity {
+	if !s.expectedIdentityMatches(resolved, expectedIdentity, inspected.identity) {
 		return TrashResult{}, fmt.Errorf("%q changed while Trash confirmation was open; nothing was moved", name)
+	}
+	if err = s.validateWorkspaceRoot(); err != nil {
+		return TrashResult{}, err
+	}
+	before, err := s.snapshotBeforeMutation()
+	if err != nil {
+		return TrashResult{}, err
+	}
+	if err = s.validateWorkspaceRoot(); err != nil {
+		return TrashResult{}, err
+	}
+	current, err := s.inspectResolvedEntry(resolved)
+	if err != nil {
+		return TrashResult{}, inspectionRefusal(err, name)
+	}
+	if !s.expectedIdentityMatches(resolved, expectedIdentity, current.identity) {
+		return TrashResult{}, fmt.Errorf("%q changed before it could be moved to Trash; nothing was moved", name)
 	}
 	// Native Trash APIs accept a path rather than the verified handle. A process
 	// with the same filesystem authority can still replace that final path in the
@@ -138,8 +217,7 @@ func (s *Service) Trash(path, expectedIdentity string) (TrashResult, error) {
 	if err != nil {
 		return TrashResult{}, err
 	}
-	snapshot, err := s.Open(s.root)
-	return TrashResult{Workspace: snapshot, Path: resolved, IsDir: inspected.isDir}, err
+	return s.finishTrashedEntry(before, resolved, inspected.isDir, s.snapshot), nil
 }
 
 func (s *Service) inspectResolvedEntry(resolved string) (inspectedEntry, error) {
@@ -191,48 +269,6 @@ func moveToConfiguredTrash(source, trash string) error {
 	}
 }
 
-func (s *Service) SetFinderLabel(path string, label int) (Snapshot, error) {
-	resolved, _, err := s.entry(path)
-	if err != nil {
-		return Snapshot{}, err
-	}
-	if label < 0 || label > 7 {
-		return Snapshot{}, errors.New("Finder label must be between 0 and 7")
-	}
-	if err = writeFinderLabel(resolved, label); err != nil {
-		return Snapshot{}, err
-	}
-	return s.Open(s.root)
-}
-
-func (s *Service) SetFinderIcon(path, imagePath string) (Snapshot, error) {
-	resolved, info, err := s.entry(path)
-	if err != nil {
-		return Snapshot{}, err
-	}
-	if !info.IsDir() {
-		return Snapshot{}, errors.New("custom Finder icons can be set only on folders")
-	}
-	if err = writeFinderIcon(resolved, imagePath); err != nil {
-		return Snapshot{}, err
-	}
-	return s.Open(s.root)
-}
-
-func (s *Service) ResetFinderIcon(path string) (Snapshot, error) {
-	resolved, info, err := s.entry(path)
-	if err != nil {
-		return Snapshot{}, err
-	}
-	if !info.IsDir() {
-		return Snapshot{}, errors.New("custom Finder icons can be reset only on folders")
-	}
-	if err = resetFinderIcon(resolved); err != nil {
-		return Snapshot{}, err
-	}
-	return s.Open(s.root)
-}
-
 func (s *Service) entry(path string) (string, os.FileInfo, error) {
 	resolved, err := s.resolveWithinRoot(path)
 	if err != nil {
@@ -245,25 +281,13 @@ func (s *Service) entry(path string) (string, os.FileInfo, error) {
 	if err != nil {
 		return "", nil, entryRefusal(err, filepath.Base(resolved))
 	}
+	if err = s.validateWorkspaceRoot(); err != nil {
+		return "", nil, err
+	}
 	if !info.IsDir() && !isMarkdown(resolved) {
 		return "", nil, errors.New("only markdown files and folders are supported")
 	}
 	return resolved, info, nil
-}
-
-func (s *Service) moveResolved(source, destination string, isDir bool) (RenameResult, error) {
-	if source == destination {
-		snapshot, err := s.Open(s.root)
-		return RenameResult{Workspace: snapshot, OldPath: source, NewPath: destination, IsDir: isDir}, err
-	}
-	if err := renameNoReplace(source, destination); err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return RenameResult{}, errors.New("an item with that name already exists")
-		}
-		return RenameResult{}, err
-	}
-	snapshot, err := s.Open(s.root)
-	return RenameResult{Workspace: snapshot, OldPath: source, NewPath: destination, IsDir: isDir}, err
 }
 
 func validName(requested string) (string, error) {

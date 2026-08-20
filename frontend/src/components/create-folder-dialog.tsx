@@ -60,11 +60,11 @@ export function CreateFolderDialog({ open, parent, onOpenChange, onCreate }: Cre
             <DialogTitle>New folder</DialogTitle>
             <DialogDescription>
               {refusal
-                ? <span role="alert" className="text-destructive">{refusal}</span>
+                ? <span role="alert" className="block min-w-0 break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>
                 : "Create an ordinary folder in this workspace."}
             </DialogDescription>
           </DialogHeader>
-          <Input className="my-5" name="folder-name" aria-label="Folder name" autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="Folder name" />
+          <Input className="my-5 min-w-0" name="folder-name" aria-label="Folder name" autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="Folder name" />
           <DialogFooter>
             <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
             <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? "Creating…" : "Create"}</Button>

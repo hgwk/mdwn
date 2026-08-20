@@ -8,7 +8,7 @@ import type { WorkspaceEntry } from "@/types"
 interface RenameEntryDialogProps {
   entry: WorkspaceEntry | null
   onOpenChange: (open: boolean) => void
-  onRename: (path: string, name: string) => Promise<void>
+  onRename: (path: string, name: string, expectedIdentity: string) => Promise<void>
 }
 
 export function RenameEntryDialog({ entry, onOpenChange, onRename }: RenameEntryDialogProps) {
@@ -35,11 +35,13 @@ export function RenameEntryDialog({ entry, onOpenChange, onRename }: RenameEntry
     event.preventDefault()
     if (!entry || !name.trim() || submittingRef.current) return
     const request = ++requestGeneration.current
+    const path = entry.path
+    const expectedIdentity = entry.identity ?? ""
     submittingRef.current = true
     setSubmitting(true)
     try {
       setRefusal(null)
-      await onRename(entry.path, name.trim())
+      await onRename(path, name.trim(), expectedIdentity)
       if (requestGeneration.current !== request) return
       onOpenChange(false)
     } catch (cause) {
@@ -64,11 +66,11 @@ export function RenameEntryDialog({ entry, onOpenChange, onRename }: RenameEntry
             <DialogTitle>Rename {entry?.isDir ? "folder" : "document"}</DialogTitle>
             <DialogDescription>
               {refusal
-                ? <span role="alert" className="text-destructive">{refusal}</span>
+                ? <span role="alert" className="block min-w-0 break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>
                 : "The item stays in its current folder."}
             </DialogDescription>
           </DialogHeader>
-          <Input className="my-5" name="entry-name" aria-label={entry?.isDir ? "Folder name" : "Document name"} autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} />
+          <Input className="my-5 min-w-0" name="entry-name" aria-label={entry?.isDir ? "Folder name" : "Document name"} autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} />
           <DialogFooter>
             <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
             <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? "Renaming…" : "Rename"}</Button>
