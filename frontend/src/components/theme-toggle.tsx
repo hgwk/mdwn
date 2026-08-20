@@ -11,14 +11,25 @@ const actions: Record<ThemeMode, string> = {
   dark: "Follow the system theme",
 }
 
+// The icon says which mode you are in and the action says where a click goes, so
+// the two never say the same thing. A reader who cannot see the icon gets only
+// the accessible name, and this is the app's one theme control - so the name
+// carries both.
+const states: Record<ThemeMode, string> = {
+  system: "Following the system theme.",
+  light: "Light theme.",
+  dark: "Dark theme.",
+}
+
 export function ThemeToggle({ mode, onCycle }: { mode: ThemeMode; onCycle: () => void }) {
   const Icon = icons[mode]
+  const name = `${states[mode]} ${actions[mode]}.`
   return (
     <Tooltip>
-      <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={actions[mode]} onClick={onCycle} />}>
+      <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={name} onClick={onCycle} />}>
         <Icon className="size-3.5" />
       </TooltipTrigger>
-      <TooltipContent>{actions[mode]}</TooltipContent>
+      <TooltipContent>{name}</TooltipContent>
     </Tooltip>
   )
 }
