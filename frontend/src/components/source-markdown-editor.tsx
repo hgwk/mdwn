@@ -11,12 +11,14 @@ import { useEffect, useRef } from "react"
 interface SourceMarkdownEditorProps {
   content: string
   onChange: (content: string) => void
+  readOnly?: boolean
 }
 
-export function SourceMarkdownEditor({ content, onChange }: SourceMarkdownEditorProps) {
+export function SourceMarkdownEditor({ content, onChange, readOnly = false }: SourceMarkdownEditorProps) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const lineSeparator = useRef(new Compartment())
+  const interaction = useRef(new Compartment())
   const synchronizingExternalContent = useRef(false)
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
@@ -34,6 +36,10 @@ export function SourceMarkdownEditor({ content, onChange }: SourceMarkdownEditor
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
           EditorState.tabSize.of(2),
           lineSeparator.current.of(EditorState.lineSeparator.of(lineSeparatorOf(content))),
+          interaction.current.of([
+            EditorState.readOnly.of(readOnly),
+            EditorView.editable.of(!readOnly),
+          ]),
           EditorView.contentAttributes.of({ "aria-label": "Markdown source" }),
           EditorView.lineWrapping,
           EditorView.updateListener.of((update) => {
@@ -52,6 +58,17 @@ export function SourceMarkdownEditor({ content, onChange }: SourceMarkdownEditor
       view.current = null
     }
   }, [])
+
+  useEffect(() => {
+    const editor = view.current
+    if (!editor) return
+    editor.dispatch({
+      effects: interaction.current.reconfigure([
+        EditorState.readOnly.of(readOnly),
+        EditorView.editable.of(!readOnly),
+      ]),
+    })
+  }, [readOnly])
 
   useEffect(() => {
     const editor = view.current
@@ -120,4 +137,28 @@ const sourceTheme = EditorView.theme({
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "color-mix(in oklch, var(--foreground) 16%, transparent) !important" },
   ".cm-content:focus-visible": { outline: "1px solid color-mix(in oklch, var(--ring) 55%, transparent)", outlineOffset: "-1px" },
   "&.cm-focused": { outline: "none" },
+
+  // The search panel shipped in CodeMirror's own defaults, which follow nothing:
+  // in the dark theme it was a light grey strip with white, black-texted fields
+  // at the foot of a near-black window, and matches were highlighted in yellow -
+  // a chroma accent in an interface that keeps colour for failures. Same tokens
+  // as everything above, and square like the rest of the app.
+  ".cm-panels": { backgroundColor: "var(--sidebar)", color: "var(--foreground)", borderColor: "var(--border)" },
+  ".cm-panels-bottom": { borderTop: "1px solid var(--border)" },
+  ".cm-panel": { padding: "6px 8px", fontFamily: "var(--font-sans)", fontSize: "11px" },
+  ".cm-panel.cm-search label": { display: "inline-flex", alignItems: "center", gap: "4px", marginInlineStart: "8px" },
+  ".cm-textfield": {
+    backgroundColor: "var(--background)", color: "var(--foreground)",
+    border: "1px solid var(--border)", borderRadius: "0", padding: "3px 6px", fontSize: "11px",
+  },
+  ".cm-textfield:focus-visible": { outline: "1px solid color-mix(in oklch, var(--ring) 55%, transparent)", outlineOffset: "-1px" },
+  ".cm-textfield::placeholder": { color: "var(--muted-foreground)" },
+  ".cm-button": {
+    backgroundColor: "transparent", backgroundImage: "none", color: "var(--foreground)",
+    border: "1px solid var(--border)", borderRadius: "0", padding: "2px 8px", fontSize: "11px",
+  },
+  ".cm-button:hover": { backgroundColor: "color-mix(in oklch, var(--foreground) 6%, transparent)" },
+  ".cm-panel.cm-search [name=close]": { color: "var(--muted-foreground)", fontSize: "14px", padding: "0 6px" },
+  ".cm-searchMatch": { backgroundColor: "color-mix(in oklch, var(--foreground) 14%, transparent)", outline: "none" },
+  ".cm-searchMatch-selected": { backgroundColor: "color-mix(in oklch, var(--foreground) 28%, transparent)" },
 })
