@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react"
+
 import { Button } from "@/components/ui/button"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import type { WorkspaceEntry } from "@/types"
@@ -25,16 +27,35 @@ function subject(entry: WorkspaceEntry) {
 }
 
 export function TrashEntryDialog({ entry, onOpenChange, onTrash, displayName, recoverable }: TrashEntryDialogProps) {
+  const [refusal, setRefusal] = useState<string | null>(null)
+
+  useEffect(() => setRefusal(null), [entry])
+
+  // The workspace banner also carries this, but it sits behind the dimmed
+  // overlay: confirming a trash that cannot happen used to leave the prompt open
+  // saying nothing, so pressing the destructive button again looked inert.
+  const confirm = () => {
+    if (!entry) return
+    setRefusal(null)
+    void onTrash(entry.path)
+      .then(() => onOpenChange(false))
+      .catch((cause) => setRefusal(String(cause).replace(/^Error:\s*/, "")))
+  }
+
   return (
     <AlertDialog open={Boolean(entry)} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Move “{entry?.name}” to {displayName}?</AlertDialogTitle>
-          <AlertDialogDescription>{entry ? subject(entry) : "The document"} {recoverable ? `can be recovered from ${displayName}.` : "will be removed by the operating system."}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {refusal
+              ? <span role="alert" className="text-destructive">{refusal}</span>
+              : `${entry ? subject(entry) : "The document"} ${recoverable ? `can be recovered from ${displayName}.` : "will be removed by the operating system."}`}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel render={<Button variant="outline" />}>Cancel</AlertDialogCancel>
-          <AlertDialogAction render={<Button variant="destructive" />} onClick={() => { if (entry) void onTrash(entry.path).then(() => onOpenChange(false)).catch(() => undefined) }}>
+          <AlertDialogAction render={<Button variant="destructive" />} onClick={confirm}>
             Move to {displayName}
           </AlertDialogAction>
         </AlertDialogFooter>

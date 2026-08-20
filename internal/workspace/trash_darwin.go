@@ -24,7 +24,7 @@ char *mdwnMoveToTrash(const char *path) {
 import "C"
 
 import (
-	"fmt"
+	"errors"
 	"unsafe"
 )
 
@@ -36,7 +36,9 @@ func moveToSystemTrash(path string) error {
 		return nil
 	}
 	defer C.free(unsafe.Pointer(message))
-	return fmt.Errorf("move to macOS Trash: %s", C.GoString(message))
+	// AppKit already gives a full sentence naming the file, and the prompt
+	// above it already says what was being moved where.
+	return errors.New(C.GoString(message))
 }
 
 func systemTrashSupport() TrashSupport {

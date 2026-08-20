@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { TrashEntryDialog } from "@/components/trash-entry-dialog"
 import type { WorkspaceEntry } from "@/types"
@@ -41,5 +41,45 @@ describe("TrashEntryDialog", () => {
     show(folder([]))
 
     expect(screen.getByText(/^The folder can be recovered/i)).toBeTruthy()
+  })
+})
+
+/** Same shape as the name dialogs: confirming a trash that cannot happen left
+    this prompt open with its reason only in the workspace banner, behind the
+    dimmed overlay. Pressing the destructive button again did the same nothing. */
+describe("a trash that is refused", () => {
+  afterEach(cleanup)
+
+  it("says in the prompt why nothing was moved", async () => {
+    render(
+      <TrashEntryDialog
+        entry={file("stuck.md")}
+        onOpenChange={() => {}}
+        onTrash={() => Promise.reject(new Error("“stuck.md” couldn’t be moved to the trash"))}
+        displayName="Trash"
+        recoverable
+      />,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: /Move to Trash/i }))
+
+    await waitFor(() => expect(screen.getByText(/couldn’t be moved to the trash/i)).toBeTruthy())
+  })
+
+  it("still closes when the trash succeeds", async () => {
+    const onOpenChange = vi.fn()
+    render(
+      <TrashEntryDialog
+        entry={file("gone.md")}
+        onOpenChange={onOpenChange}
+        onTrash={() => Promise.resolve()}
+        displayName="Trash"
+        recoverable
+      />,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: /Move to Trash/i }))
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
 })

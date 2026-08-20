@@ -22,14 +22,22 @@ func entryRefusal(err error, name string) error {
 	case errors.Is(err, os.ErrPermission):
 		return fmt.Errorf("%q cannot be created here", name)
 	}
-	// Anything else still has to name the item and must not carry a path.
-	// os.PathError prints the absolute path it tried, so keep only its cause -
-	// that is the part which says what actually went wrong.
+	return fmt.Errorf("%q could not be used: %w", name, bareCause(err))
+}
+
+// bareCause drops the paths a filesystem error prints and keeps the part that
+// says what went wrong. os.PathError carries one absolute path and os.LinkError
+// carries two, and neither may reach the reader.
+func bareCause(err error) error {
+	var linkError *os.LinkError
+	if errors.As(err, &linkError) {
+		return linkError.Err
+	}
 	var pathError *os.PathError
 	if errors.As(err, &pathError) {
-		return fmt.Errorf("%q could not be used: %w", name, pathError.Err)
+		return pathError.Err
 	}
-	return fmt.Errorf("%q could not be used: %w", name, err)
+	return err
 }
 
 func (s *Service) Duplicate(path string) (Document, error) {
@@ -187,7 +195,7 @@ func moveToConfiguredTrash(source, trash string) error {
 			continue
 		}
 		if err != nil {
-			return fmt.Errorf("move to configured Trash: %w", err)
+			return fmt.Errorf("%q could not be moved to Trash: %w", name, bareCause(err))
 		}
 		return nil
 	}

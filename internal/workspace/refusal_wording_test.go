@@ -56,3 +56,33 @@ func TestRefusalsNameTheItemAndCarryNoPath(t *testing.T) {
 		}
 	}
 }
+
+// The configured Trash is the fallback for platforms without a system one, so
+// it never runs on macOS - but it wrapped renameNoReplace's error with %w, and
+// that error is an *os.LinkError carrying both absolute paths. A refusal there
+// has to hold to the same rule as every other one.
+func TestConfiguredTrashRefusalCarriesNoPath(t *testing.T) {
+	root := resolvedTempDir(t)
+	source := filepath.Join(root, "note.md")
+	if err := os.WriteFile(source, []byte("# note\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A Trash directory that exists but cannot be written to makes the rename
+	// fail after the availability check has passed.
+	trash := filepath.Join(root, "trash")
+	if err := os.Mkdir(trash, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(trash, 0o700) })
+
+	err := moveToConfiguredTrash(source, trash)
+	if err == nil {
+		t.Fatal("moved into a Trash that cannot be written to")
+	}
+	if strings.Contains(err.Error(), root) {
+		t.Fatalf("refusal carries the absolute path: %v", err)
+	}
+	if !strings.Contains(err.Error(), "note.md") {
+		t.Fatalf("refusal does not name the document: %v", err)
+	}
+}
