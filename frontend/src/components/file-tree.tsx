@@ -24,6 +24,11 @@ interface FileTreeProps {
   ariaLabel?: string
   grow?: boolean
   depth?: number
+  /** Starring one folder doubled the sidebar - 2002 rows became 4003 in the
+      running app - because this section drew the starred folder's whole subtree
+      while the workspace tree below already had it expanded. Collapsed costs no
+      capability: the folder is still there to open. */
+  collapsed?: boolean
 }
 
 const rowBase = "group relative flex h-8 w-full items-center transition-colors focus-within:z-10 hover:bg-sidebar-accent"
@@ -63,7 +68,7 @@ export function FileTree(props: FileTreeProps) {
       className={cn("min-h-0 overflow-y-auto py-2", grow && "flex-1")}
       aria-label={ariaLabel}
       onDragOver={rootDropPath ? (event) => event.preventDefault() : undefined}
-      onDrop={rootDropPath ? (event) => void dropEntry(event, rootDropPath, onMove) : undefined}
+      onDrop={rootDropPath ? (event) => dropEntry(event, rootDropPath, onMove) : undefined}
     >
       {content}
     </nav>
@@ -90,15 +95,15 @@ function FileRow({ entry, active, favorite, depth, ...actions }: RowActions & { 
 
 const MemoFileRow = memo(FileRow)
 
-function Directory({ entry, activePath, favoritePaths, depth, ...actions }: FileTreeProps & { entry: WorkspaceEntry; depth: number }) {
-  const [open, setOpen] = useState(true)
+function Directory({ entry, activePath, favoritePaths, depth, collapsed, ...actions }: FileTreeProps & { entry: WorkspaceEntry; depth: number }) {
+  const [open, setOpen] = useState(!collapsed)
   const [dropActive, setDropActive] = useState(false)
   const favorite = favoritePaths.has(entry.path)
   const color = finderLabelColor(entry.label)
   return (
     <div>
       <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
-        <div className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable onDragStart={(event) => startDrag(event, entry.path)} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); void dropEntry(event, entry.path, actions.onMove) }}>
+        <div className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable onDragStart={(event) => startDrag(event, entry.path)} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); dropEntry(event, entry.path, actions.onMove) }}>
           {entry.label > 0 && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: color }} />}
           <button type="button" aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); actions.onRename(entry) }}>
             <ChevronRight className={cn("size-3 shrink-0 transition-transform duration-150", open && "rotate-90")} />
@@ -108,7 +113,7 @@ function Directory({ entry, activePath, favoritePaths, depth, ...actions }: File
           </button>
         </div>
       </EntryContextMenu>
-      {open && entry.children && <FileTree {...actions} entries={entry.children} activePath={activePath} favoritePaths={favoritePaths} depth={depth + 1} />}
+      {open && entry.children && <FileTree {...actions} entries={entry.children} activePath={activePath} favoritePaths={favoritePaths} depth={depth + 1} collapsed={collapsed} />}
     </div>
   )
 }
@@ -144,9 +149,11 @@ function startDrag(event: React.DragEvent, path: string) {
   event.dataTransfer.setData("application/x-mdwn-path", path)
 }
 
-async function dropEntry(event: React.DragEvent, target: string, onMove: (path: string, targetFolder: string) => Promise<void>) {
+function dropEntry(event: React.DragEvent, target: string, onMove: (path: string, targetFolder: string) => Promise<void>) {
   event.preventDefault()
   event.stopPropagation()
   const path = event.dataTransfer.getData("application/x-mdwn-path")
-  if (path && path !== target) await onMove(path, target)
+  // The workspace action records its user-facing refusal before rejecting.
+  // Contain that rejection at the fire-and-forget DOM event boundary.
+  if (path && path !== target) void onMove(path, target).catch(() => {})
 }

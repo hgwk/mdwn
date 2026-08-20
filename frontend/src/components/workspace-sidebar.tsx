@@ -79,7 +79,7 @@ export function WorkspaceSidebar({
       <div className="flex min-h-0 flex-1 flex-col">
         <SectionLabel>Favorites</SectionLabel>
         {favorites.length > 0 ? (
-          <FileTree entries={favorites} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onTrash={onTrash} onMove={onMove} onSetLabel={onSetLabel} onChooseIcon={onChooseIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} ariaLabel="Favorite documents and folders" />
+          <FileTree entries={favorites} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onTrash={onTrash} onMove={onMove} onSetLabel={onSetLabel} onChooseIcon={onChooseIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} ariaLabel="Favorite documents and folders" collapsed />
         ) : (
           <p className="px-4 pb-4 leading-5 text-muted-foreground">Star a document or folder to keep it here.</p>
         )}
