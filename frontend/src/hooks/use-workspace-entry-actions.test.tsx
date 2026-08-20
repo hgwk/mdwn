@@ -77,4 +77,25 @@ describe("entry action serialization", () => {
     expect(view.result.current.documents[0]?.path).toBe(renamedPath)
     expect(view.result.current.actionError).toMatch(/was renamed.*could not be saved/i)
   })
+
+  /** The two pre-flight refusals were the only ones in the app that read like
+      log lines: "open documents could not be saved before move", lowercase and
+      naming nothing, next to siblings like "“locked.md” could not be saved, so
+      it was not duplicated." Reproduced in the running app by dragging a
+      read-only document with an unsaved edit: the move was correctly refused,
+      and this was the second line the reader got. */
+  it.each([
+    ["move", (view: Awaited<ReturnType<typeof showDocument>>) => view.result.current.moveEntry("/w/folder", "/w/target"), /it was not moved/],
+    ["rename", (view: Awaited<ReturnType<typeof showDocument>>) => view.result.current.renameEntry("/w/folder", "renamed"), /it was not renamed/],
+  ])("names the document that blocked a %s", async (_label, run, expected) => {
+    const view = await showDocument()
+    bindings.SaveDocument.mockRejectedValue(new Error(`"${nested.name}" is read-only`))
+    act(() => view.result.current.updateDocument(nested.path, "an edit that cannot be saved"))
+
+    await act(async () => { await run(view).catch(() => undefined) })
+
+    await waitFor(() => expect(view.result.current.actionError).toMatch(expected))
+    expect(view.result.current.actionError).toContain(nested.name)
+    expect(view.result.current.actionError).not.toMatch(/open documents/)
+  })
 })

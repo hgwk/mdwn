@@ -22,6 +22,17 @@ interface EntryActionOptions {
 
 const wasDismissed = (cause: unknown) => String(cause).includes("selection cancelled")
 
+/** The pre-flight refusals were the only ones in this app that read like log
+    lines - "open documents could not be saved before move", naming nothing -
+    beside siblings like "“locked.md” could not be saved, so it was not
+    duplicated." The offender is whichever matching document is still dirty
+    after the settle attempt. */
+function blockedBy(names: string[], action: string): string {
+  if (names.length === 0) return `A document could not be saved, so nothing was ${action}.`
+  if (names.length === 1) return `“${names[0]}” could not be saved, so it was not ${action}.`
+  return `${names.map((name) => `“${name}”`).join(", ")} could not be saved, so nothing was ${action}.`
+}
+
 export function useWorkspaceEntryActions(options: EntryActionOptions) {
   const {
     sessions, snapshotRef, setSnapshot, setActivePath, setOperationError, runWorkspaceOperation,
@@ -71,7 +82,10 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
     let resume = () => {}
     try {
       const matches = (document: { path: string }) => isSameOrDescendant(document.path, path)
-      if (!(await sessions.settleMatching(matches))) throw new Error("open documents could not be saved before rename")
+      if (!(await sessions.settleMatching(matches))) {
+        const blocking = sessions.documentsRef.current.filter(matches).filter((entry) => entry.dirty).map((entry) => pathName(entry.path))
+        throw new Error(blockedBy(blocking, "renamed"))
+      }
       resume = await sessions.suspendAndWaitForSaves(sessions.documentsRef.current.filter(matches).map((document) => document.path))
       const result = await RenameEntry(path, name)
       applyPathChange(result)
@@ -100,7 +114,10 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
     let resume = () => {}
     try {
       const matches = (document: { path: string }) => isSameOrDescendant(document.path, path)
-      if (!(await sessions.settleMatching(matches))) throw new Error("open documents could not be saved before move")
+      if (!(await sessions.settleMatching(matches))) {
+        const blocking = sessions.documentsRef.current.filter(matches).filter((entry) => entry.dirty).map((entry) => pathName(entry.path))
+        throw new Error(blockedBy(blocking, "moved"))
+      }
       resume = await sessions.suspendAndWaitForSaves(sessions.documentsRef.current.filter(matches).map((document) => document.path))
       const result = await MoveEntry(path, targetFolder)
       applyPathChange(result)
