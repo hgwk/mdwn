@@ -30,7 +30,12 @@
 .milkdown-editor .ProseMirror code { padding: 0.15em 0.35em; background: var(--muted); font-family: var(--font-mono); font-size: 0.875em; }
 .milkdown-editor .ProseMirror pre { overflow-x: auto; padding: 1rem; background: var(--muted); font-family: var(--font-mono); font-size: 0.875rem; }
 .milkdown-editor .ProseMirror pre code { padding: 0; background: transparent; }
-.milkdown-editor .ProseMirror table { display: table; width: 100%; margin: 1rem 0; border-collapse: collapse; table-layout: auto; font-size: 0.9rem; }
+/* A wide table used to spill out of the text column: it was laid out as a table
+   with overflow visible, so a fourteen column table measured 1121px inside a
+   736px column and the whole preview scrolled sideways - every paragraph shifting
+   with it, to read a table. Sized to its content, capped at the column, and made
+   its own scroll box, so only the table moves and the text never does. */
+.milkdown-editor .ProseMirror table { display: block; width: max-content; max-width: 100%; overflow-x: auto; margin: 1rem 0; border-collapse: collapse; font-size: 0.9rem; }
 .milkdown-editor .ProseMirror th, .milkdown-editor .ProseMirror td { min-width: 5rem; padding: 0.5rem 0.7rem; border: 1px solid var(--border); vertical-align: top; }
 .milkdown-editor .ProseMirror th { background: var(--muted); font-weight: 600; text-align: left; }
 .milkdown-editor .ProseMirror .selectedCell::after { background: color-mix(in oklch, var(--foreground) 10%, transparent); }
