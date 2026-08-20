@@ -15,7 +15,12 @@ export function DocumentPath({ workspacePath, documentPath }: { workspacePath: s
 
   return (
     <div title={documentPath} className="flex min-w-0 items-center text-[11px] text-muted-foreground">
-      <span className="sr-only">Open document location: {fullSegments.join(" / ")}</span>
+      {/* The breadcrumb above is decoration for the eye, so this is the only text
+          a screen reader gets here. It used to read "Open document location: …",
+          which invited an action this surface does not have and never had - there
+          is nothing in this footer to open it with, as the note above says. It
+          states where the document is instead. */}
+      <span className="sr-only">Document location: {fullSegments.join(" / ")}</span>
       <span aria-hidden className="flex min-w-0 items-center gap-1">
         {segments.map((segment, index) => (
           // Segment names repeat across a tree, so the index is part of the key.
