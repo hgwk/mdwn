@@ -15,6 +15,7 @@ type saveSource struct {
 	content     []byte
 	metadataKey string
 	readOnly    bool
+	identity    string
 }
 
 // How long a save waits for another program to let go of the file. Long enough
@@ -22,7 +23,7 @@ type saveSource struct {
 // interface does not appear to hang.
 const lockWait = time.Second
 
-func (s *Service) Save(path, content, expectedVersion string) (document Document, err error) {
+func (s *Service) Save(path, content, expectedVersion, expectedIdentity string) (document Document, err error) {
 	resolved, err := s.resolveMarkdown(path)
 	if err != nil {
 		return Document{}, err
@@ -49,6 +50,9 @@ func (s *Service) Save(path, content, expectedVersion string) (document Document
 		if expectedVersion == "" {
 			return Document{}, ErrRecreated
 		}
+		if err = s.preflightSaveIdentity(resolved, expectedIdentity, source); err != nil {
+			return Document{}, err
+		}
 		if err = lockForSave(source.file); err != nil {
 			return Document{}, err
 		}
@@ -59,8 +63,10 @@ func (s *Service) Save(path, content, expectedVersion string) (document Document
 		if source.readOnly {
 			return Document{}, ErrReadOnly
 		}
-	} else if expectedVersion != "" {
-		return Document{}, ErrMissing
+	} else {
+		if expectedVersion != "" || expectedIdentity != "" {
+			return Document{}, ErrMissing
+		}
 	}
 	candidate, candidateName, err := writeSaveCandidate(directory, content, source)
 	if err != nil {
@@ -91,7 +97,51 @@ func (s *Service) Save(path, content, expectedVersion string) (document Document
 	if err = directory.sync(); err != nil {
 		return Document{}, err
 	}
-	return documentFrom(resolved, []byte(content)), nil
+	if s.afterSaveCommit != nil {
+		s.afterSaveCommit()
+	}
+	updated, err := validateCommittedSave(directory, base, candidateInfo, content)
+	if err != nil {
+		return Document{}, err
+	}
+	previousIdentity := ""
+	if source != nil {
+		previousIdentity = source.identity
+	}
+	s.recordIdentityChange(resolved, previousIdentity, updated.identity)
+	document = documentFrom(resolved, []byte(content))
+	document.Identity = updated.identity
+	return document, nil
+}
+
+func (s *Service) preflightSaveIdentity(
+	resolved, expectedIdentity string, source *saveSource,
+) error {
+	if source.identity == "" && source.readOnly {
+		return ErrReadOnly
+	}
+	if !s.expectedIdentityMatches(resolved, expectedIdentity, source.identity) {
+		return ErrConflict
+	}
+	return nil
+}
+
+func validateCommittedSave(
+	directory *saveDirectory, name string, candidateInfo os.FileInfo, expectedContent string,
+) (inspectedEntry, error) {
+	current, err := openSaveSource(directory, name)
+	if err != nil {
+		return inspectedEntry{}, ErrConflict
+	}
+	defer current.file.Close()
+	if !os.SameFile(candidateInfo, current.info) || string(current.content) != expectedContent ||
+		current.identity == "" {
+		return inspectedEntry{}, ErrConflict
+	}
+	// Another same-authority process can still replace the path after this exact
+	// candidate/content check and before the result crosses the bridge. The next
+	// identity-checked save or mutation will reject it.
+	return inspectedEntry{identity: current.identity}, nil
 }
 
 func openSaveSource(directory *saveDirectory, name string) (*saveSource, error) {
@@ -114,15 +164,22 @@ func openSaveSource(directory *saveDirectory, name string) (*saveSource, error) 
 		file.Close()
 		return nil, err
 	}
+	inspected, identityErr := inspectOpenFile(file, false)
+	if identityErr != nil {
+		inspected = inspectedEntry{}
+	}
 	return &saveSource{
 		file: file, info: info, content: content, metadataKey: metadataKey,
-		readOnly: documentIsReadOnly(directory, name, file, info),
+		readOnly: documentIsReadOnly(directory, name, file, info), identity: inspected.identity,
 	}, nil
 }
 
 func writeSaveCandidate(directory *saveDirectory, content string, source *saveSource) (*os.File, string, error) {
 	file, name, err := directory.createCandidate(source != nil)
 	if err != nil {
+		if errors.Is(err, errMutationApplied) && name != "" {
+			_ = directory.remove(name)
+		}
 		return nil, "", err
 	}
 	ok := false
@@ -175,17 +232,22 @@ func sanitizedSaveError(err error, resolved string) error {
 	// MDWN's absolute paths stay private, but the document has to be named: the
 	// banner can be showing a failure that belongs to a document other than the
 	// one on screen.
-	name := filepath.Base(resolved)
+	// The same rule as entryRefusal: a 200 character base name made this
+	// message a wall of text in the banner the reader sees most often.
+	name := shortName(filepath.Base(resolved))
 	if errors.Is(err, errSaveRollback) {
 		return fmt.Errorf("%q could not be restored after a failed save; recovery files were preserved in the same folder: %w",
 			name, errSaveRollback)
 	}
-	// The workspace going away is not a fact about this document, and
-	// workspaceRefusal has already named the folder that is gone. The fallback
-	// below would replace that with "cannot be written here", blaming the
-	// document for a location that no longer exists.
-	if errors.Is(err, ErrWorkspaceMissing) {
-		return err
+	// Location failures are already basename-only and typed. Preserve them so
+	// the caller can distinguish a missing parent, an unavailable workspace and
+	// a different directory that appeared at the workspace path.
+	for _, location := range []error{
+		ErrParentMissing, ErrWorkspaceMissing, ErrWorkspaceUnavailable, ErrWorkspaceReplaced,
+	} {
+		if errors.Is(err, location) {
+			return err
+		}
 	}
 	for _, sentinel := range []error{ErrRecreated, ErrConflict, ErrMissing, ErrReadOnly, ErrLocked} {
 		if errors.Is(err, sentinel) {

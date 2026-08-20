@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { shortenName } from "@/lib/display-name"
+import { shortenName, shortenPath } from "@/lib/display-name"
 
 /** A name shown back to the reader is their own text and has no length. In the
     running app a 240 character name made the trash prompt's title run 1515px past
@@ -29,5 +29,33 @@ describe("shortenName", () => {
 
   it("handles an empty name without inventing one", () => {
     expect(shortenName("")).toBe("")
+  })
+})
+
+/** A document's name is a workspace-relative path now, so the identifying part is
+    the end. Measured in the running app: a document 120/120/200 characters deep
+    made the read-only banner 515 characters over four lines, pushing the editor
+    down 77px. Keeping the head would have thrown away the file name. */
+describe("shortenPath", () => {
+  it("leaves an ordinary path alone", () => {
+    expect(shortenPath("notes/daily.md")).toBe("notes/daily.md")
+  })
+
+  it("keeps the end of a path too long to show", () => {
+    const long = "f".repeat(120) + "/" + "g".repeat(120) + "/" + "d".repeat(200) + ".md"
+    const shortened = shortenPath(long)
+    expect([...shortened].length).toBeLessThanOrEqual(52)
+    expect(shortened.startsWith("…")).toBe(true)
+    expect(shortened.endsWith(".md")).toBe(true)
+  })
+
+  it("counts characters, not bytes", () => {
+    const shortened = shortenPath("상시운영/" + "가".repeat(200) + ".md")
+    expect([...shortened].length).toBeLessThanOrEqual(52)
+    expect(shortened.endsWith(".md")).toBe(true)
+  })
+
+  it("handles an empty path without inventing one", () => {
+    expect(shortenPath("")).toBe("")
   })
 })

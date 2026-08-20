@@ -11,3 +11,13 @@ export function shortenName(name: string): string {
   if (glyphs.length <= limit) return name
   return glyphs.slice(0, limit).join("") + "…"
 }
+
+/** A document's name is a workspace-relative path, so the identifying part is the
+    end: a document 120/120/200 characters deep made the read-only banner 515
+    characters over four lines in the running app, and shortening from the front
+    would have thrown away the file name. */
+export function shortenPath(path: string): string {
+  const glyphs = [...path]
+  if (glyphs.length <= limit) return path
+  return "…" + glyphs.slice(glyphs.length - limit).join("")
+}

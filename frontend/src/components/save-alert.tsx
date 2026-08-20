@@ -1,6 +1,7 @@
 import { X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { shortenPath } from "@/lib/display-name"
 import {
   isRetryableDocumentSaveIssue,
   type DocumentSaveIssue,
@@ -55,13 +56,18 @@ export function SaveAlert({
       <div role="status" className="flex shrink-0 items-center gap-3 border-b bg-muted px-4 py-2 text-[11px] leading-5 text-muted-foreground">
         <span aria-hidden className="size-1.5 shrink-0 bg-muted-foreground" />
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          “{readOnlyName}” cannot be saved: the document or its folder is read-only.
+          “{shortenPath(readOnlyName ?? "")}” cannot be saved: the document or its folder is read-only.
         </span>
       </div>
     )
   }
 
-  const label = issue ? issueLabel || pathName(issue.path) : null
+  // A document's name is a workspace-relative path, so this is unbounded: a
+  // document 120/120/200 characters deep made this banner 531 characters over
+  // five lines, pushing the editor down 97px. Shortened from the front, because
+  // the file name at the end is what identifies it.
+  const fullLabel = issue ? issueLabel || pathName(issue.path) : null
+  const label = fullLabel === null ? null : shortenPath(fullLabel)
   const actionDetail = actionError ? cleanError(actionError) : null
   const showActionDetail = issue && actionDetail
     && actionDetail !== issue.message
@@ -113,7 +119,7 @@ export function SaveAlert({
         </Button>
       )}
       </div>
-      {issue && busy && <span role="status" aria-live="polite" className="sr-only">Working on {label}.</span>}
+      {issue && busy && <span role="status" aria-live="polite" className="sr-only">Working on {fullLabel}.</span>}
     </>
   )
 }
