@@ -20,8 +20,8 @@ export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent 
           it is a region declaring --wails-draggable: drag. The app header is that
           region, and it only exists once a workspace is open, which left the very
           first window a reader sees unable to be moved or double-click zoomed.
-          Overlaid rather than laid out, so the centred content stays centred, and
-          at the header's height so the traffic lights have their usual strip. */}
+          Overlaid rather than laid out, so it does not shift the content, and at
+          the header's height so the traffic lights have their usual strip. */}
       <div aria-hidden className="drag-region absolute inset-x-0 top-0 h-13" />
       {/* Top-left rather than centred: the spine on this block then reads as
           the window's own left edge. It starts below the strip so it never
@@ -33,14 +33,14 @@ export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent 
             Open a folder to edit the Markdown documents inside it. The text on disk stays the only copy.
           </p>
         </div>
-        <div className="mt-7 flex items-center gap-3">
+        <div className="mt-7 flex flex-wrap items-center gap-3">
           <Button onClick={() => void onOpen()} disabled={busy}>
             <FolderOpen />
             {busy ? "Opening…" : "Open folder"}
           </Button>
           {recentName && onRetryRecent && (
-            <Button variant="outline" onClick={() => void onRetryRecent()} disabled={busy}>
-              Retry {recentName}
+            <Button variant="outline" className="min-w-0 max-w-full" onClick={() => void onRetryRecent()} disabled={busy}>
+              <span className="truncate">Retry {recentName}</span>
             </Button>
           )}
           <span className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
@@ -50,7 +50,7 @@ export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent 
         {error && (
           <p role="alert" className="mt-5 flex items-start gap-2 text-xs leading-5 text-destructive">
             <span aria-hidden className="mt-1.5 size-1.5 shrink-0 bg-destructive" />
-            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{error}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{error}</span>
           </p>
         )}
       </section>

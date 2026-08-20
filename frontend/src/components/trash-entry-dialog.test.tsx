@@ -146,4 +146,24 @@ describe("a trash that is refused", () => {
     await act(async () => { second.resolve(); await second.promise })
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledOnce())
   })
+
+  /** Measured in the running app on a 240 character name: the title ran 1515px
+      past the dialog and off the window, and neither Cancel nor Move to Trash was
+      on screen - "0 of 2" buttons visible. The prompt has to stay inside itself. */
+  it("shortens a name too long for its own title", () => {
+    render(
+      <TrashEntryDialog
+        target={target(file("a".repeat(240) + ".md"))}
+        onOpenChange={() => {}}
+        onTrash={async () => {}}
+        displayName="Trash"
+        recoverable
+      />,
+    )
+
+    const title = screen.getByRole("heading")
+    expect(title.textContent!.length).toBeLessThan(80)
+    expect(title.textContent).toContain("…")
+    expect(title.textContent).toMatch(/to Trash\?$/)
+  })
 })

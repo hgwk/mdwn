@@ -1,124 +1,119 @@
 import { X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import type { Conflict } from "@/hooks/use-workspace"
+import {
+  isRetryableDocumentSaveIssue,
+  type DocumentSaveIssue,
+} from "@/lib/document-save-issue"
+import { pathName } from "@/lib/remap-path"
 
 interface SaveAlertProps {
-  error: string | null
-  /** Why a requested action did not happen. A failing save already owns the
-      banner, so a refusal that follows from it would otherwise be invisible. */
+  issue: DocumentSaveIssue | null
+  issueLabel?: string | null
   actionError?: string | null
-  conflict: Conflict | null
-  missingPath: string | null
   readOnlyName?: string | null
   busy?: boolean
-  onResolve: (choice: "keepMine" | "useDisk") => void
-  onRestore: () => void
-  onDismiss: () => void
+  onResolve: (path: string, choice: "keepMine" | "useDisk") => void
+  onRestore: (path: string) => void
+  onRetry: (path: string) => void
+  onDismiss: (issuePath: string | null) => void
 }
 
-/** A failed save used to leave nothing on screen but the word "Save failed".
-    This says what happened and, when the file moved under us, offers the two
-    ways out instead of leaving the edit stranded in memory. */
-export function SaveAlert({ error, actionError, conflict, missingPath, readOnlyName, busy = false, onResolve, onRestore, onDismiss }: SaveAlertProps) {
-  if (!error && !actionError && !conflict && !missingPath && !readOnlyName) return null
-  const detailLines = (suppress: RegExp) => [...new Set([error, actionError]
-    .filter((value): value is string => Boolean(value))
-    .map((value) => value.replace(/^Error:\s*/, ""))
-    .filter((value) => !suppress.test(value)))]
-  // A save reaches its document through the folder it lives in, so a folder that
-  // has gone stops it just as a vanished file does - and the reader is in the
-  // same position either way, holding the only copy of their edit. This used to
-  // be the bare refusal with nothing but Dismiss, while the vanished-file case
-  // right beside it said so and offered to write the text out again. Verified in
-  // the app: once the folder is back the next keystroke turns this into that
-  // offer, so naming the folder is all the reader needs.
-  const goneFolder = /"([^"]+)" is no longer in this workspace/.exec(error ?? "")?.[1] ?? null
-  // The workspace itself, rather than a folder inside it - a renamed folder or an
-  // unplugged drive. This phrase only ever went to the startup reopen, which
-  // forgets the workspace without showing anything, so it was never written as a
-  // sentence for a reader.
-  const goneWorkspace = /workspace folder is missing:\s*(.+)$/.exec(error ?? "")?.[1]?.trim() ?? null
-  const refusal = actionError && actionError !== error ? actionError : null
-  // Whichever failure there is leads, and a second sentence only appears when
-  // both a cause and a refusal that followed from it are present.
-  const leading = error ?? refusal
-  const following = error && refusal ? refusal : null
+const cleanError = (value: string) => value.replace(/^Error:\s*/, "").trim()
 
-  // Nothing has gone wrong yet - this is a standing note, so it does not wear
-  // the destructive marker a failure does. A real failure outranks it.
-  if (!leading && !conflict && !missingPath) {
+function IssueText({ issue, label }: { issue: DocumentSaveIssue; label: string }) {
+  const location = issue.locationName ? `“${issue.locationName}”` : null
+  switch (issue.kind) {
+    case "conflict":
+      return <>“{label}” changed on disk since you opened it. Saving now would overwrite the other change.</>
+    case "missing":
+      return <>“{label}” is no longer on disk. Your edit is the only copy left.</>
+    case "workspace-unavailable":
+      return <>“{label}” cannot be saved because {location ? <>workspace folder {location}</> : "the workspace folder"} is unavailable. Your edit is still held in MDWN. {issue.detail?.toLowerCase().includes("permission denied") ? "Restore access to the folder, then retry." : "Reconnect or put the folder back, then retry."}</>
+    case "workspace-missing":
+      return <>“{label}” cannot be saved because {location ? <>workspace location {location}</> : "the workspace location"} is no longer a folder. Your edit is still held in MDWN. Restore the original workspace folder, then retry.</>
+    case "parent-missing":
+      return <>“{label}” cannot be saved because {location ? <>its parent folder {location} is missing</> : "a parent folder is missing"}. Your edit is still held in MDWN. Recreate the folder, then retry.</>
+    case "workspace-replaced":
+      return <>“{label}” cannot be saved because {location ? <>workspace folder {location}</> : "the workspace folder"} was replaced. Your edit is still held in MDWN. Put the original workspace folder back, then retry.</>
+    case "read-only":
+      return <>“{label}” cannot be saved: the document or its folder is read-only.</>
+    case "locked":
+      return <>“{label}” cannot be saved because it is open in another program. Close it there, then retry.</>
+    default:
+      return <>“{label}” could not be saved.</>
+  }
+}
+
+export function SaveAlert({
+  issue, issueLabel, actionError, readOnlyName, busy = false,
+  onResolve, onRestore, onRetry, onDismiss,
+}: SaveAlertProps) {
+  if (!issue && !actionError && !readOnlyName) return null
+  if (!issue && !actionError) {
     return (
       <div role="status" className="flex shrink-0 items-center gap-3 border-b bg-muted px-4 py-2 text-[11px] leading-5 text-muted-foreground">
         <span aria-hidden className="size-1.5 shrink-0 bg-muted-foreground" />
-        <span className="min-w-0 flex-1">
-          {/* Two things stop a save: a read-only document, and a folder that
-              takes no new entries - the rename needs a temporary file beside the
-              document. Naming only the file was untrue for the second. */}
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           “{readOnlyName}” cannot be saved: the document or its folder is read-only.
         </span>
       </div>
     )
   }
 
+  const label = issue ? issueLabel || pathName(issue.path) : null
+  const actionDetail = actionError ? cleanError(actionError) : null
+  const showActionDetail = issue && actionDetail
+    && actionDetail !== issue.message
+    && actionDetail !== issue.detail
+
   return (
-    <div
+    <>
+      <div
       role="alert"
+      aria-busy={issue && busy ? true : undefined}
       className="flex shrink-0 items-center gap-3 border-b bg-muted px-4 py-2 text-[11px] leading-5"
     >
       <span aria-hidden className="size-1.5 shrink-0 bg-destructive" />
-      {missingPath ? (
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" title={issue?.path}>
+        {issue && label ? <IssueText issue={issue} label={label} /> : actionDetail}
+        {issue?.detail && <span className="block text-muted-foreground">{issue.detail}</span>}
+        {issue?.kind === "generic" && issue.message !== `“${label}” could not be saved.` && (
+          <span className="block text-muted-foreground">{issue.message}</span>
+        )}
+        {showActionDetail && <span className="block text-muted-foreground">{actionDetail}</span>}
+      </span>
+      {issue?.kind === "missing" ? (
+        <Button size="xs" variant="outline" disabled={busy} onClick={() => onRestore(issue.path)}>
+          {busy ? "Checking…" : "Save it again"}
+        </Button>
+      ) : issue && isRetryableDocumentSaveIssue(issue.kind) ? (
         <>
-          <span className="min-w-0 flex-1">
-            This file is no longer on disk. Your edit is the only copy left.
-            {detailLines(/^"[^"]+" is no longer on disk$/i).map((detail) => <span key={detail} className="block text-muted-foreground">{detail}</span>)}
-          </span>
-          <Button size="xs" variant="outline" disabled={busy} onClick={onRestore}>
-            {busy ? "Checking…" : "Save it again"}
+          <Button size="xs" variant="outline" disabled={busy} onClick={() => onRetry(issue.path)}>
+            {busy ? "Retrying…" : "Retry save"}
           </Button>
-        </>
-      ) : goneWorkspace ? (
-        <>
-          <span className="min-w-0 flex-1">
-            The workspace folder “{goneWorkspace}” is no longer where MDWN left it. Your edit is the only copy left — put the folder back to save it.
-          </span>
-          <Button size="icon-xs" variant="ghost" aria-label="Dismiss" onClick={onDismiss}>
+          <Button size="icon-xs" variant="ghost" aria-label="Dismiss" disabled={busy} onClick={() => onDismiss(issue.path)}>
             <X />
           </Button>
         </>
-      ) : goneFolder ? (
+      ) : issue?.kind === "conflict" && issue.diskVersion && issue.diskIdentity ? (
         <>
-          <span className="min-w-0 flex-1">
-            The folder “{goneFolder}” is no longer in this workspace. Your edit is the only copy left — recreate the folder to save it.
-          </span>
-          <Button size="icon-xs" variant="ghost" aria-label="Dismiss" onClick={onDismiss}>
-            <X />
-          </Button>
-        </>
-      ) : conflict ? (
-        <>
-          <span className="min-w-0 flex-1">
-            This file changed on disk since you opened it. Saving now would overwrite the other change.
-            {detailLines(/^"[^"]+" changed on disk since it was opened$/i).map((detail) => <span key={detail} className="block text-muted-foreground">{detail}</span>)}
-          </span>
-          <Button size="xs" variant="outline" disabled={busy} onClick={() => onResolve("keepMine")}>
+          <Button size="xs" variant="outline" disabled={busy} onClick={() => onResolve(issue.path, "keepMine")}>
             Keep my version
           </Button>
-          <Button size="xs" variant="outline" disabled={busy} onClick={() => onResolve("useDisk")}>
+          <Button size="xs" variant="outline" disabled={busy} onClick={() => onResolve(issue.path, "useDisk")}>
             Use the version on disk
           </Button>
         </>
+      ) : issue?.kind === "conflict" ? (
+        <span role="status" className="shrink-0 text-muted-foreground">Checking the disk…</span>
       ) : (
-        <>
-          <span className="min-w-0 flex-1 text-destructive">
-            {leading?.replace(/^Error:\s*/, "")}
-            {following && <span className="block text-muted-foreground">{following.replace(/^Error:\s*/, "")}</span>}
-          </span>
-          <Button size="icon-xs" variant="ghost" aria-label="Dismiss" onClick={onDismiss}>
-            <X />
-          </Button>
-        </>
+        <Button size="icon-xs" variant="ghost" aria-label="Dismiss" onClick={() => onDismiss(issue?.path ?? null)}>
+          <X />
+        </Button>
       )}
-    </div>
+      </div>
+      {issue && busy && <span role="status" aria-live="polite" className="sr-only">Working on {label}.</span>}
+    </>
   )
 }

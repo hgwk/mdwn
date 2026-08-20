@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { shortenName } from "@/lib/display-name"
 import type { TrashTarget, WorkspaceEntry } from "@/types"
 
 interface TrashEntryDialogProps {
@@ -73,7 +74,11 @@ export function TrashEntryDialog({ target, onOpenChange, onTrash, displayName, r
     <AlertDialog open={Boolean(entry)} onOpenChange={changeOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Move “{entry?.name}” to {displayName}?</AlertDialogTitle>
+          {/* A 240 character name ran this title 1515px past the dialog and off the
+              window, leaving neither button on screen. */}
+          <AlertDialogTitle className="[overflow-wrap:anywhere]">
+            Move “{shortenName(entry?.name ?? "")}” to {displayName}?
+          </AlertDialogTitle>
           <AlertDialogDescription>
             {refusal
               ? <span role="alert" className="text-destructive">{refusal}</span>

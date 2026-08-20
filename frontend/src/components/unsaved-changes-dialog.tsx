@@ -15,7 +15,10 @@ export function UnsavedChangesDialog({ action, resolving, onResolve }: UnsavedCh
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{action?.title}</AlertDialogTitle>
-          <AlertDialogDescription>
+          {/* The names come from the reader, and one long enough is an
+              unbreakable run - the shape that pushed the trash prompt's buttons
+              off the window. */}
+          <AlertDialogDescription className="[overflow-wrap:anywhere]">
             {action?.description}{names ? ` Changed: ${names}` : ""}
           </AlertDialogDescription>
         </AlertDialogHeader>
