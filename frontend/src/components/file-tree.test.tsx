@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { FileTree } from "@/components/file-tree"
 import type { WorkspaceEntry } from "@/types"
 
-const entry = (name: string, path: string, isDir = false, children?: WorkspaceEntry[]) =>
-  ({ name, path, isDir, children }) as WorkspaceEntry
+const entry = (name: string, path: string, isDir = false, children?: WorkspaceEntry[], identity = `identity:${path}`) =>
+  ({ name, path, isDir, children, identity }) as WorkspaceEntry
 
 describe("FileTree", () => {
   afterEach(cleanup)
@@ -21,6 +21,7 @@ describe("FileTree", () => {
         onToggleFavorite={() => {}}
         onRename={() => {}}
         onTrash={() => {}}
+        onMoveRequest={() => {}}
         onMove={async () => {}}
         onSetLabel={() => {}}
         onChooseIcon={() => {}}
@@ -32,6 +33,9 @@ describe("FileTree", () => {
 
     expect(screen.getByText("a-very-long-folder-name").title).toBe("a-very-long-folder-name")
     expect(screen.getByText("a-very-long-document-name").title).toBe("a-very-long-document-name.md")
+    const rowClass = screen.getByText("a-very-long-document-name").closest("[draggable='true']")?.className
+    expect(rowClass).toContain("[content-visibility:auto]")
+    expect(rowClass).toContain("[contain-intrinsic-size:auto_32px]")
   })
 
   it("contains a rejected move at the drag-and-drop event boundary", async () => {
@@ -45,6 +49,7 @@ describe("FileTree", () => {
         onToggleFavorite={() => {}}
         onRename={() => {}}
         onTrash={() => {}}
+        onMoveRequest={() => {}}
         onMove={onMove}
         onSetLabel={() => {}}
         onChooseIcon={() => {}}
@@ -57,12 +62,27 @@ describe("FileTree", () => {
 
     fireEvent.drop(targetRow, {
       dataTransfer: {
-        getData: (type: string) => type === "application/x-mdwn-path" ? "/source.md" : "",
+        getData: (type: string) => type === "application/x-mdwn-path"
+          ? "/source.md"
+          : type === "application/x-mdwn-identity" ? "identity:/source.md" : "",
       },
     })
 
-    await waitFor(() => expect(onMove).toHaveBeenCalledWith("/source.md", "/target"))
+    await waitFor(() => expect(onMove).toHaveBeenCalledWith(
+      "/source.md", "/target", "identity:/source.md", "identity:/target",
+    ))
     await Promise.resolve()
+  })
+
+  it("captures the source path and identity when dragging starts", () => {
+    render(<FileTree entries={[entry("source.md", "/source.md")]} {...props} />)
+    const sourceRow = screen.getByText("source").closest<HTMLElement>("[draggable='true']")!
+    const setData = vi.fn()
+
+    fireEvent.dragStart(sourceRow, { dataTransfer: { effectAllowed: "", setData } })
+
+    expect(setData).toHaveBeenCalledWith("application/x-mdwn-path", "/source.md")
+    expect(setData).toHaveBeenCalledWith("application/x-mdwn-identity", "identity:/source.md")
   })
 
   /** Starring one folder doubled the sidebar: 2002 rows and 20054 nodes became
@@ -78,6 +98,7 @@ describe("FileTree", () => {
     onToggleFavorite: () => {},
     onRename: () => {},
     onTrash: () => {},
+    onMoveRequest: () => {},
     onMove: async () => {},
     onSetLabel: () => {},
     onChooseIcon: () => {},
@@ -86,6 +107,41 @@ describe("FileTree", () => {
     trashDisplayName: "Trash",
   }
   const nested = [entry("folder", "/folder", true, [entry("inner.md", "/folder/inner.md"), entry("deep", "/folder/deep", true, [entry("deeper.md", "/folder/deep/deeper.md")])])]
+
+  it("passes the rendered entry identity through context actions", async () => {
+    const folder = entry("target", "/target", true, [], "folder-id")
+    const onChooseIcon = vi.fn()
+    const onRename = vi.fn()
+    const onTrash = vi.fn()
+    const onMoveRequest = vi.fn()
+    render(
+      <FileTree
+        entries={[folder]}
+        {...props}
+        onChooseIcon={onChooseIcon}
+        onRename={onRename}
+        onTrash={onTrash}
+        onMoveRequest={onMoveRequest}
+      />,
+    )
+    const row = screen.getByText("target").closest<HTMLElement>("[draggable='true']")!
+
+    fireEvent.contextMenu(row)
+    fireEvent.click(await screen.findByText("Set Finder Icon…"))
+    expect(onChooseIcon).toHaveBeenCalledWith("/target", "folder-id")
+
+    fireEvent.contextMenu(row)
+    fireEvent.click(await screen.findByText("Move…"))
+    expect(onMoveRequest).toHaveBeenCalledWith(expect.objectContaining({ identity: "folder-id" }))
+
+    fireEvent.contextMenu(row)
+    fireEvent.click(await screen.findByText("Rename…"))
+    expect(onRename).toHaveBeenCalledWith(expect.objectContaining({ identity: "folder-id" }))
+
+    fireEvent.contextMenu(row)
+    fireEvent.click(await screen.findByText(/Move to Trash/))
+    expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ identity: "folder-id" }))
+  })
 
   it("opens folders expanded by default, as the workspace tree does", () => {
     render(<FileTree entries={nested} {...props} />)
@@ -107,5 +163,61 @@ describe("FileTree", () => {
     expect(screen.getByText("inner")).toBeTruthy()
     // A folder revealed inside a collapsed tree starts collapsed too.
     expect(screen.getByRole("button", { name: /deep/ }).getAttribute("aria-expanded")).toBe("false")
+  })
+
+  /** Every row was its own tab stop: measured in the running app as 62 of the
+      window's 68 for 61 documents, so a real workspace puts thousands of stops
+      between the sidebar and the editor. The tab strip already solves this with a
+      roving tabIndex and arrow keys; the tree now does the same. */
+  const flat = [entry("first.md", "/first.md"), entry("second.md", "/second.md"), entry("third.md", "/third.md")]
+
+  it("is a single tab stop, on the active row", () => {
+    render(<FileTree entries={flat} {...props} activePath="/second.md" />)
+
+    const rows = screen.getAllByRole("button")
+    expect(rows.map((row) => row.tabIndex)).toEqual([-1, 0, -1])
+  })
+
+  it("falls back to the first row when nothing in this tree is active", () => {
+    render(<FileTree entries={flat} {...props} />)
+
+    expect(screen.getAllByRole("button").map((row) => row.tabIndex)).toEqual([0, -1, -1])
+  })
+
+  it("moves focus with the arrow keys and jumps with Home and End", () => {
+    render(<FileTree entries={flat} {...props} />)
+    const rows = screen.getAllByRole("button")
+    rows[0].focus()
+
+    fireEvent.keyDown(rows[0], { key: "ArrowDown" })
+    expect(document.activeElement).toBe(rows[1])
+
+    fireEvent.keyDown(rows[1], { key: "ArrowDown" })
+    expect(document.activeElement).toBe(rows[2])
+
+    fireEvent.keyDown(rows[2], { key: "ArrowDown" })
+    expect(document.activeElement).toBe(rows[2])
+
+    fireEvent.keyDown(rows[2], { key: "ArrowUp" })
+    expect(document.activeElement).toBe(rows[1])
+
+    fireEvent.keyDown(rows[1], { key: "End" })
+    expect(document.activeElement).toBe(rows[2])
+
+    fireEvent.keyDown(rows[2], { key: "Home" })
+    expect(document.activeElement).toBe(rows[0])
+  })
+
+  it("walks into and out of an expanded folder in visual order", () => {
+    render(<FileTree entries={[entry("folder", "/folder", true, [entry("inner.md", "/folder/inner.md")]), entry("after.md", "/after.md")]} {...props} />)
+    const rows = screen.getAllByRole("button")
+    expect(rows.map((row) => row.textContent)).toEqual(["folder", "inner", "after"])
+    rows[0].focus()
+
+    fireEvent.keyDown(rows[0], { key: "ArrowDown" })
+    expect(document.activeElement).toBe(rows[1])
+
+    fireEvent.keyDown(rows[1], { key: "ArrowDown" })
+    expect(document.activeElement).toBe(rows[2])
   })
 })
