@@ -158,6 +158,26 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
     }
   }, [content])
 
+  /** An image reference the preview cannot load left a stray broken glyph and
+      some loose alt text, and said nothing about why. Measured in the app, three
+      quite different cases rendered identically: a PNG sitting in a folder beside
+      the document, a path with no file behind it, and a remote address. The first
+      of those cannot work at all as things stand - a relative path resolves
+      against the app's own origin rather than the document's folder - so the
+      reader is owed a reference that reads as one instead of debris.
+
+      An error event on an image does not bubble, so this listens on the capture
+      phase, which does reach it. */
+  useEffect(() => {
+    const element = host.current
+    if (!element) return
+    const mark = (event: Event) => {
+      if (event.target instanceof HTMLImageElement) event.target.setAttribute("data-image-missing", "")
+    }
+    element.addEventListener("error", mark, true)
+    return () => element.removeEventListener("error", mark, true)
+  }, [])
+
   // Switching here dropped the keyboard on <body>: the source editor held it and
   // simply unmounted, and this pane had nothing focusable, so the reader saw the
   // first screen of a long document and could not scroll past it. Claimed only

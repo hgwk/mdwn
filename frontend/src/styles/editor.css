@@ -41,3 +41,9 @@
 .milkdown-editor .ProseMirror .selectedCell::after { background: color-mix(in oklch, var(--foreground) 10%, transparent); }
 .milkdown-editor .ProseMirror img { max-width: 100%; height: auto; }
 .milkdown-editor .ProseMirror hr { margin: 1.5rem 0; border: 0; border-top: 1px solid var(--border); }
+/* An image that did not load. WebKit draws a small broken glyph and lets the alt
+   text trail after it, which reads as damage rather than as a reference; a
+   document that names an image should say so plainly. Bordered like the other
+   blocks here, in the muted ink, so it sits in the page as a placeholder and the
+   alt text inside it is the label. */
+.milkdown-editor .ProseMirror img[data-image-missing] { display: block; box-sizing: border-box; width: 100%; min-height: 3.5rem; padding: 1rem; border: 1px solid var(--border); color: var(--muted-foreground); font-size: 0.85rem; }
