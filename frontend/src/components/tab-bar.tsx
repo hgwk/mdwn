@@ -164,6 +164,14 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
               }}
               type="button"
               role="tab"
+              // The dot beside this tab is aria-hidden, so unsaved edits were the
+              // one state in this bar told to a single sense - and it is the state
+              // that decides whether closing the tab raises "Close without
+              // saving?". The footer's save state speaks only for the document in
+              // front of the reader, so a background tab said nothing at all. The
+              // visible label stays inside the name, so speaking the label still
+              // reaches the tab.
+              aria-label={document.dirty ? `${labels[index]}, unsaved changes` : undefined}
               aria-selected={active}
               aria-controls={DOCUMENT_PANEL_ID}
               tabIndex={active || (!activePath && index === 0) ? 0 : -1}
