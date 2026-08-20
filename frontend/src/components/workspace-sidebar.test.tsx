@@ -6,17 +6,18 @@ import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
 
 const tree: WorkspaceEntry[] = [
-  { name: "readme.md", path: "/w/readme.md", isDir: false, label: 0 } as WorkspaceEntry,
+  { name: "readme.md", path: "/w/readme.md", isDir: false, label: 0, identity: "readme-id" } as WorkspaceEntry,
   {
     name: "notes",
     path: "/w/notes",
     isDir: true,
     label: 0,
-    children: [{ name: "daily.md", path: "/w/notes/daily.md", isDir: false, label: 0 } as WorkspaceEntry],
+    identity: "notes-id",
+    children: [{ name: "daily.md", path: "/w/notes/daily.md", isDir: false, label: 0, identity: "daily-id" } as WorkspaceEntry],
   } as WorkspaceEntry,
 ]
 
-const snapshot = { name: "ws", path: "/w", tree } as WorkspaceSnapshot
+const snapshot = { name: "ws", path: "/w", tree, identity: "workspace-id" } as WorkspaceSnapshot
 
 function show(handlers: Partial<Parameters<typeof WorkspaceSidebar>[0]> = {}) {
   const props = {
@@ -30,6 +31,7 @@ function show(handlers: Partial<Parameters<typeof WorkspaceSidebar>[0]> = {}) {
     onToggleFavorite: () => {},
     onRename: () => {},
     onTrash: () => {},
+    onMoveRequest: () => {},
     onMove: async () => {},
     onSetLabel: () => {},
     onChooseIcon: () => {},
@@ -82,5 +84,35 @@ describe("the workspace sidebar", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Open a different folder" }))
     expect(onOpenWorkspace).toHaveBeenCalledTimes(1)
+  })
+
+  it("passes source and workspace identities when dropping on the root", () => {
+    const onMove = vi.fn(async () => {})
+    show({ onMove })
+
+    fireEvent.drop(screen.getByRole("tree", { name: "Workspace documents" }), {
+      dataTransfer: {
+        getData: (type: string) => type === "application/x-mdwn-path"
+          ? "/w/readme.md"
+          : type === "application/x-mdwn-identity" ? "readme-id" : "",
+      },
+    })
+
+    expect(onMove).toHaveBeenCalledWith(
+      "/w/readme.md", "/w", "readme-id", "workspace-id",
+    )
+  })
+
+  it("opens the keyboard-accessible Move dialog route from the context menu", async () => {
+    const onMoveRequest = vi.fn()
+    show({ onMoveRequest })
+    const row = screen.getByText("notes").closest<HTMLElement>("[draggable='true']")!
+
+    fireEvent.contextMenu(row)
+    fireEvent.click(await screen.findByText("Move…"))
+
+    expect(onMoveRequest).toHaveBeenCalledWith(expect.objectContaining({
+      path: "/w/notes", identity: "notes-id",
+    }))
   })
 })

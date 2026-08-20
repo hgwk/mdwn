@@ -86,9 +86,18 @@ export function FileTree(props: FileTreeProps) {
         {...actions}
       />)
 
-  if (depth > 0) return <div>{content}</div>
+  // A group, so a reader is told that these rows are inside the folder above
+  // them. The indent says it to the eye and nothing said it to anyone else: read
+  // in the running app, a folder and the document inside it were announced as
+  // sibling buttons.
+  if (depth > 0) return <div role="group">{content}</div>
   return (
     <nav
+      // The keyboard here is already a tree's - one tab stop for the whole
+      // sidebar, arrow keys between rows, Shift+F10 for a row's own menu - so
+      // this says what it has been behaving as. The sidebar is inside a
+      // complementary landmark either way.
+      role="tree"
       className={cn("min-h-0 overflow-y-auto py-2", grow && "flex-1")}
       aria-label={ariaLabel}
       onDragOver={rootDropPath ? (event) => event.preventDefault() : undefined}
@@ -157,7 +166,7 @@ function FileRow({ entry, active, favorite, tabbable, depth, ...actions }: RowAc
     <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
       <div className={cn(rowBase, active && "bg-sidebar-accent")} draggable onDragStart={(event) => startDrag(event, entry.path, entry.identity)}>
         {(active || entry.label > 0) && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: entry.label > 0 ? color : "var(--spine)" }} />}
-        <button type="button" data-tree-row tabIndex={tabbable ? 0 : -1} onKeyDown={onRowKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: 16 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); actions.onRename(entry) }}>
+        <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row tabIndex={tabbable ? 0 : -1} onKeyDown={onRowKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: 16 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); actions.onRename(entry) }}>
           <FileText className={cn("size-3 shrink-0", entry.label === 0 && (active ? "text-spine" : "text-muted-foreground"))} />
           <span className="truncate" title={entry.name}>{entry.name.replace(/\.(md|markdown)$/i, "")}</span>
           {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}
@@ -179,7 +188,7 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
       <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
         <div className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
           {entry.label > 0 && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: color }} />}
-          <button type="button" aria-expanded={open} data-tree-row tabIndex={tabbablePath === entry.path ? 0 : -1} onKeyDown={onRowKeyDown} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); actions.onRename(entry) }}>
+          <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row tabIndex={tabbablePath === entry.path ? 0 : -1} onKeyDown={onRowKeyDown} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); actions.onRename(entry) }}>
             <ChevronRight className={cn("size-3 shrink-0 transition-transform duration-150", open && "rotate-90")} />
             <Folder className={cn("size-3 shrink-0", entry.label === 0 && "text-muted-foreground")} />
             <span className="truncate" title={entry.name}>{entry.name}</span>

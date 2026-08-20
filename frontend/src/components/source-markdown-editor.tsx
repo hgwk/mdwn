@@ -9,6 +9,7 @@ import { tags } from "@lezer/highlight"
 import { useEffect, useId, useRef } from "react"
 
 import { recallEditorPosition, rememberEditorPosition } from "@/lib/editor-position"
+import { leaveEditor } from "@/lib/editor-escape"
 import { scrollSnapshotOf, topVisibleOffset } from "@/lib/editor-viewport"
 
 interface SourceMarkdownEditorProps {
@@ -204,7 +205,11 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
 
   return (
     <>
-      <span id={hintId} className="sr-only">Press Escape to leave the editor.</span>
+      {/* hidden, not sr-only: a description is read from a referenced element
+          even when it is display:none, while an sr-only one is also in the
+          reading order - so this sentence was announced twice, once as the
+          editor's description and once as loose text above it in the panel. */}
+      <span id={hintId} hidden>Press Escape to leave the editor.</span>
       <div ref={host} className="min-h-0 flex-1 overflow-hidden" />
     </>
   )
@@ -221,26 +226,6 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     Text.toString() always rejoins with \n. */
 function documentText(state: EditorState): string {
   return state.doc.sliceString(0, state.doc.length, state.lineBreak)
-}
-
-/** indentWithTab is what a Markdown writer wants from Tab, and it is also a
-    keyboard trap: Tab indents and Shift+Tab dedents, so neither moves focus.
-    Measured in the app - three presses of Tab put six spaces in the document and
-    focus never left the editor, and Escape did nothing, so a reader who arrived
-    here by keyboard could reach neither the tab bar above nor the sidebar beside
-    it nor the footer below. Escape is the documented way out of a trap like this.
-
-    Where to go is not guessed: the panel holding this editor already names its
-    own tab, because that is how the tab and its panel are related for a screen
-    reader. If there is no such tab - the editor rendered on its own - Escape
-    declines rather than dropping focus onto the body, which is its own dead end. */
-function leaveEditor(editor: EditorView): boolean {
-  const panel = editor.dom.closest("[role=tabpanel]")
-  const labelledBy = panel?.getAttribute("aria-labelledby")
-  const tab = labelledBy ? document.getElementById(labelledBy) : null
-  if (!tab) return false
-  tab.focus()
-  return true
 }
 
 function lineSeparatorOf(content: string): string {

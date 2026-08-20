@@ -147,7 +147,7 @@ describe("FileTree", () => {
     render(<FileTree entries={nested} {...props} />)
 
     expect(screen.getByText("inner")).toBeTruthy()
-    expect(screen.getByRole("button", { name: /folder/ }).getAttribute("aria-expanded")).toBe("true")
+    expect(screen.getByRole("treeitem", { name: /folder/ }).getAttribute("aria-expanded")).toBe("true")
   })
 
   it("starts folders collapsed when asked, so a starred folder is not a second copy", () => {
@@ -155,14 +155,14 @@ describe("FileTree", () => {
 
     expect(screen.queryByText("inner")).toBeNull()
     expect(screen.queryByText("deep")).toBeNull()
-    const folder = screen.getByRole("button", { name: /folder/ })
+    const folder = screen.getByRole("treeitem", { name: /folder/ })
     expect(folder.getAttribute("aria-expanded")).toBe("false")
 
     fireEvent.click(folder)
 
     expect(screen.getByText("inner")).toBeTruthy()
     // A folder revealed inside a collapsed tree starts collapsed too.
-    expect(screen.getByRole("button", { name: /deep/ }).getAttribute("aria-expanded")).toBe("false")
+    expect(screen.getByRole("treeitem", { name: /deep/ }).getAttribute("aria-expanded")).toBe("false")
   })
 
   /** Every row was its own tab stop: measured in the running app as 62 of the
@@ -174,19 +174,19 @@ describe("FileTree", () => {
   it("is a single tab stop, on the active row", () => {
     render(<FileTree entries={flat} {...props} activePath="/second.md" />)
 
-    const rows = screen.getAllByRole("button")
+    const rows = screen.getAllByRole("treeitem")
     expect(rows.map((row) => row.tabIndex)).toEqual([-1, 0, -1])
   })
 
   it("falls back to the first row when nothing in this tree is active", () => {
     render(<FileTree entries={flat} {...props} />)
 
-    expect(screen.getAllByRole("button").map((row) => row.tabIndex)).toEqual([0, -1, -1])
+    expect(screen.getAllByRole("treeitem").map((row) => row.tabIndex)).toEqual([0, -1, -1])
   })
 
   it("moves focus with the arrow keys and jumps with Home and End", () => {
     render(<FileTree entries={flat} {...props} />)
-    const rows = screen.getAllByRole("button")
+    const rows = screen.getAllByRole("treeitem")
     rows[0].focus()
 
     fireEvent.keyDown(rows[0], { key: "ArrowDown" })
@@ -210,7 +210,7 @@ describe("FileTree", () => {
 
   it("walks into and out of an expanded folder in visual order", () => {
     render(<FileTree entries={[entry("folder", "/folder", true, [entry("inner.md", "/folder/inner.md")]), entry("after.md", "/after.md")]} {...props} />)
-    const rows = screen.getAllByRole("button")
+    const rows = screen.getAllByRole("treeitem")
     expect(rows.map((row) => row.textContent)).toEqual(["folder", "inner", "after"])
     rows[0].focus()
 
@@ -229,7 +229,7 @@ describe("FileTree", () => {
       macOS those five actions were mouse-only. */
   it("opens the row menu from the keyboard", () => {
     render(<FileTree entries={[entry("note.md", "/note.md")]} {...props} />)
-    const row = screen.getByRole("button")
+    const row = screen.getByRole("treeitem")
     const opened: string[] = []
     row.closest("[draggable]")!.addEventListener("contextmenu", () => opened.push("contextmenu"))
 
@@ -242,7 +242,7 @@ describe("FileTree", () => {
 
   it("leaves other keys to the browser", () => {
     render(<FileTree entries={[entry("note.md", "/note.md")]} {...props} />)
-    const row = screen.getByRole("button")
+    const row = screen.getByRole("treeitem")
     const opened: string[] = []
     row.closest("[draggable]")!.addEventListener("contextmenu", () => opened.push("contextmenu"))
 
