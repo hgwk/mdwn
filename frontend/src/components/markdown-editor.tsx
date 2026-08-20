@@ -4,6 +4,7 @@ import { BrowserOpenURL } from "../../wailsjs/runtime/runtime"
 import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
 import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
 import type { EditorMode } from "@/hooks/use-editor-mode"
+import { cn } from "@/lib/utils"
 import {
   decodeMarkdownFragment,
   isLocalMarkdownHref,
@@ -71,7 +72,7 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
   const previewRef = useRef<MarkdownPreview | null>(null)
   const latestContentRef = useRef(content)
   latestContentRef.current = content
-  const [failed, setFailed] = useState(false)
+  const [state, setState] = useState<"preparing" | "ready" | "failed">("preparing")
 
   useEffect(() => {
     if (!host.current) return
@@ -91,8 +92,9 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
         preview = instance
         previewRef.current = instance
         instance.update(latestContentRef.current)
+        setState("ready")
       } catch {
-        if (!disposed) setFailed(true)
+        if (!disposed) setState("failed")
       }
     })()
 
@@ -107,7 +109,7 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
     previewRef.current?.update(content)
   }, [content])
 
-  if (failed) {
+  if (state === "failed") {
     return (
       <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">
         The formatted view could not be opened. Your text is unchanged - switch to the source view to read and edit it.
@@ -115,5 +117,23 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
     )
   }
 
-  return <div ref={host} className="milkdown-editor min-h-0 flex-1 overflow-y-auto" onClick={openPreviewLink} />
+  // Building the preview blocks the main thread - about seven seconds for a
+  // 2.8MB document on a cold start - so nothing can repaint while it runs. This
+  // effect is scheduled after paint, which makes this the last thing drawn, and
+  // an empty pane for those seconds reads exactly like the failure above. The
+  // host stays mounted underneath because Milkdown needs something to attach to.
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {state === "preparing" && (
+        <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">
+          Preparing the formatted view. A long document can take a few seconds, and your text is untouched.
+        </div>
+      )}
+      <div
+        ref={host}
+        className={cn("milkdown-editor min-h-0 overflow-y-auto", state === "ready" ? "flex-1" : "h-0 overflow-hidden")}
+        onClick={openPreviewLink}
+      />
+    </div>
+  )
 }
