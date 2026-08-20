@@ -65,7 +65,17 @@ export function FileTree(props: FileTreeProps) {
     trashDisplayName: props.trashDisplayName,
   }
   const content = entries.map((entry) => entry.isDir
-    ? <Directory key={entry.path} entry={entry} {...props} tabbablePath={tabbablePath} depth={depth} />
+    /* Keyed on the folder rather than on where it currently sits. Whether a
+       folder is open is state held by its row, so it lives exactly as long as the
+       row does, and keyed on the path a rename replaced the row for the folder
+       and for every folder under it: measured in the app, a collapsed "notes"
+       three levels down sprang open when its grandparent was renamed, and so did
+       the whole subtree. The same key was wrong in the other direction too - a
+       different folder created at that name inherited the collapsed state. A
+       folder's identity is its device and inode, which a rename does not change,
+       and which no save rewrites: a save renames a new file into place beside the
+       directory, never replacing the directory itself. */
+    ? <Directory key={entry.identity || entry.path} entry={entry} {...props} tabbablePath={tabbablePath} depth={depth} />
     : <MemoFileRow
         key={entry.path}
         entry={entry}
