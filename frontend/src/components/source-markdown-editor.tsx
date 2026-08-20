@@ -6,7 +6,7 @@ import { Compartment, EditorState, type StateEffect } from "@codemirror/state"
 import { EditorView, keymap } from "@codemirror/view"
 import { GFM } from "@lezer/markdown"
 import { tags } from "@lezer/highlight"
-import { useEffect, useRef } from "react"
+import { useEffect, useId, useRef } from "react"
 
 import { recallEditorPosition, rememberEditorPosition } from "@/lib/editor-position"
 import { scrollSnapshotOf, topVisibleOffset } from "@/lib/editor-viewport"
@@ -22,6 +22,7 @@ interface SourceMarkdownEditorProps {
 
 export function SourceMarkdownEditor({ documentSession, content, onChange, readOnly = false }: SourceMarkdownEditorProps) {
   const host = useRef<HTMLDivElement>(null)
+  const hintId = useId()
   const view = useRef<EditorView | null>(null)
   const lineSeparator = useRef(new Compartment())
   const undoHistory = useRef(new Compartment())
@@ -58,14 +59,20 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
           markdown({ extensions: [GFM] }),
           undoHistory.current.of(history()),
           syntaxHighlighting(inkHighlightStyle),
-          keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
+          // leaveEditor is last, so the search panel still takes Escape while it
+          // is open: closeSearchPanel declines when there is no panel, and the
+          // next binding runs.
+          keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab, { key: "Escape", run: leaveEditor }]),
           EditorState.tabSize.of(2),
           lineSeparator.current.of(EditorState.lineSeparator.of(lineSeparatorOf(content))),
           interaction.current.of([
             EditorState.readOnly.of(readOnly),
             EditorView.editable.of(!readOnly),
           ]),
-          EditorView.contentAttributes.of({ "aria-label": "Markdown source" }),
+          // The name identifies the surface; the way out is a description, which
+          // is announced after it - and announced on arrival, which is when a
+          // reader needs to hear it.
+          EditorView.contentAttributes.of({ "aria-label": "Markdown source", "aria-describedby": hintId }),
           EditorView.lineWrapping,
           EditorView.updateListener.of((update) => {
             if (update.docChanged && !synchronizingExternalContent.current) {
@@ -195,7 +202,12 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     }
   }, [content])
 
-  return <div ref={host} className="min-h-0 flex-1 overflow-hidden" />
+  return (
+    <>
+      <span id={hintId} className="sr-only">Press Escape to leave the editor.</span>
+      <div ref={host} className="min-h-0 flex-1 overflow-hidden" />
+    </>
+  )
 }
 
 /** CodeMirror splits a document on any of \n, \r\n and \r and rejoins it with
@@ -209,6 +221,26 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     Text.toString() always rejoins with \n. */
 function documentText(state: EditorState): string {
   return state.doc.sliceString(0, state.doc.length, state.lineBreak)
+}
+
+/** indentWithTab is what a Markdown writer wants from Tab, and it is also a
+    keyboard trap: Tab indents and Shift+Tab dedents, so neither moves focus.
+    Measured in the app - three presses of Tab put six spaces in the document and
+    focus never left the editor, and Escape did nothing, so a reader who arrived
+    here by keyboard could reach neither the tab bar above nor the sidebar beside
+    it nor the footer below. Escape is the documented way out of a trap like this.
+
+    Where to go is not guessed: the panel holding this editor already names its
+    own tab, because that is how the tab and its panel are related for a screen
+    reader. If there is no such tab - the editor rendered on its own - Escape
+    declines rather than dropping focus onto the body, which is its own dead end. */
+function leaveEditor(editor: EditorView): boolean {
+  const panel = editor.dom.closest("[role=tabpanel]")
+  const labelledBy = panel?.getAttribute("aria-labelledby")
+  const tab = labelledBy ? document.getElementById(labelledBy) : null
+  if (!tab) return false
+  tab.focus()
+  return true
 }
 
 function lineSeparatorOf(content: string): string {
