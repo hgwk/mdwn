@@ -21,3 +21,11 @@ export function shortenPath(path: string): string {
   if (glyphs.length <= limit) return path
   return "…" + glyphs.slice(glyphs.length - limit).join("")
 }
+
+/** A failed save can leave many tabs dirty at once. The prompt needs enough
+    names to identify the set without growing beyond the window. */
+export function summarizeNames(names: readonly string[], shown = 3): string {
+  const visible = names.slice(0, shown).map(shortenName)
+  const remainder = names.length - visible.length
+  return visible.join(", ") + (remainder > 0 ? `, and ${remainder} more` : "")
+}

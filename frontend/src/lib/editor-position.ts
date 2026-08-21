@@ -80,7 +80,10 @@ export function rememberEditorPosition(session: number, position: EditorPosition
 export function recallEditorPosition(session: number, documentLength: number): EditorPosition | null {
   const position = positions.get(session)
   if (!position) return null
-  if (!isOffset(position.anchor) || !isOffset(position.head) || position.head < position.anchor) return null
+  // A selection can be made backwards: CodeMirror keeps the fixed end in
+  // anchor and the moving end in head, so head < anchor is valid state rather
+  // than a corrupt range.
+  if (!isOffset(position.anchor) || !isOffset(position.head)) return null
   if (!isOffset(position.topOffset)) return null
   if (!isOffset(documentLength)) return null
 

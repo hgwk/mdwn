@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"sync"
 
 	"MDWN/internal/workspace"
@@ -73,25 +74,53 @@ func (a *App) ConsumeLaunchPath() string {
 	return path
 }
 
-func (a *App) OpenWorkspace() (workspace.Snapshot, error) {
+func (a *App) OpenWorkspace() (workspace.OpenedWorkspace, error) {
 	path, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
 		Title: "Open Markdown Folder",
 	})
 	if err != nil {
-		return workspace.Snapshot{}, err
+		return workspace.OpenedWorkspace{}, err
 	}
 	if path == "" {
-		return workspace.Snapshot{}, fmt.Errorf("folder %w", workspace.ErrSelectionCancelled)
+		return workspace.OpenedWorkspace{}, fmt.Errorf("folder %w", workspace.ErrSelectionCancelled)
 	}
 	// Selecting a folder must not mutate the active backend workspace before
-	// the frontend has resolved any unsaved-document prompt.
-	return workspace.NewService().Open(path)
+	// the frontend has resolved any unsaved-document prompt. Its identity is
+	// carried across that prompt so a same-path replacement cannot be adopted.
+	return workspace.NewService().InspectWorkspace(path)
 }
 
+// ReopenWorkspace is for a remembered path at startup, where no earlier folder
+// identity exists to verify. A folder selected in the current process must go
+// through ActivateOpenedWorkspace instead.
 func (a *App) ReopenWorkspace(path string) (workspace.Snapshot, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
 	return a.workspace.Open(path)
+}
+
+// ActivateOpenedWorkspace rescans the selected folder and swaps the active
+// service only after its identity still matches the one captured by the picker.
+func (a *App) ActivateOpenedWorkspace(
+	path, expectedWorkspaceIdentity string,
+) (workspace.OpenedWorkspace, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
+	candidate := workspace.NewService()
+	opened, err := candidate.OpenWorkspaceVerified(path, expectedWorkspaceIdentity)
+	if err != nil {
+		return workspace.OpenedWorkspace{}, err
+	}
+	a.workspace = candidate
+	return opened, nil
+}
+
+// RefreshWorkspace rescans the active folder without adopting a different
+// directory that may have appeared at the same path.
+func (a *App) RefreshWorkspace() (workspace.Snapshot, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
+	return a.workspace.Refresh()
 }
 
 func (a *App) OpenFile(path string) (workspace.OpenedFile, error) {
@@ -100,52 +129,88 @@ func (a *App) OpenFile(path string) (workspace.OpenedFile, error) {
 	return workspace.NewService().OpenFile(path)
 }
 
+// ReadExternalFile maps a Finder path through the already-active workspace,
+// including a real path for a workspace opened through an alias. The captured
+// identity prevents a same-name replacement from being opened by mistake.
+func (a *App) ReadExternalFile(path, expectedDocumentIdentity string) (workspace.Document, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
+	return a.workspace.ReadExternalFile(path, "", expectedDocumentIdentity)
+}
+
+// ActivateOpenedFile validates a previously inspected Finder file against a
+// temporary service and swaps the active service only after every check passes.
+// A failed validation therefore cannot leave the backend and UI on different
+// workspaces.
+func (a *App) ActivateOpenedFile(
+	path, expectedWorkspaceIdentity, expectedDocumentIdentity string,
+) (workspace.OpenedFile, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
+	candidate := workspace.NewService()
+	opened, err := candidate.OpenFile(path)
+	if err != nil {
+		return workspace.OpenedFile{}, err
+	}
+	if expectedWorkspaceIdentity == "" || expectedDocumentIdentity == "" ||
+		opened.WorkspaceIdentity != expectedWorkspaceIdentity ||
+		opened.DocumentIdentity != expectedDocumentIdentity {
+		return workspace.OpenedFile{}, fmt.Errorf("%q %w", filepath.Base(path), workspace.ErrOpenedFileChanged)
+	}
+	a.workspace = candidate
+	return opened, nil
+}
+
 func (a *App) ReadDocument(path string) (workspace.Document, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
 	return a.workspace.Read(path)
 }
 
-func (a *App) SaveDocument(path, content, expectedVersion string) (workspace.Document, error) {
+func (a *App) SaveDocument(
+	path, content, expectedVersion, expectedIdentity string,
+) (workspace.Document, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
-	return a.workspace.Save(path, content, expectedVersion)
+	return a.workspace.Save(path, content, expectedVersion, expectedIdentity)
 }
 
-func (a *App) CreateDocument(parent, name string) (workspace.Document, error) {
+func (a *App) CreateDocument(parent, name string) (workspace.DocumentMutationResult, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
 	return a.workspace.Create(parent, name)
 }
 
-func (a *App) DuplicateDocument(path string) (workspace.Document, error) {
+func (a *App) DuplicateDocument(path, expectedIdentity string) (workspace.DocumentMutationResult, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
-	return a.workspace.Duplicate(path)
+	return a.workspace.Duplicate(path, expectedIdentity)
 }
 
-func (a *App) RenameEntry(path, name string) (workspace.RenameResult, error) {
+func (a *App) RenameEntry(path, name, expectedIdentity string) (workspace.RenameResult, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
-	return a.workspace.Rename(path, name)
+	return a.workspace.Rename(path, name, expectedIdentity)
 }
 
-func (a *App) CreateFolder(parent, name string) (workspace.Snapshot, error) {
+func (a *App) CreateFolder(parent, name string) (workspace.CreateFolderResult, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
 	return a.workspace.CreateFolder(parent, name)
 }
 
-func (a *App) MoveEntry(path, targetFolder string) (workspace.RenameResult, error) {
+func (a *App) MoveEntry(
+	path, targetFolder, expectedIdentity, expectedTargetIdentity string,
+) (workspace.RenameResult, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
-	return a.workspace.Move(path, targetFolder)
+	return a.workspace.Move(path, targetFolder, expectedIdentity, expectedTargetIdentity)
 }
 
-func (a *App) InspectEntry(path string) (string, error) {
+func (a *App) InspectEntry(path, expectedIdentity string) (string, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
-	return a.workspace.InspectEntry(path)
+	return a.workspace.InspectEntry(path, expectedIdentity)
 }
 
 func (a *App) TrashEntry(path, expectedIdentity string) (workspace.TrashResult, error) {
@@ -160,30 +225,32 @@ func (a *App) TrashSupport() workspace.TrashSupport {
 	return a.workspace.TrashSupport()
 }
 
-func (a *App) SetFinderLabel(path string, label int) (workspace.Snapshot, error) {
+func (a *App) SetFinderLabel(
+	path string, label int, expectedIdentity string,
+) (workspace.EntryMutationResult, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
-	return a.workspace.SetFinderLabel(path, label)
+	return a.workspace.SetFinderLabel(path, expectedIdentity, label)
 }
 
-func (a *App) ChooseFinderIcon(path string) (workspace.Snapshot, error) {
+func (a *App) ChooseFinderIcon(path, expectedIdentity string) (workspace.EntryMutationResult, error) {
 	imagePath, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 		Title:   "Choose Finder Folder Icon",
 		Filters: []runtime.FileFilter{{DisplayName: "Images", Pattern: "*.png;*.jpg;*.jpeg;*.tiff;*.icns"}},
 	})
 	if err != nil {
-		return workspace.Snapshot{}, err
+		return workspace.EntryMutationResult{}, err
 	}
 	if imagePath == "" {
-		return workspace.Snapshot{}, fmt.Errorf("icon %w", workspace.ErrSelectionCancelled)
+		return workspace.EntryMutationResult{}, fmt.Errorf("icon %w", workspace.ErrSelectionCancelled)
 	}
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
-	return a.workspace.SetFinderIcon(path, imagePath)
+	return a.workspace.SetFinderIcon(path, imagePath, expectedIdentity)
 }
 
-func (a *App) ResetFinderIcon(path string) (workspace.Snapshot, error) {
+func (a *App) ResetFinderIcon(path, expectedIdentity string) (workspace.EntryMutationResult, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
-	return a.workspace.ResetFinderIcon(path)
+	return a.workspace.ResetFinderIcon(path, expectedIdentity)
 }

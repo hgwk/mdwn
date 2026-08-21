@@ -14,17 +14,18 @@ func TestInspectEntryIdentitySurvivesAnInPlaceEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := NewService()
-	if _, err := service.Open(root); err != nil {
+	snapshot, err := service.Open(root)
+	if err != nil {
 		t.Fatal(err)
 	}
-	before, err := service.InspectEntry(path)
+	before, err := service.InspectEntry(path, snapshot.Tree[0].Identity)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err = os.WriteFile(path, []byte("after"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	after, err := service.InspectEntry(path)
+	after, err := service.InspectEntry(path, before)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,10 +61,11 @@ func TestTrashRejectsAReplacementMadeWhileConfirmationIsOpen(t *testing.T) {
 	}
 	service := NewService()
 	service.trashRoot = trash
-	if _, err := service.Open(root); err != nil {
+	snapshot, err := service.Open(root)
+	if err != nil {
 		t.Fatal(err)
 	}
-	identity, err := service.InspectEntry(path)
+	identity, err := service.InspectEntry(path, snapshot.Tree[0].Identity)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,10 +98,11 @@ func TestInspectAndTrashFolderIdentity(t *testing.T) {
 	}
 	service := NewService()
 	service.trashRoot = trash
-	if _, err := service.Open(root); err != nil {
+	snapshot, err := service.Open(root)
+	if err != nil {
 		t.Fatal(err)
 	}
-	identity, err := service.InspectEntry(folder)
+	identity, err := service.InspectEntry(folder, snapshot.Tree[0].Identity)
 	if err != nil || identity == "" {
 		t.Fatalf("folder identity was not captured: %v %q", err, identity)
 	}
@@ -107,10 +110,21 @@ func TestInspectAndTrashFolderIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !result.IsDir {
+	if !result.IsDir || !result.Applied || result.Warning != "" {
 		t.Fatal("trashed folder was reported as a file")
 	}
 	if info, err := os.Stat(filepath.Join(trash, "drafts")); err != nil || !info.IsDir() {
 		t.Fatalf("folder was not recoverable in Trash: %v", err)
+	}
+}
+
+func TestUnavailableIdentityDoesNotBlockOrdinaryRead(t *testing.T) {
+	inspected, err := optionalIdentity(inspectedEntry{identity: "discarded"}, errStableEntryIdentityUnavailable)
+	if err != nil || inspected.identity != "" {
+		t.Fatalf("unsupported identity was not normalized: %#v %v", inspected, err)
+	}
+	cause := os.ErrPermission
+	if _, err = optionalIdentity(inspectedEntry{}, cause); err != cause {
+		t.Fatalf("real identity failure was suppressed: %v", err)
 	}
 }

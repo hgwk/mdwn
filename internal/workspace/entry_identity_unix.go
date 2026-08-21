@@ -1,12 +1,8 @@
-//go:build darwin || linux
+//go:build darwin || freebsd || linux
 
 package workspace
 
-import (
-	"errors"
-
-	"golang.org/x/sys/unix"
-)
+import "golang.org/x/sys/unix"
 
 func inspectEntryIdentity(directory *saveDirectory, name string) (inspectedEntry, error) {
 	var stat unix.Stat_t
@@ -15,7 +11,7 @@ func inspectEntryIdentity(directory *saveDirectory, name string) (inspectedEntry
 	}
 	entryType := uint64(stat.Mode & unix.S_IFMT)
 	if entryType == unix.S_IFLNK {
-		return inspectedEntry{}, errors.New("symbolic links are not supported")
+		return inspectedEntry{}, errSymbolicLinksUnsupported
 	}
 	return inspectedEntry{
 		identity: opaqueEntryIdentity("unix", uint64(stat.Dev), uint64(stat.Ino), entryType),

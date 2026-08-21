@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { FileTree } from "@/components/file-tree"
@@ -67,5 +67,37 @@ describe("what the sidebar tells assistive technology", () => {
     render(<FileTree {...handlers} entries={tree} activePath={null} ariaLabel="Workspace documents" />)
 
     expect(row("folder").getAttribute("aria-expanded")).toBe("true")
+  })
+
+  it("keeps a collapsed folder reachable when it contains the active document", () => {
+    render(<FileTree {...handlers} entries={tree} activePath="/w/folder/inner.md" ariaLabel="Workspace documents" collapsed />)
+
+    expect(screen.queryByText("inner")).toBeNull()
+    expect(row("folder").tabIndex).toBe(0)
+    expect(row("note").tabIndex).toBe(-1)
+  })
+
+  it("uses the tree's horizontal arrows to expand, enter, collapse, and return", () => {
+    render(<FileTree {...handlers} entries={tree} activePath={null} ariaLabel="Workspace documents" collapsed />)
+    const folder = row("folder")
+    folder.focus()
+
+    fireEvent.keyDown(folder, { key: "ArrowRight" })
+    expect(folder.getAttribute("aria-expanded")).toBe("true")
+    const inner = row("inner")
+    fireEvent.keyDown(folder, { key: "ArrowRight" })
+    expect(document.activeElement).toBe(inner)
+    fireEvent.keyDown(inner, { key: "ArrowLeft" })
+    expect(document.activeElement).toBe(folder)
+    fireEvent.keyDown(folder, { key: "ArrowLeft" })
+    expect(folder.getAttribute("aria-expanded")).toBe("false")
+  })
+
+  it("names a row's action menu for the entry it belongs to", () => {
+    render(<FileTree {...handlers} entries={tree} activePath={null} ariaLabel="Workspace documents" />)
+
+    fireEvent.contextMenu(row("note").closest("[draggable]")!)
+
+    expect(screen.getByRole("menu", { name: "Actions for note.md" })).toBeTruthy()
   })
 })

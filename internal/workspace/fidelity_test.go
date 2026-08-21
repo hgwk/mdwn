@@ -33,7 +33,7 @@ func TestSavePreservesExactBytes(t *testing.T) {
 			t.Errorf("%s: read changed the bytes\n in : %q\n out: %q", name, content, document.Content)
 			continue
 		}
-		if _, err := service.Save(path, document.Content, document.Version); err != nil {
+		if _, err := service.Save(path, document.Content, document.Version, document.Identity); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		after, err := os.ReadFile(path)

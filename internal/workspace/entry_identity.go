@@ -3,12 +3,39 @@ package workspace
 import (
 	"crypto/sha256"
 	"encoding/binary"
+	"errors"
 	"fmt"
+	"os"
 )
 
 type inspectedEntry struct {
 	identity string
 	isDir    bool
+}
+
+var errStableEntryIdentityUnavailable = errors.New("stable entry identity is unavailable")
+var errSymbolicLinksUnsupported = errors.New("symbolic links and reparse points are not supported")
+
+func sameInspectedEntry(left, right inspectedEntry) bool {
+	return left.identity != "" && left.identity == right.identity && left.isDir == right.isDir
+}
+
+func inspectOpenFile(file *os.File, isDir bool) (inspectedEntry, error) {
+	identity, actualDirectory, err := openFileIdentity(file)
+	if err != nil {
+		return inspectedEntry{}, err
+	}
+	if actualDirectory != isDir {
+		return inspectedEntry{}, errors.New("entry type changed")
+	}
+	return inspectedEntry{identity: identity, isDir: isDir}, nil
+}
+
+func optionalIdentity(inspected inspectedEntry, err error) (inspectedEntry, error) {
+	if errors.Is(err, errStableEntryIdentityUnavailable) {
+		return inspectedEntry{}, nil
+	}
+	return inspected, err
 }
 
 func opaqueEntryIdentity(platform string, values ...uint64) string {

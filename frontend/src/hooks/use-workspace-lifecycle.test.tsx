@@ -2,16 +2,17 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { bindings, deferred, document, resetBindings, trashIdentity } from "./use-workspace.test-support"
+import { bindings, deferred, document, openedWorkspace, resetBindings, trashIdentity } from "./use-workspace.test-support"
 
 const { useWorkspace } = await import("@/hooks/use-workspace")
 
 const kept = { ...document, path: "/w/kept.md", name: "kept.md" }
 const removedEntry = { name: "remove.md", path: "/w/remove.md", relative: "remove.md", isDir: false, label: 0 }
-const workspace = { path: "/w", name: "w", tree: [removedEntry] }
+const sourceEntry = { name: document.name, path: document.path, relative: document.name, isDir: false, label: 0, identity: "entry-id" }
+const workspace = { path: "/w", name: "w", identity: "root-id", tree: [removedEntry, sourceEntry] }
 
 async function showWorkspace() {
-  bindings.OpenWorkspace.mockResolvedValue(workspace)
+  bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(workspace))
   bindings.ReopenWorkspace.mockResolvedValue(workspace)
   const view = renderHook(() => useWorkspace())
   await act(async () => { await view.result.current.openWorkspace() })
@@ -32,7 +33,9 @@ describe("workspace lifecycle serialization", () => {
     act(() => { save = view.result.current.saveDocument(kept.path) })
     await waitFor(() => expect(bindings.SaveDocument).toHaveBeenCalledOnce())
 
-    bindings.TrashEntry.mockResolvedValue({ path: removedEntry.path, isDir: false, workspace: { ...workspace, tree: [] } })
+    bindings.TrashEntry.mockResolvedValue({
+      path: removedEntry.path, isDir: false, workspace: { ...workspace, tree: [] }, applied: true,
+    })
     await act(async () => { await view.result.current.trashEntry(removedEntry.path, trashIdentity) })
     await act(async () => {
       saving.resolve({ ...kept, content: "saved while trashing", version: "v2" })
@@ -45,7 +48,7 @@ describe("workspace lifecycle serialization", () => {
 
   it("serializes another snapshot mutation behind the Trash backend call", async () => {
     const view = await showWorkspace()
-    const trash = deferred<{ path: string; isDir: boolean; workspace: typeof workspace }>()
+    const trash = deferred<{ path: string; isDir: boolean; workspace: typeof workspace; applied: boolean }>()
     bindings.TrashEntry.mockReturnValue(trash.promise)
     let moving!: Promise<unknown>
     act(() => { moving = view.result.current.trashEntry(removedEntry.path, trashIdentity) })
@@ -53,12 +56,14 @@ describe("workspace lifecycle serialization", () => {
     await waitFor(() => expect(bindings.TrashEntry).toHaveBeenCalledOnce())
 
     const refreshed = { ...workspace, tree: [] }
-    bindings.CreateFolder.mockResolvedValue(refreshed)
+    bindings.CreateFolder.mockResolvedValue({
+      workspace: refreshed, path: "/w/later", applied: true,
+    })
     let creating!: Promise<void>
     act(() => { creating = view.result.current.createFolder(workspace.path, "later") })
     expect(bindings.CreateFolder).not.toHaveBeenCalled()
     await act(async () => {
-      trash.resolve({ path: removedEntry.path, isDir: false, workspace: refreshed })
+      trash.resolve({ path: removedEntry.path, isDir: false, workspace: refreshed, applied: true })
       await moving
       await creating
     })
@@ -69,21 +74,23 @@ describe("workspace lifecycle serialization", () => {
 
   it("finishes Trash before a later folder activation and leaves the later folder active", async () => {
     const view = await showWorkspace()
-    const trash = deferred<{ path: string; isDir: boolean; workspace: typeof workspace }>()
+    const trash = deferred<{ path: string; isDir: boolean; workspace: typeof workspace; applied: boolean }>()
     bindings.TrashEntry.mockReturnValue(trash.promise)
     let moving!: Promise<unknown>
     act(() => { moving = view.result.current.trashEntry(removedEntry.path, trashIdentity) })
     await waitFor(() => expect(bindings.TrashEntry).toHaveBeenCalledOnce())
 
-    const other = { path: "/other", name: "other", tree: [] }
-    bindings.OpenWorkspace.mockResolvedValue(other)
+    const other = { path: "/other", name: "other", identity: "other-id", tree: [] }
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(other))
     bindings.ReopenWorkspace.mockResolvedValue(other)
     let opening!: Promise<void>
     act(() => { opening = view.result.current.openWorkspace() })
     expect(bindings.OpenWorkspace).toHaveBeenCalledTimes(1)
 
     await act(async () => {
-      trash.resolve({ path: removedEntry.path, isDir: false, workspace: { ...workspace, tree: [] } })
+      trash.resolve({
+        path: removedEntry.path, isDir: false, workspace: { ...workspace, tree: [] }, applied: true,
+      })
       await moving
       await opening
     })
@@ -97,8 +104,12 @@ describe("workspace lifecycle serialization", () => {
     let opening!: Promise<void>
     act(() => { opening = view.result.current.openDocument(document.path) })
 
-    bindings.SetFinderLabel.mockResolvedValue({ ...workspace, tree: [{ ...removedEntry, label: 3 }] })
-    await act(async () => { await view.result.current.setFinderLabel(removedEntry.path, 3) })
+    bindings.SetFinderLabel.mockResolvedValue({
+      workspace: { ...workspace, tree: [{ ...removedEntry, label: 3 }] },
+      path: removedEntry.path,
+      applied: true,
+    })
+    await act(async () => { await view.result.current.setFinderLabel(removedEntry.path, 3, "entry-id") })
     await act(async () => {
       reading.resolve(document)
       await opening
@@ -109,9 +120,11 @@ describe("workspace lifecycle serialization", () => {
   })
 
   it("runs concurrent folder selections in invocation order", async () => {
-    const firstChoice = deferred<typeof workspace>()
+    const firstChoice = deferred<{ workspace: typeof workspace; workspaceIdentity: string }>()
     const second = { path: "/second", name: "second", tree: [] }
-    bindings.OpenWorkspace.mockReturnValueOnce(firstChoice.promise).mockResolvedValueOnce(second)
+    bindings.OpenWorkspace
+      .mockReturnValueOnce(firstChoice.promise)
+      .mockResolvedValueOnce(openedWorkspace(second))
     bindings.ReopenWorkspace.mockImplementation(async (path: string) => path === workspace.path ? workspace : second)
     const view = renderHook(() => useWorkspace())
     let first!: Promise<void>
@@ -123,7 +136,7 @@ describe("workspace lifecycle serialization", () => {
     await waitFor(() => expect(bindings.OpenWorkspace).toHaveBeenCalledOnce())
 
     await act(async () => {
-      firstChoice.resolve(workspace)
+      firstChoice.resolve(openedWorkspace(workspace))
       await first
       await later
     })
@@ -136,20 +149,26 @@ describe("workspace lifecycle serialization", () => {
     const view = await showWorkspace()
     bindings.ReadDocument.mockResolvedValue(document)
     await act(async () => { await view.result.current.openDocument(document.path) })
-    const duplicate = deferred<typeof document>()
+    const duplicate = deferred<{
+      workspace: typeof workspace; document: typeof document; applied: boolean
+    }>()
     bindings.DuplicateDocument.mockReturnValue(duplicate.promise)
     let copying!: Promise<void>
     act(() => { copying = view.result.current.duplicateDocument(document.path) })
     await waitFor(() => expect(bindings.DuplicateDocument).toHaveBeenCalledOnce())
 
     const other = { path: "/other", name: "other", tree: [] }
-    bindings.OpenWorkspace.mockResolvedValue(other)
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(other))
     bindings.ReopenWorkspace.mockImplementation(async (path: string) => path === workspace.path ? workspace : other)
     let switching!: Promise<void>
     act(() => { switching = view.result.current.openWorkspace() })
     expect(bindings.OpenWorkspace).toHaveBeenCalledTimes(1)
     await act(async () => {
-      duplicate.resolve({ ...document, path: "/w/note copy.md", name: "note copy.md" })
+      duplicate.resolve({
+        workspace,
+        document: { ...document, path: "/w/note copy.md", name: "note copy.md" },
+        applied: true,
+      })
       await copying
       await switching
     })
@@ -164,7 +183,7 @@ describe("workspace lifecycle serialization", () => {
     const restoring = deferred<typeof remembered>()
     localStorage.setItem("mdwn.recent-workspace", remembered.path)
     bindings.ReopenWorkspace.mockReturnValueOnce(restoring.promise).mockResolvedValueOnce(other)
-    bindings.OpenWorkspace.mockResolvedValue(other)
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(other))
     const view = renderHook(() => useWorkspace())
     await waitFor(() => expect(bindings.ReopenWorkspace).toHaveBeenCalledOnce())
 
@@ -181,10 +200,17 @@ describe("workspace lifecycle serialization", () => {
   it("orders an OS file-open before a later manual folder selection", async () => {
     const fileWorkspace = { path: "/file", name: "file", tree: [] }
     const other = { path: "/other", name: "other", tree: [] }
-    const inspecting = deferred<{ workspace: typeof fileWorkspace; document: typeof document }>()
+    const inspecting = deferred<{
+      workspace: typeof fileWorkspace; document: typeof document
+      workspaceIdentity: string; documentIdentity: string
+    }>()
     bindings.OpenFile.mockReturnValue(inspecting.promise)
-    bindings.OpenWorkspace.mockResolvedValue(other)
-    bindings.ReopenWorkspace.mockImplementation(async (path: string) => path === fileWorkspace.path ? fileWorkspace : other)
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(other))
+    bindings.ReopenWorkspace.mockResolvedValue(other)
+    bindings.ActivateOpenedFile.mockResolvedValue({
+      workspace: fileWorkspace, document: { ...document, path: "/file/note.md" },
+      workspaceIdentity: "file-id", documentIdentity: "note-id",
+    })
     const view = renderHook(() => useWorkspace())
     let fileOpen!: Promise<void>
     let folderOpen!: Promise<void>
@@ -195,7 +221,10 @@ describe("workspace lifecycle serialization", () => {
     await waitFor(() => expect(bindings.OpenFile).toHaveBeenCalledOnce())
     expect(bindings.OpenWorkspace).not.toHaveBeenCalled()
 
-    await act(async () => { inspecting.resolve({ workspace: fileWorkspace, document: { ...document, path: "/file/note.md" } }) })
+    await act(async () => { inspecting.resolve({
+      workspace: fileWorkspace, document: { ...document, path: "/file/note.md" },
+      workspaceIdentity: "file-id", documentIdentity: "note-id",
+    }) })
     await waitFor(() => expect(bindings.OpenWorkspace).toHaveBeenCalledOnce())
     await act(async () => { await Promise.all([fileOpen, folderOpen]) })
     expect(view.result.current.snapshot?.path).toBe(other.path)
@@ -243,8 +272,8 @@ describe("guard completion", () => {
     act(() => view.result.current.updateDocument(document.path, "changed"))
     bindings.SaveDocument.mockResolvedValue({ ...document, content: "changed", version: "v2" })
     const reopening = deferred<typeof workspace>()
-    const other = { path: "/other", name: "other", tree: [] }
-    bindings.OpenWorkspace.mockResolvedValue(other)
+    const other = { path: "/other", name: "other", identity: "other-id", tree: [] }
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(other))
     bindings.ReopenWorkspace.mockClear()
     bindings.ReopenWorkspace.mockReturnValue(reopening.promise)
     let switching!: Promise<void>

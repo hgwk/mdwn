@@ -48,6 +48,10 @@ func (d *saveDirectory) renameNoReplace(source, target string, expected os.FileI
 }
 
 func renameWindowsHandle(file, directory *os.File, target string) error {
+	return renameWindowsHandleWithReplace(file, directory, target, false)
+}
+
+func renameWindowsHandleWithReplace(file, directory *os.File, target string, replace bool) error {
 	name, err := windows.UTF16FromString(target)
 	if err != nil {
 		return err
@@ -55,8 +59,14 @@ func renameWindowsHandle(file, directory *os.File, target string) error {
 	nameBytes := (len(name) - 1) * 2
 	var layout windowsFileRenameInformation
 	bufferSize := int(unsafe.Offsetof(layout.fileName)) + nameBytes
+	if minimum := int(unsafe.Sizeof(layout)); bufferSize < minimum {
+		bufferSize = minimum
+	}
 	buffer := make([]byte, bufferSize)
 	info := (*windowsFileRenameInformation)(unsafe.Pointer(&buffer[0]))
+	if replace {
+		info.replaceIfExists = 1
+	}
 	info.rootDirectory = windows.Handle(directory.Fd())
 	info.fileNameLength = uint32(nameBytes)
 	destination := unsafe.Slice(&info.fileName[0], len(name)-1)

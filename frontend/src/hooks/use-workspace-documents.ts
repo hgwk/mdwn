@@ -40,28 +40,53 @@ export function useWorkspaceDocuments(options: WorkspaceDocumentOptions) {
   // The order the reader clicked, recorded before the read is started, so a tab
   // lands where it was asked for rather than where its read finished.
   const clickedOrder = useRef<string[]>([])
+  const clickedGeneration = useRef(workspaceGeneration.current)
+  const pendingClicks = useRef(new Map<string, number>())
+
+  const finishClickedRead = useCallback((path: string, generation: number, succeeded: boolean) => {
+    if (clickedGeneration.current !== generation) return
+    const remaining = (pendingClicks.current.get(path) ?? 1) - 1
+    if (remaining > 0) pendingClicks.current.set(path, remaining)
+    else {
+      pendingClicks.current.delete(path)
+      if (!succeeded) clickedOrder.current = clickedOrder.current.filter((clicked) => clicked !== path)
+    }
+    // Once a burst has settled, loaded tabs are the order. Keeping their old
+    // paths here made a later file created at a renamed path inherit that burst.
+    if (pendingClicks.current.size === 0) clickedOrder.current = []
+  }, [])
 
   const openDocument = useCallback(async (path: string) => {
     const generation = workspaceGeneration.current
+    if (clickedGeneration.current !== generation) {
+      clickedGeneration.current = generation
+      clickedOrder.current = []
+      pendingClicks.current.clear()
+    }
     setActivePath(path)
     if (sessions.documentsRef.current.some((document) => document.path === path)) {
       if (closingPaths.current.has(path)) reopenAfterClose.current.add(path)
       return
     }
     if (!clickedOrder.current.includes(path)) clickedOrder.current.push(path)
+    pendingClicks.current.set(path, (pendingClicks.current.get(path) ?? 0) + 1)
+    let succeeded = false
     try {
       const document = await ReadDocument(path)
       if (workspaceGeneration.current !== generation) return
       sessions.replaceDocuments((current) => current.some((item) => item.path === path)
         ? current
         : insertInOpenOrder(current, { ...document, dirty: false }, clickedOrder.current))
+      succeeded = true
       setOperationError(null)
     } catch (cause) {
       if (workspaceGeneration.current !== generation) return
       setOperationError(String(cause))
       setActivePath((current) => current === path ? null : current)
+    } finally {
+      finishClickedRead(path, generation, succeeded)
     }
-  }, [sessions.documentsRef, sessions.replaceDocuments, setActivePath, setOperationError, workspaceGeneration])
+  }, [finishClickedRead, sessions.documentsRef, sessions.replaceDocuments, setActivePath, setOperationError, workspaceGeneration])
 
   const openFile = useCallback(async (path: string) => {
     try {

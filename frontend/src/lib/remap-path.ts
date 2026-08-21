@@ -28,6 +28,13 @@ export function remapPath(path: string, oldPath: string, newPath: string, direct
   return boundary === "/" || boundary === "\\" ? newPath + path.slice(oldPath.length) : path
 }
 
+export function remapPathMap<T>(source: Map<string, T>, oldPath: string, newPath: string, directory: boolean) {
+  const remapped = new Map<string, T>()
+  for (const [path, value] of source) remapped.set(remapPath(path, oldPath, newPath, directory), value)
+  source.clear()
+  for (const [path, value] of remapped) source.set(path, value)
+}
+
 export function pathName(path: string) {
   const parsed = parseAbsolutePath(path)
   if (parsed) return parsed.segments.at(-1) ?? parsed.anchor

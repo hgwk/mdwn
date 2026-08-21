@@ -131,7 +131,24 @@ function moveRowFocus(from: HTMLElement, key: string): boolean {
     : key === "End" ? rows.length - 1
     : -1
   if (next < 0) return false
+  rows.forEach((row) => { row.tabIndex = -1 })
+  if (rows[next]) rows[next].tabIndex = 0
   rows[next]?.focus()
+  return true
+}
+
+function moveTreeLevel(from: HTMLElement, direction: "child" | "parent"): boolean {
+  const rows = [...(from.closest("nav")?.querySelectorAll<HTMLElement>("[data-tree-row]") ?? [])]
+  const index = rows.indexOf(from)
+  const level = Number(from.getAttribute("aria-level"))
+  if (index < 0 || !Number.isFinite(level)) return false
+  const target = direction === "child"
+    ? rows[index + 1]?.getAttribute("aria-level") === String(level + 1) ? rows[index + 1] : undefined
+    : rows.slice(0, index).reverse().find((row) => row.getAttribute("aria-level") === String(level - 1))
+  if (!target) return false
+  rows.forEach((row) => { row.tabIndex = -1 })
+  target.tabIndex = 0
+  target.focus()
   return true
 }
 
@@ -160,13 +177,21 @@ function onRowKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
   if (moveRowFocus(event.currentTarget, event.key)) event.preventDefault()
 }
 
+function onFileKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+  if (event.key === "ArrowLeft" && moveTreeLevel(event.currentTarget, "parent")) {
+    event.preventDefault()
+    return
+  }
+  onRowKeyDown(event)
+}
+
 function FileRow({ entry, active, favorite, tabbable, depth, ...actions }: RowActions & { entry: WorkspaceEntry; active: boolean; favorite: boolean; tabbable: boolean; depth: number }) {
   const color = finderLabelColor(entry.label)
   return (
     <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
       <div className={cn(rowBase, active && "bg-sidebar-accent")} draggable onDragStart={(event) => startDrag(event, entry.path, entry.identity)}>
         {(active || entry.label > 0) && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: entry.label > 0 ? color : "var(--spine)" }} />}
-        <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row tabIndex={tabbable ? 0 : -1} onKeyDown={onRowKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: 16 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); actions.onRename(entry) }}>
+        <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row tabIndex={tabbable ? 0 : -1} onKeyDown={onFileKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: 16 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); actions.onRename(entry) }}>
           <FileText className={cn("size-3 shrink-0", entry.label === 0 && (active ? "text-spine" : "text-muted-foreground"))} />
           <span className="truncate" title={entry.name}>{entry.name.replace(/\.(md|markdown)$/i, "")}</span>
           {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}
@@ -183,12 +208,28 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
   const [dropActive, setDropActive] = useState(false)
   const favorite = favoritePaths.has(entry.path)
   const color = finderLabelColor(entry.label)
+  const ownsHiddenTabStop = !open && Boolean(tabbablePath) && containsPath(entry.children ?? [], tabbablePath!)
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "ArrowRight") {
+      event.preventDefault()
+      if (!open) setOpen(true)
+      else moveTreeLevel(event.currentTarget, "child")
+      return
+    }
+    if (event.key === "ArrowLeft") {
+      event.preventDefault()
+      if (open) setOpen(false)
+      else moveTreeLevel(event.currentTarget, "parent")
+      return
+    }
+    onRowKeyDown(event)
+  }
   return (
     <div>
       <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
         <div className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
           {entry.label > 0 && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: color }} />}
-          <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row tabIndex={tabbablePath === entry.path ? 0 : -1} onKeyDown={onRowKeyDown} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); actions.onRename(entry) }}>
+          <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); actions.onRename(entry) }}>
             <ChevronRight className={cn("size-3 shrink-0 transition-transform duration-150", open && "rotate-90")} />
             <Folder className={cn("size-3 shrink-0", entry.label === 0 && "text-muted-foreground")} />
             <span className="truncate" title={entry.name}>{entry.name}</span>
@@ -205,7 +246,7 @@ function EntryContextMenu({ entry, favorite, children, ...actions }: RowActions 
   return (
     <ContextMenu>
       <ContextMenuTrigger render={<div />}>{children}</ContextMenuTrigger>
-      <ContextMenuContent>
+      <ContextMenuContent aria-label={`Actions for ${entry.name}`}>
         <ContextMenuItem onClick={() => actions.onToggleFavorite(entry.path)}>{favorite ? <StarOff /> : <Star />}{favorite ? "Remove from Favorites" : "Add to Favorites"}</ContextMenuItem>
         <ContextMenuSub>
           <ContextMenuSubTrigger><Tag />Assign Color</ContextMenuSubTrigger>

@@ -28,7 +28,7 @@ func TestOpenReadAndSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, err := service.Save(path, "# After\n", document.Version)
+	saved, err := service.Save(path, "# After\n", document.Version, document.Identity)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,15 +94,18 @@ func TestOpenKeepsUnreadableDirectoriesVisible(t *testing.T) {
 	}
 }
 
-// Forgetting the remembered workspace is right when the folder is gone, and
-// wrong when a drive simply was not mounted yet, so the two must be
-// distinguishable by the caller.
-func TestOpenDistinguishesAMissingFolderFromAnUnreachableOne(t *testing.T) {
+// ENOENT cannot distinguish a deleted folder from an unmounted volume. Keep the
+// remembered path in both cases; an existing non-directory is the only state we
+// can safely say will never become this workspace.
+func TestOpenDoesNotCallAnAbsentWorkspacePermanentlyMissing(t *testing.T) {
 	root := resolvedTempDir(t)
 
 	_, err := NewService().Open(filepath.Join(root, "never-existed"))
-	if !errors.Is(err, ErrWorkspaceMissing) {
-		t.Fatalf("a folder that is gone should be reported as missing: %v", err)
+	if !errors.Is(err, ErrWorkspaceUnavailable) {
+		t.Fatalf("an absent path should remain recoverable: %v", err)
+	}
+	if errors.Is(err, ErrWorkspaceMissing) {
+		t.Fatalf("an absent volume was called permanently missing: %v", err)
 	}
 
 	locked := filepath.Join(root, "locked")
@@ -121,8 +124,8 @@ func TestOpenDistinguishesAMissingFolderFromAnUnreachableOne(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected a refusal for an unreadable folder")
 	}
-	if errors.Is(err, ErrWorkspaceMissing) {
-		t.Fatalf("an unreadable folder is not missing: %v", err)
+	if !errors.Is(err, ErrWorkspaceUnavailable) || errors.Is(err, ErrWorkspaceMissing) {
+		t.Fatalf("an unreadable folder should be unavailable, not missing: %v", err)
 	}
 }
 

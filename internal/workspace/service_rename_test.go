@@ -19,7 +19,8 @@ func TestRenameFolderReturnsUpdatedTree(t *testing.T) {
 	if _, err := service.Open(root); err != nil {
 		t.Fatal(err)
 	}
-	result, err := service.Rename(oldFolder, "archive")
+	identity := currentIdentity(t, service, oldFolder)
+	result, err := service.Rename(oldFolder, "archive", identity)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +42,8 @@ func TestRenameDoesNotOverwrite(t *testing.T) {
 	if _, err := service.Open(root); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Rename(first, "second.md"); err == nil {
+	identity := currentIdentity(t, service, first)
+	if _, err := service.Rename(first, "second.md", identity); err == nil {
 		t.Fatal("expected existing destination to be rejected")
 	}
 }

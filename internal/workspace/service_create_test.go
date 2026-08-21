@@ -16,8 +16,14 @@ func TestCreateAddsMarkdownExtensionToDottedNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a dot in the name is not an extension: %v", err)
 	}
-	if document.Name != "2026-08-19.notes.md" {
-		t.Fatalf("unexpected name: %q", document.Name)
+	if !document.Applied || document.Warning != "" || document.Identity == "" {
+		t.Fatalf("unexpected creation outcome: %#v", document)
+	}
+	if document.Document.Identity != document.Identity {
+		t.Fatalf("document/result identity mismatch: %#v", document)
+	}
+	if document.Document.Name != "2026-08-19.notes.md" {
+		t.Fatalf("unexpected name: %q", document.Document.Name)
 	}
 }
 

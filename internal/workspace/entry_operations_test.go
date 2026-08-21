@@ -14,12 +14,16 @@ func TestCreateFolderAppearsInWorkspace(t *testing.T) {
 	if _, err := service.Open(root); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := service.CreateFolder(root, "drafts")
+	result, err := service.CreateFolder(root, "drafts")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(snapshot.Tree) != 1 || !snapshot.Tree[0].IsDir || snapshot.Tree[0].Name != "drafts" {
-		t.Fatalf("new folder missing from tree: %#v", snapshot.Tree)
+	if !result.Applied || result.Warning != "" || result.Identity == "" || len(result.Workspace.Tree) != 1 ||
+		!result.Workspace.Tree[0].IsDir || result.Workspace.Tree[0].Name != "drafts" {
+		t.Fatalf("new folder missing from result: %#v", result)
+	}
+	if result.Workspace.Tree[0].Identity != result.Identity {
+		t.Fatalf("folder result/tree identity mismatch: %#v", result)
 	}
 }
 
@@ -37,7 +41,9 @@ func TestMoveFileIntoFolder(t *testing.T) {
 	if _, err := service.Open(root); err != nil {
 		t.Fatal(err)
 	}
-	result, err := service.Move(file, folder)
+	fileIdentity := currentIdentity(t, service, file)
+	folderIdentity := currentIdentity(t, service, folder)
+	result, err := service.Move(file, folder, fileIdentity, folderIdentity)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +63,9 @@ func TestMoveRejectsFolderDescendant(t *testing.T) {
 	if _, err := service.Open(root); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Move(parent, child); err == nil {
+	parentIdentity := currentIdentity(t, service, parent)
+	childIdentity := currentIdentity(t, service, child)
+	if _, err := service.Move(parent, child, parentIdentity, childIdentity); err == nil {
 		t.Fatal("expected descendant move to fail")
 	}
 }
@@ -132,10 +140,7 @@ func TestTrashMovesEntryToRecoverableLocation(t *testing.T) {
 	if _, err := service.Open(root); err != nil {
 		t.Fatal(err)
 	}
-	identity, err := service.InspectEntry(file)
-	if err != nil {
-		t.Fatal(err)
-	}
+	identity := currentIdentity(t, service, file)
 	result, err := service.Trash(file, identity)
 	if err != nil {
 		t.Fatal(err)
@@ -163,10 +168,7 @@ func TestConfiguredTrashCollisionUsesAnotherRecoverableName(t *testing.T) {
 	if _, err := service.Open(root); err != nil {
 		t.Fatal(err)
 	}
-	identity, err := service.InspectEntry(file)
-	if err != nil {
-		t.Fatal(err)
-	}
+	identity := currentIdentity(t, service, file)
 	if _, err := service.Trash(file, identity); err != nil {
 		t.Fatal(err)
 	}

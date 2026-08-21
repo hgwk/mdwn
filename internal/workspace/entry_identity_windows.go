@@ -13,6 +13,9 @@ import (
 func inspectEntryIdentity(directory *saveDirectory, name string) (inspectedEntry, error) {
 	file, firstErr := openWindowsIdentity(directory, name, false)
 	if firstErr != nil {
+		if errors.Is(firstErr, errSymbolicLinksUnsupported) {
+			return inspectedEntry{}, firstErr
+		}
 		var directoryErr error
 		file, directoryErr = openWindowsIdentity(directory, name, true)
 		if directoryErr != nil {

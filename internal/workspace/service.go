@@ -4,12 +4,9 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
-	"unicode/utf8"
 )
 
 var ErrConflict = errors.New("changed on disk since it was opened")
@@ -28,11 +25,6 @@ var ErrReadOnly = errors.New("is read-only")
 // settle the buffer first, so they would wait on it too.
 var ErrLocked = errors.New("is open in another program")
 
-// ErrWorkspaceMissing separates a folder that is gone, which the caller should
-// forget, from one that is merely unreachable right now - an unmounted drive or
-// a sleeping share - which it should keep.
-var ErrWorkspaceMissing = errors.New("workspace folder is missing")
-
 // ErrSelectionCancelled reports that the reader dismissed a native picker.
 // Nothing went wrong, so the frontend suppresses it rather than showing a
 // banner - which is why it needs to be one recognisable phrase and not any
@@ -47,9 +39,14 @@ var ErrSelectionCancelled = errors.New("selection cancelled")
 var ErrNotUTF8 = errors.New("is not UTF-8 text, so MDWN cannot work with it without changing the file")
 
 type Service struct {
-	root      string
-	rootReal  string
-	trashRoot string
+	root            string
+	rootReal        string
+	rootInfo        os.FileInfo
+	rootIdentity    string
+	lastSnapshot    Snapshot
+	identityLineage map[string]entryIdentityLineage
+	afterSaveCommit func()
+	trashRoot       string
 }
 
 func NewService() *Service {
@@ -65,80 +62,59 @@ func (s *Service) Open(path string) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, workspaceRefusal(err, root)
 	}
-	info, err := os.Stat(root)
+	info, err := os.Stat(realRoot)
 	if err != nil {
 		return Snapshot{}, workspaceRefusal(err, root)
 	}
 	if !info.IsDir() {
-		// Not transient and never going to become a workspace, so the caller
-		// should forget it exactly as it forgets a folder that is gone.
-		return Snapshot{}, fmt.Errorf("%w: %s is not a folder", ErrWorkspaceMissing, filepath.Base(root))
+		// This path exists and is definitively not a workspace. Unlike ENOENT,
+		// it cannot be an external volume that merely has not mounted yet.
+		return Snapshot{}, fmt.Errorf("%w: %q is not a folder", ErrWorkspaceMissing, filepath.Base(root))
 	}
-
-	tree, err := scanDirectory(root, root)
+	rootDirectory, err := openStableDirectory(realRoot, ".")
 	if err != nil {
 		return Snapshot{}, workspaceRefusal(err, root)
 	}
+	defer rootDirectory.Close()
+	stableInfo, err := rootDirectory.file.Stat()
+	if err != nil {
+		return Snapshot{}, workspaceRefusal(err, root)
+	}
+	if !os.SameFile(info, stableInfo) {
+		return Snapshot{}, workspaceReplacedRefusal(root)
+	}
+	info = stableInfo
+	rootIdentity := ""
+	if inspected, identityErr := inspectOpenFile(rootDirectory.file, true); identityErr == nil {
+		rootIdentity = inspected.identity
+	} else if !errors.Is(identityErr, errStableEntryIdentityUnavailable) {
+		return Snapshot{}, workspaceRefusal(identityErr, root)
+	}
+
+	tree, scanErr := scanStableWorkspace(root, realRoot, info, rootIdentity, rootDirectory)
+	if identityErr := validateRootIdentity(root, realRoot, info); identityErr != nil {
+		return Snapshot{}, identityErr
+	}
+	if scanErr != nil {
+		return Snapshot{}, workspaceScanRefusal(scanErr, root)
+	}
 	s.root = root
 	s.rootReal = realRoot
-	return Snapshot{Name: filepath.Base(root), Path: root, Tree: tree}, nil
+	s.rootInfo = info
+	s.rootIdentity = rootIdentity
+	s.identityLineage = nil
+	snapshot := Snapshot{Name: filepath.Base(root), Path: root, Tree: tree, Identity: rootIdentity}
+	s.rememberSnapshot(snapshot)
+	return snapshot, nil
 }
 
-func (s *Service) OpenFile(path string) (OpenedFile, error) {
-	if !isMarkdown(path) {
-		return OpenedFile{}, errors.New("only markdown documents are supported")
-	}
-	snapshot, err := s.Open(filepath.Dir(path))
-	if err != nil {
-		return OpenedFile{}, err
-	}
-	document, err := s.Read(path)
-	if err != nil {
-		return OpenedFile{}, err
-	}
-	return OpenedFile{Workspace: snapshot, Document: document}, nil
-}
-
-func (s *Service) Read(path string) (Document, error) {
-	resolved, err := s.resolveMarkdown(path)
-	if err != nil {
-		return Document{}, err
-	}
-	directory, base, err := s.openPathDirectory(resolved)
-	if err != nil {
-		return Document{}, err
-	}
-	defer directory.Close()
-	file, err := directory.openFile(base, false)
-	if err != nil {
-		// openat returns a bare errno, so without this the reader is told only
-		// "no such file or directory" with nothing to say which document.
-		return Document{}, entryRefusal(err, base)
-	}
-	defer file.Close()
-	data, err := io.ReadAll(file)
-	if err != nil {
-		return Document{}, entryRefusal(err, base)
-	}
-	if !utf8.Valid(data) {
-		return Document{}, fmt.Errorf("%q %w", filepath.Base(resolved), ErrNotUTF8)
-	}
-	document := documentFrom(resolved, data)
-	// Saving replaces the file through an atomic rename, so report native
-	// read-only markers and ACL denials before the first attempted save - and
-	// the folder too, since the rename needs a temporary file beside the
-	// document and a folder that takes no new entries stops the save just as
-	// surely as a read-only document does.
-	if info, statErr := file.Stat(); statErr == nil {
-		document.ReadOnly = documentIsReadOnly(directory, base, file, info) || !directoryAcceptsAnEntry(directory)
-	}
-	return document, nil
-}
-
-func (s *Service) Create(parent, name string) (Document, error) {
+func (s *Service) Create(parent, name string) (DocumentMutationResult, error) {
+	// The current UI creates only at the verified workspace root. A future
+	// nested-folder create surface must also pass that folder's Entry identity;
+	// a path alone cannot distinguish a stale same-name replacement.
 	name, err := validName(name)
 	if err != nil {
-		return Document{}, err
+		return DocumentMutationResult{}, err
 	}
 	// Only a Markdown suffix counts as an extension. "2026-08-19.notes" is a
 	// name with a dot in it, not a file type.
@@ -147,21 +123,48 @@ func (s *Service) Create(parent, name string) (Document, error) {
 	}
 	path, err := s.resolveMarkdown(filepath.Join(parent, name))
 	if err != nil {
-		return Document{}, err
+		return DocumentMutationResult{}, err
 	}
 	directory, base, err := s.openPathDirectory(path)
 	if err != nil {
-		return Document{}, err
+		return DocumentMutationResult{}, err
 	}
 	defer directory.Close()
+	if err = directory.ensureStable(); err != nil {
+		return DocumentMutationResult{}, entryRefusal(err, base)
+	}
+	before, err := s.snapshotBeforeMutation()
+	if err != nil {
+		return DocumentMutationResult{}, err
+	}
+	if err = directory.ensureStable(); err != nil {
+		return DocumentMutationResult{}, entryRefusal(err, base)
+	}
 	file, err := directory.createFile(base, 0o644)
 	if err != nil {
-		return Document{}, entryRefusal(err, base)
+		if errors.Is(err, errMutationApplied) {
+			document := documentFrom(path, nil)
+			return s.finishCreatedDocument(before, document,
+				func() (Snapshot, error) { return Snapshot{}, err }), nil
+		}
+		return DocumentMutationResult{}, entryRefusal(err, base)
 	}
+	document := documentFrom(path, nil)
+	created, identityErr := inspectOpenFile(file, false)
+	if identityErr != nil {
+		created = inspectedEntry{}
+	}
+	document.Identity = created.identity
 	if err = file.Close(); err != nil {
-		return Document{}, entryRefusal(err, base)
+		result := s.finishCreatedDocument(before, document,
+			func() (Snapshot, error) { return Snapshot{}, entryRefusal(err, base) }, created.identity)
+		return result, nil
 	}
-	return documentFrom(path, nil), nil
+	if err = directory.ensureStable(); err != nil {
+		return s.finishCreatedDocument(before, document,
+			func() (Snapshot, error) { return Snapshot{}, err }, created.identity), nil
+	}
+	return s.finishCreatedDocument(before, document, s.snapshot, created.identity), nil
 }
 
 func (s *Service) resolveMarkdown(path string) (string, error) {
@@ -176,8 +179,8 @@ func (s *Service) resolveMarkdown(path string) (string, error) {
 }
 
 func (s *Service) resolveWithinRoot(path string) (string, error) {
-	if s.root == "" {
-		return "", errors.New("no workspace is open")
+	if err := s.validateWorkspaceRoot(); err != nil {
+		return "", err
 	}
 	absolute, err := filepath.Abs(path)
 	if err != nil {
@@ -211,29 +214,19 @@ func rejectSymlinkComponents(root, relative string) error {
 		if err != nil {
 			// os.Lstat reports the absolute path it walked to, which is exactly
 			// what must not reach the reader. Name the component instead.
+			if errors.Is(err, os.ErrNotExist) {
+				return parentMissingRefusal(part)
+			}
 			return entryRefusal(err, part)
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
 			return errors.New("symbolic links are not supported")
 		}
+		if index < len(parts)-1 && !info.IsDir() {
+			return parentMissingRefusal(part)
+		}
 	}
 	return nil
-}
-
-func workspaceRefusal(err error, root string) error {
-	name := filepath.Base(filepath.Clean(root))
-	if name == "." || name == string(filepath.Separator) || name == filepath.VolumeName(root) {
-		name = "selected folder"
-	}
-	if errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("%w: %s", ErrWorkspaceMissing, name)
-	}
-	if errors.Is(err, os.ErrPermission) {
-		return fmt.Errorf("workspace %q cannot be opened: %w", name, os.ErrPermission)
-	}
-	// Do not wrap arbitrary filesystem failures here. PathError and LinkError
-	// carry absolute paths, and custom filesystem errors may embed one in text.
-	return fmt.Errorf("workspace %q could not be opened", name)
 }
 
 func documentFrom(path string, content []byte) Document {
@@ -247,41 +240,4 @@ func versionOf(content []byte) string {
 func isMarkdown(path string) bool {
 	extension := strings.ToLower(filepath.Ext(path))
 	return extension == ".md" || extension == ".markdown"
-}
-
-func scanDirectory(root, directory string) ([]Entry, error) {
-	dirEntries, err := os.ReadDir(directory)
-	if err != nil {
-		return nil, err
-	}
-	entries := make([]Entry, 0, len(dirEntries))
-	for _, item := range dirEntries {
-		if strings.HasPrefix(item.Name(), ".") {
-			continue
-		}
-		if item.Type()&os.ModeSymlink != 0 {
-			continue
-		}
-		path := filepath.Join(directory, item.Name())
-		relative, _ := filepath.Rel(root, path)
-		if item.IsDir() {
-			// A directory we cannot read still exists. Dropping it would tell
-			// the reader their files are gone; listing it empty tells the
-			// truth and leaves the reason to the filesystem.
-			children, childErr := scanDirectory(root, path)
-			if childErr != nil {
-				children = nil
-			}
-			entries = append(entries, Entry{Name: item.Name(), Path: path, Relative: relative, IsDir: true, Label: finderLabel(path), Children: children})
-		} else if isMarkdown(path) {
-			entries = append(entries, Entry{Name: item.Name(), Path: path, Relative: relative, Label: finderLabel(path)})
-		}
-	}
-	sort.Slice(entries, func(i, j int) bool {
-		if entries[i].IsDir != entries[j].IsDir {
-			return entries[i].IsDir
-		}
-		return strings.ToLower(entries[i].Name) < strings.ToLower(entries[j].Name)
-	})
-	return entries, nil
 }

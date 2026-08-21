@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -20,9 +19,24 @@ const windowsShareAll = windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE | win
 const windowsShareStableDirectory = windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE
 
 func openStableDirectory(root, relative string) (*saveDirectory, error) {
+	return openStableDirectoryAtIdentity(root, relative, nil)
+}
+
+func openStableDirectoryAtIdentity(root, relative string, expected os.FileInfo) (*saveDirectory, error) {
 	current, err := openWindowsAbsolute(root, true)
 	if err != nil {
 		return nil, err
+	}
+	if expected != nil {
+		opened, statErr := current.Stat()
+		if statErr != nil {
+			current.Close()
+			return nil, statErr
+		}
+		if !os.SameFile(expected, opened) {
+			current.Close()
+			return nil, errWorkspaceRootChanged
+		}
 	}
 	guards := make([]*os.File, 0)
 	walked := root
@@ -33,7 +47,7 @@ func openStableDirectory(root, relative string) (*saveDirectory, error) {
 		next, openErr := openWindowsRelative(current, part, windows.FILE_GENERIC_READ, windows.FILE_OPEN, true)
 		if openErr != nil {
 			closeWindowsDirectoryChain(current, guards)
-			return nil, openErr
+			return nil, &stableDirectoryOpenError{component: part, cause: openErr}
 		}
 		walked = filepath.Join(walked, part)
 		if openErr = verifyWindowsHandle(next, walked); openErr != nil {
@@ -55,12 +69,16 @@ func closeWindowsDirectoryChain(current *os.File, guards []*os.File) {
 }
 
 func (d *saveDirectory) openFile(name string, writable bool) (*os.File, error) {
-	if err := d.ensureStable(); err != nil {
-		return nil, err
-	}
 	access := uint32(windows.FILE_GENERIC_READ)
 	if writable {
 		access = windows.FILE_GENERIC_READ | windows.FILE_GENERIC_WRITE
+	}
+	return d.openFileWithAccess(name, access)
+}
+
+func (d *saveDirectory) openFileWithAccess(name string, access uint32) (*os.File, error) {
+	if err := d.ensureStable(); err != nil {
+		return nil, err
 	}
 	file, err := openWindowsRelative(d.file, name, access, windows.FILE_OPEN, false)
 	if err != nil {
@@ -91,7 +109,7 @@ func (d *saveDirectory) createCandidate(preserveSecurity bool) (*os.File, string
 			preferredAccess |= windows.WRITE_OWNER
 		}
 		file, err := d.createExclusiveFile(name, preferredAccess)
-		if preserveSecurity && errors.Is(err, os.ErrPermission) {
+		if preserveSecurity && errors.Is(err, os.ErrPermission) && !errors.Is(err, errMutationApplied) {
 			// Shared folders can allow create/write/DACL while withholding owner
 			// changes. Retry without the optional ownership right.
 			file, err = d.createExclusiveFile(name, access)
@@ -121,7 +139,7 @@ func (d *saveDirectory) createExclusiveFile(name string, access uint32) (*os.Fil
 	}
 	if err != nil {
 		file.Close()
-		return nil, err
+		return nil, errors.Join(err, errMutationApplied)
 	}
 	return file, nil
 }
@@ -166,6 +184,10 @@ func (d *saveDirectory) ensureStable() error {
 }
 
 func openWindowsAbsolute(path string, directory bool) (*os.File, error) {
+	return openWindowsAbsoluteWithAccess(path, windows.FILE_GENERIC_READ, directory)
+}
+
+func openWindowsAbsoluteWithAccess(path string, access uint32, directory bool) (*os.File, error) {
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, err
@@ -178,7 +200,7 @@ func openWindowsAbsolute(path string, directory bool) (*os.File, error) {
 	if directory {
 		share = windowsShareStableDirectory
 	}
-	handle, err := windows.CreateFile(name, windows.FILE_GENERIC_READ, share, nil,
+	handle, err := windows.CreateFile(name, access, share, nil,
 		windows.OPEN_EXISTING, flags, 0)
 	if err != nil {
 		return nil, err
@@ -191,46 +213,13 @@ func openWindowsAbsolute(path string, directory bool) (*os.File, error) {
 	return file, nil
 }
 
-func openWindowsRelative(parent *os.File, name string, access, disposition uint32, directory bool) (*os.File, error) {
-	if filepath.Base(name) != name || name == "." || name == ".." {
-		return nil, errors.New("invalid item name")
-	}
-	objectName, err := windows.NewNTUnicodeString(name)
-	if err != nil {
-		return nil, err
-	}
-	attributes := &windows.OBJECT_ATTRIBUTES{
-		RootDirectory: windows.Handle(parent.Fd()), ObjectName: objectName,
-		Attributes: windows.OBJ_CASE_INSENSITIVE,
-	}
-	attributes.Length = uint32(unsafe.Sizeof(*attributes))
-	options := uint32(windows.FILE_OPEN_REPARSE_POINT | windows.FILE_SYNCHRONOUS_IO_NONALERT)
-	if directory {
-		options |= windows.FILE_DIRECTORY_FILE
-	} else {
-		options |= windows.FILE_NON_DIRECTORY_FILE
-	}
-	var handle windows.Handle
-	var status windows.IO_STATUS_BLOCK
-	share := uint32(windowsShareAll)
-	if directory {
-		share = windowsShareStableDirectory
-	}
-	err = windows.NtCreateFile(&handle, access, attributes, &status, nil, windows.FILE_ATTRIBUTE_NORMAL,
-		share, disposition, options, 0, 0)
-	if err != nil {
-		return nil, windowsNTError(err)
-	}
-	return os.NewFile(uintptr(handle), name), nil
-}
-
 func verifyWindowsHandle(file *os.File, expected string) error {
 	var info windows.ByHandleFileInformation
 	if err := windows.GetFileInformationByHandle(windows.Handle(file.Fd()), &info); err != nil {
 		return err
 	}
 	if info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-		return errors.New("symbolic links and reparse points are not supported")
+		return errSymbolicLinksUnsupported
 	}
 	actual, err := finalWindowsPath(windows.Handle(file.Fd()))
 	if err != nil {

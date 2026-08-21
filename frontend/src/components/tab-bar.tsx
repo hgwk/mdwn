@@ -193,7 +193,7 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
                 // The roving tabIndex covered the tabs but not these, so every
                 // open document added a stop: eight open documents put ten stops
                 // in the header. A tab and its close are one stop together.
-                tabIndex={active ? 0 : -1}
+                tabIndex={-1}
                 onClick={() => onClose(document.path)}
               >
                 <X className="size-3" />

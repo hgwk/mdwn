@@ -30,7 +30,7 @@ func TestRefusalsNameTheItemAndCarryNoPath(t *testing.T) {
 		run   func() error
 	}{
 		{"save into a folder that is not there", "gone", func() error {
-			_, err := service.Save(filepath.Join(root, "gone", "x.md"), "hi", "")
+			_, err := service.Save(filepath.Join(root, "gone", "x.md"), "hi", "", "")
 			return err
 		}},
 		{"create in a folder that is not there", "gone", func() error {

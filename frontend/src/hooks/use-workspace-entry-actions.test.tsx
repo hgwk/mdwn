@@ -2,35 +2,59 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { bindings, deferred, document, resetBindings } from "./use-workspace.test-support"
+import { bindings, deferred, document, openedWorkspace, resetBindings } from "./use-workspace.test-support"
 import type { RenameResult } from "@/types"
 
 const { useWorkspace } = await import("@/hooks/use-workspace")
 
 const workspace = { path: "/w", name: "w", tree: [] }
 const nested = { ...document, path: "/w/folder/note.md", readOnly: false }
+const duplicateNames = [
+  { ...nested, path: "/w/folder/alpha/shared/note.md" },
+  { ...nested, path: "/w/folder/bravo/shared/note.md" },
+]
 const renamedPath = "/w/renamed/note.md"
 const renameResult = {
   workspace,
   oldPath: "/w/folder",
   newPath: "/w/renamed",
   isDir: true,
+  applied: true,
 } as unknown as RenameResult
 
-async function showDocument() {
-  bindings.OpenWorkspace.mockResolvedValue(workspace)
+async function showDocuments(opened = [nested]) {
+  bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(workspace))
   bindings.ReopenWorkspace.mockResolvedValue(workspace)
-  bindings.ReadDocument.mockResolvedValue(nested)
+  bindings.ReadDocument.mockImplementation(async (path: string) => opened.find((entry) => entry.path === path) ?? nested)
   const view = renderHook(() => useWorkspace())
   await act(async () => {
     await view.result.current.openWorkspace()
-    await view.result.current.openDocument(nested.path)
+    for (const entry of opened) await view.result.current.openDocument(entry.path)
   })
   return view
 }
 
+const showDocument = () => showDocuments()
+
 describe("entry action serialization", () => {
   beforeEach(resetBindings)
+
+  it("uses the applied create snapshot without a second refresh", async () => {
+    const view = await showDocument()
+    const created = { ...document, path: "/w/new.md", name: "new.md", content: "", version: "empty" }
+    const refreshed = { ...workspace, tree: [{ name: "new.md", path: created.path, isDir: false, label: 0 }] }
+    bindings.CreateDocument.mockResolvedValue({
+      workspace: refreshed, document: created, applied: true,
+    })
+    bindings.RefreshWorkspace.mockClear()
+    bindings.ReopenWorkspace.mockClear()
+
+    await act(async () => { await view.result.current.createDocument(workspace.path, "new.md") })
+
+    expect(bindings.RefreshWorkspace).not.toHaveBeenCalled()
+    expect(bindings.ReopenWorkspace).not.toHaveBeenCalled()
+    expect(view.result.current.snapshot).toEqual(refreshed)
+  })
 
   it("keeps the operation queue until an edit made during rename reaches the new path", async () => {
     const view = await showDocument()
@@ -39,18 +63,20 @@ describe("entry action serialization", () => {
     bindings.RenameEntry.mockReturnValue(renaming.promise)
     bindings.SaveDocument.mockReturnValue(saving.promise)
     let rename!: Promise<RenameResult>
-    act(() => { rename = view.result.current.renameEntry(renameResult.oldPath, "renamed") })
+    act(() => { rename = view.result.current.renameEntry(renameResult.oldPath, "renamed", "entry-id") })
     await waitFor(() => expect(bindings.RenameEntry).toHaveBeenCalledOnce())
     act(() => view.result.current.updateDocument(nested.path, "late edit"))
 
     const other = { path: "/other", name: "other", tree: [] }
     bindings.OpenWorkspace.mockClear()
-    bindings.OpenWorkspace.mockResolvedValue(other)
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(other))
     bindings.ReopenWorkspace.mockImplementation(async (path: string) => path === other.path ? other : workspace)
     let switching!: Promise<void>
     act(() => { switching = view.result.current.openWorkspace() })
     await act(async () => { renaming.resolve(renameResult) })
-    await waitFor(() => expect(bindings.SaveDocument).toHaveBeenCalledWith(renamedPath, "late edit", document.version))
+    await waitFor(() => expect(bindings.SaveDocument).toHaveBeenCalledWith(
+      renamedPath, "late edit", document.version, document.identity,
+    ))
     expect(bindings.OpenWorkspace).not.toHaveBeenCalled()
 
     await act(async () => {
@@ -67,15 +93,19 @@ describe("entry action serialization", () => {
     bindings.RenameEntry.mockReturnValue(renaming.promise)
     bindings.SaveDocument.mockRejectedValue(new Error("new path is locked"))
     let rename!: Promise<RenameResult>
-    act(() => { rename = view.result.current.renameEntry(renameResult.oldPath, "renamed") })
+    act(() => { rename = view.result.current.renameEntry(renameResult.oldPath, "renamed", "entry-id") })
     await waitFor(() => expect(bindings.RenameEntry).toHaveBeenCalledOnce())
     act(() => view.result.current.updateDocument(nested.path, "late edit"))
 
-    await act(async () => { renaming.resolve(renameResult) })
+    const warnedResult = {
+      ...renameResult, warning: "The workspace refresh was temporarily unavailable.",
+    } as RenameResult
+    await act(async () => { renaming.resolve(warnedResult) })
 
-    await expect(rename).resolves.toEqual(renameResult)
+    await expect(rename).resolves.toEqual(warnedResult)
     expect(view.result.current.documents[0]?.path).toBe(renamedPath)
-    expect(view.result.current.actionError).toMatch(/was renamed.*could not be saved/i)
+    expect(view.result.current.operationAlert).toMatch(/was renamed.*could not be saved/i)
+    expect(view.result.current.operationAlert).toMatch(/refresh was temporarily unavailable/i)
   })
 
   /** The two pre-flight refusals were the only ones in the app that read like
@@ -85,8 +115,8 @@ describe("entry action serialization", () => {
       read-only document with an unsaved edit: the move was correctly refused,
       and this was the second line the reader got. */
   it.each([
-    ["move", (view: Awaited<ReturnType<typeof showDocument>>) => view.result.current.moveEntry("/w/folder", "/w/target"), /it was not moved/],
-    ["rename", (view: Awaited<ReturnType<typeof showDocument>>) => view.result.current.renameEntry("/w/folder", "renamed"), /it was not renamed/],
+    ["move", (view: Awaited<ReturnType<typeof showDocument>>) => view.result.current.moveEntry("/w/folder", "/w/target", "entry-id", "target-id"), /requested move did not happen/],
+    ["rename", (view: Awaited<ReturnType<typeof showDocument>>) => view.result.current.renameEntry("/w/folder", "renamed", "entry-id"), /requested rename did not happen/],
   ])("names the document that blocked a %s", async (_label, run, expected) => {
     const view = await showDocument()
     bindings.SaveDocument.mockRejectedValue(new Error(`"${nested.name}" is read-only`))
@@ -97,5 +127,24 @@ describe("entry action serialization", () => {
     await waitFor(() => expect(view.result.current.actionError).toMatch(expected))
     expect(view.result.current.actionError).toContain(nested.name)
     expect(view.result.current.actionError).not.toMatch(/open documents/)
+    expect(view.result.current.actionError).not.toMatch(/\bit was\b/i)
+  })
+
+  it("uses the shortest unique workspace-relative paths for same-name blockers", async () => {
+    const view = await showDocuments(duplicateNames)
+    bindings.SaveDocument.mockRejectedValue(new Error('"note.md" is read-only'))
+    act(() => {
+      for (const entry of duplicateNames) view.result.current.updateDocument(entry.path, "an edit that cannot be saved")
+    })
+
+    await act(async () => {
+      await view.result.current.moveEntry("/w/folder", "/w/target", "entry-id", "target-id").catch(() => undefined)
+    })
+
+    const refusal = view.result.current.actionError ?? ""
+    expect(refusal).toContain("alpha/shared/note.md")
+    expect(refusal).toContain("bravo/shared/note.md")
+    expect(refusal).not.toContain("/w/")
+    expect(refusal).toMatch(/requested move did not happen/i)
   })
 })

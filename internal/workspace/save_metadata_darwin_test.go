@@ -33,7 +33,7 @@ func TestSavePreservesExtendedAttributesAndFinderLabel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = service.Save(path, "after", document.Version); err != nil {
+	if _, err = service.Save(path, "after", document.Version, document.Identity); err != nil {
 		t.Fatal(err)
 	}
 
@@ -71,7 +71,7 @@ func TestSavePreservesAccessControlList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = service.Save(path, "after", document.Version); err != nil {
+	if _, err = service.Save(path, "after", document.Version, document.Identity); err != nil {
 		t.Fatal(err)
 	}
 	output, err := exec.Command("ls", "-le", path).CombinedOutput()

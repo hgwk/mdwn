@@ -6,7 +6,11 @@ type InspectTrashTarget = (entry: WorkspaceEntry) => Promise<TrashTarget | null>
 
 /** Keep the dialog coupled to the workspace and inspection request that opened
     it. A late inspection must not resurrect a target after a folder switch. */
-export function useTrashTarget(workspacePath: string | undefined, inspect: InspectTrashTarget) {
+export function useTrashTarget(
+  workspacePath: string | undefined,
+  activationEpoch: number,
+  inspect: InspectTrashTarget,
+) {
   const [target, setTarget] = useState<TrashTarget | null>(null)
   const requestGeneration = useRef(0)
 
@@ -14,7 +18,7 @@ export function useTrashTarget(workspacePath: string | undefined, inspect: Inspe
     requestGeneration.current += 1
     setTarget(null)
     return () => { requestGeneration.current += 1 }
-  }, [workspacePath])
+  }, [activationEpoch, workspacePath])
 
   const request = useCallback((entry: WorkspaceEntry) => {
     const generation = ++requestGeneration.current

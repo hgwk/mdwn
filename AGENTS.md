@@ -20,6 +20,9 @@ sync, backlinks, graph, or plugin system without explicit approval.
   `frontend/components.json`. Do not duplicate those tokens elsewhere.
 - `frontend/src/lib/shortcuts.json` is the shortcut manifest used by the
   frontend and native menu. Add or change application shortcuts there.
+- Save-location error sentinels are owned by
+  `internal/workspace/workspace_state.go`; their Wails message classifier is
+  `frontend/src/lib/document-save-issue.ts`. Update both with the contract test.
 - Keep normal hand-written source files at or below 300 lines, following the
   workspace-level gate.
 

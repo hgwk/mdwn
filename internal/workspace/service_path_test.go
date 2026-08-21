@@ -29,11 +29,18 @@ func TestDuplicateUsesAvailableName(t *testing.T) {
 	if _, err := service.Open(root); err != nil {
 		t.Fatal(err)
 	}
-	duplicate, err := service.Duplicate(path)
+	identity := currentIdentity(t, service, path)
+	duplicate, err := service.Duplicate(path, identity)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if duplicate.Name != "note copy 2.md" || duplicate.Content != "content" {
+	if !duplicate.Applied || duplicate.Warning != "" || duplicate.Identity == "" {
+		t.Fatalf("unexpected duplicate outcome: %#v", duplicate)
+	}
+	if duplicate.Document.Identity != duplicate.Identity {
+		t.Fatalf("duplicate result identity mismatch: %#v", duplicate)
+	}
+	if duplicate.Document.Name != "note copy 2.md" || duplicate.Document.Content != "content" {
 		t.Fatalf("unexpected duplicate: %#v", duplicate)
 	}
 }

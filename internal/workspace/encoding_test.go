@@ -84,7 +84,8 @@ func TestDuplicateRefusesAFileThatIsNotUTF8(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := service.Duplicate(path); err == nil {
+	identity := currentIdentity(t, service, path)
+	if _, err := service.Duplicate(path, identity); err == nil {
 		t.Fatal("duplicated a file that is not UTF-8 text")
 	} else if !strings.Contains(err.Error(), "is not UTF-8 text") {
 		t.Fatalf("unexpected refusal: %v", err)

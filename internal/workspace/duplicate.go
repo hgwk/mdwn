@@ -10,30 +10,49 @@ import (
 	"unicode/utf8"
 )
 
-func (s *Service) Duplicate(path string) (Document, error) {
+func (s *Service) Duplicate(path, expectedIdentity string) (DocumentMutationResult, error) {
 	resolved, err := s.resolveMarkdown(path)
 	if err != nil {
-		return Document{}, err
+		return DocumentMutationResult{}, err
 	}
 	directory, base, err := s.openPathDirectory(resolved)
 	if err != nil {
-		return Document{}, entryRefusal(err, filepath.Base(resolved))
+		return DocumentMutationResult{}, entryRefusal(err, filepath.Base(resolved))
 	}
 	defer directory.Close()
+	inspectedSource, err := inspectEntryIdentity(directory, base)
+	if err != nil {
+		return DocumentMutationResult{}, entryRefusal(err, base)
+	}
+	if !s.expectedIdentityMatches(resolved, expectedIdentity, inspectedSource.identity) {
+		return DocumentMutationResult{}, unverifiedEntryRefusal(resolved)
+	}
 	source, err := directory.openFile(base, false)
 	if err != nil {
-		return Document{}, entryRefusal(err, base)
+		return DocumentMutationResult{}, entryRefusal(err, base)
+	}
+	openedSource, identityErr := inspectOpenFile(source, false)
+	if identityErr != nil || !s.expectedIdentityMatches(resolved, expectedIdentity, openedSource.identity) {
+		_ = source.Close()
+		return DocumentMutationResult{}, unverifiedEntryRefusal(resolved)
 	}
 	content, readErr := io.ReadAll(source)
 	closeErr := source.Close()
 	if readErr != nil {
-		return Document{}, duplicateRefusal(base, "could not be read", readErr)
+		return DocumentMutationResult{}, duplicateRefusal(base, "could not be read", readErr)
 	}
 	if closeErr != nil {
-		return Document{}, duplicateRefusal(base, "could not be closed after reading", closeErr)
+		return DocumentMutationResult{}, duplicateRefusal(base, "could not be closed after reading", closeErr)
 	}
 	if !utf8.Valid(content) {
-		return Document{}, fmt.Errorf("%q %w", base, ErrNotUTF8)
+		return DocumentMutationResult{}, fmt.Errorf("%q %w", base, ErrNotUTF8)
+	}
+	before, err := s.snapshotBeforeMutation()
+	if err != nil {
+		return DocumentMutationResult{}, err
+	}
+	if err = directory.ensureStable(); err != nil {
+		return DocumentMutationResult{}, entryRefusal(err, base)
 	}
 	extension := filepath.Ext(base)
 	stem := strings.TrimSuffix(base, extension)
@@ -48,16 +67,66 @@ func (s *Service) Duplicate(path string) (Document, error) {
 			continue
 		}
 		if createErr != nil {
-			return Document{}, entryRefusal(createErr, name)
+			if errors.Is(createErr, errMutationApplied) {
+				document := documentFrom(filepath.Join(filepath.Dir(resolved), name), nil)
+				return s.finishCreatedDocument(before, document,
+					func() (Snapshot, error) { return Snapshot{}, createErr }), nil
+			}
+			return DocumentMutationResult{}, entryRefusal(createErr, name)
+		}
+		created, identityErr := inspectOpenFile(file, false)
+		if identityErr != nil {
+			created = inspectedEntry{}
 		}
 		if _, createErr = file.Write(content); createErr != nil {
-			return Document{}, discardDuplicate(directory, file, name, createErr)
+			failure := discardDuplicate(directory, file, name, createErr)
+			if remaining, ok := remainingDuplicateDocument(directory, resolved, name, created.identity); ok {
+				remaining.Identity = created.identity
+				return s.finishCreatedDocument(before, remaining,
+					func() (Snapshot, error) { return Snapshot{}, failure }, created.identity), nil
+			}
+			return DocumentMutationResult{}, failure
 		}
 		if createErr = file.Close(); createErr != nil {
-			return Document{}, discardDuplicate(directory, nil, name, createErr)
+			failure := discardDuplicate(directory, nil, name, createErr)
+			if remaining, ok := remainingDuplicateDocument(directory, resolved, name, created.identity); ok {
+				remaining.Identity = created.identity
+				return s.finishCreatedDocument(before, remaining,
+					func() (Snapshot, error) { return Snapshot{}, failure }, created.identity), nil
+			}
+			return DocumentMutationResult{}, failure
 		}
-		return documentFrom(filepath.Join(filepath.Dir(resolved), name), content), nil
+		document := documentFrom(filepath.Join(filepath.Dir(resolved), name), content)
+		document.Identity = created.identity
+		if createErr = directory.ensureStable(); createErr != nil {
+			return s.finishCreatedDocument(before, document,
+				func() (Snapshot, error) { return Snapshot{}, createErr }, created.identity), nil
+		}
+		return s.finishCreatedDocument(before, document, s.snapshot, created.identity), nil
 	}
+}
+
+func remainingDuplicateDocument(
+	directory *saveDirectory, sourcePath, name, expectedIdentity string,
+) (Document, bool) {
+	if expectedIdentity == "" {
+		return Document{}, false
+	}
+	file, err := directory.openFile(name, false)
+	if err != nil {
+		return Document{}, false
+	}
+	opened, identityErr := inspectOpenFile(file, false)
+	if identityErr != nil || opened.identity != expectedIdentity {
+		_ = file.Close()
+		return Document{}, false
+	}
+	data, readErr := io.ReadAll(file)
+	closeErr := file.Close()
+	if readErr != nil || closeErr != nil || !utf8.Valid(data) {
+		return Document{}, false
+	}
+	return documentFrom(filepath.Join(filepath.Dir(sourcePath), name), data), true
 }
 
 func discardDuplicate(directory *saveDirectory, file *os.File, name string, cause error) error {

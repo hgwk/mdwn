@@ -52,6 +52,7 @@ describe("document-session lifecycle recovery", () => {
       renamedPath,
       "edited after rename",
       expect.any(String),
+      document.identity,
     )
     expect(view.result.current.documents[0]).toMatchObject({ path: renamedPath, dirty: false })
     expect(view.result.current.saveState).toBe("Saved")
@@ -109,7 +110,7 @@ describe("document-session lifecycle recovery", () => {
       version: "v3",
     })
 
-    await act(async () => { await view.result.current.resolveConflict("useDisk") })
+    await act(async () => { await view.result.current.resolveConflict(document.path, "useDisk") })
 
     expect(bindings.ReadDocument).toHaveBeenCalledTimes(3)
     expect(bindings.ReadDocument).toHaveBeenLastCalledWith(document.path)
@@ -160,6 +161,7 @@ describe("document-session lifecycle recovery", () => {
     await act(async () => { await view.result.current.saveDocuments([document.path, other.path]) })
 
     bindings.SaveDocument.mockReset()
+    bindings.ReadDocument.mockResolvedValue({ ...other, content: "outside change", version: "o3" })
     bindings.SaveDocument
       .mockResolvedValueOnce({ ...document, content: document.content, version: "v3" })
       .mockRejectedValueOnce(new Error('"other.md" changed on disk since it was opened'))
@@ -169,6 +171,9 @@ describe("document-session lifecycle recovery", () => {
 
     expect(view.result.current.saveFailures[document.path]).toBeUndefined()
     expect(view.result.current.saveFailures[other.path]).toContain("changed on disk")
+    expect(view.result.current.saveIssues.find((issue) => issue.path === other.path)).toMatchObject({
+      kind: "conflict", diskContent: "outside change", diskVersion: "o3",
+    })
   })
 
   it("rolls a captured discard baseline back at its remapped path", async () => {
@@ -186,6 +191,55 @@ describe("document-session lifecycle recovery", () => {
     await act(async () => { resume = await view.result.current.suspendAndRollbackSaves(baseline) })
     resume()
 
-    expect(bindings.SaveDocument).toHaveBeenLastCalledWith(renamed, document.content, "v2")
+    expect(bindings.SaveDocument).toHaveBeenLastCalledWith(
+      renamed, document.content, "v2", document.identity,
+    )
+  })
+
+  it("does not replay an old rename over a newly created document at the old path", async () => {
+    const renamed = "/w/renamed.md"
+    const replacement = { ...document, content: "new file", version: "new-v1" }
+    const view = renderHook(() => useDocumentSessions())
+    act(() => {
+      view.result.current.setDocuments([{ ...document, readOnly: false, dirty: false }])
+      view.result.current.remapSessionPaths(document.path, renamed, false)
+      view.result.current.replaceDocuments((current) => [
+        ...current, { ...replacement, readOnly: false, dirty: false },
+      ])
+    })
+    const baseline = view.result.current.capturePersisted([replacement.path])
+    act(() => view.result.current.updateDocument(replacement.path, "new file edited"))
+    bindings.SaveDocument
+      .mockResolvedValueOnce({ ...replacement, content: "new file edited", version: "new-v2" })
+      .mockResolvedValueOnce({ ...replacement, version: "new-v3" })
+    await act(async () => { await view.result.current.saveDocument(replacement.path) })
+
+    let resume!: () => void
+    await act(async () => { resume = await view.result.current.suspendAndRollbackSaves(baseline) })
+    resume()
+
+    expect(bindings.SaveDocument).toHaveBeenLastCalledWith(
+      replacement.path, "new file", "new-v2", replacement.identity,
+    )
+    expect(bindings.SaveDocument.mock.calls.some(([path]) => path === renamed)).toBe(false)
+  })
+
+  it("does not carry an issue into a replacement session with the same path", async () => {
+    const view = renderHook(() => useDocumentSessions())
+    act(() => {
+      view.result.current.setDocuments([{ ...document, readOnly: false, dirty: false }])
+      view.result.current.updateDocument(document.path, "old session edit")
+    })
+    bindings.SaveDocument.mockRejectedValueOnce(new Error('"note.md" is read-only'))
+    await act(async () => { await view.result.current.saveDocument(document.path) })
+    expect(view.result.current.saveIssues).toHaveLength(1)
+
+    act(() => view.result.current.setDocuments([{
+      ...document, content: "fresh session", version: "fresh-v1", readOnly: false, dirty: false,
+    }]))
+
+    expect(view.result.current.saveIssues).toEqual([])
+    expect(view.result.current.hasSaveIssue(document.path)).toBe(false)
+    expect(view.result.current.saveState).toBe("Saved")
   })
 })

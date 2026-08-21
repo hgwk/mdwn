@@ -181,23 +181,25 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     const editor = view.current
     if (!editor) return
     const nextSeparator = lineSeparatorOf(content)
-    if (documentText(editor.state) === content && editor.state.lineBreak === nextSeparator) return
+    const separatorChanged = editor.state.lineBreak !== nextSeparator
+    const sourceChanged = documentText(editor.state) !== content
+    if (!sourceChanged && !separatorChanged) return
 
     synchronizingExternalContent.current = true
     try {
-      if (editor.state.lineBreak !== nextSeparator) {
+      if (separatorChanged) {
         editor.dispatch({
           effects: lineSeparator.current.reconfigure(EditorState.lineSeparator.of(nextSeparator)),
         })
       }
       if (documentText(editor.state) !== content) {
         editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: content } })
-        // The text in the editor is no longer the reader's, so neither is the
-        // history behind it. Dropping the history extension and putting it back
-        // starts an empty one: reconfiguring is the only way to clear it.
-        editor.dispatch({ effects: undoHistory.current.reconfigure([]) })
-        editor.dispatch({ effects: undoHistory.current.reconfigure(history()) })
       }
+      // A line-ending-only replacement can leave CodeMirror's Text value
+      // unchanged after the facet is reconfigured, but it is still a new byte
+      // source from disk. Undo must not cross that boundary either.
+      editor.dispatch({ effects: undoHistory.current.reconfigure([]) })
+      editor.dispatch({ effects: undoHistory.current.reconfigure(history()) })
     } finally {
       synchronizingExternalContent.current = false
     }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
-import { bindings, deferred, document, openDocument, resetBindings, trashIdentity, workspace } from "./use-workspace.test-support"
+import { bindings, deferred, document, openDocument, openedWorkspace, resetBindings, trashIdentity, workspace } from "./use-workspace.test-support"
 const { useWorkspace } = await import("@/hooks/use-workspace")
 
 describe("dirty document lifecycle", () => {
@@ -23,7 +23,9 @@ describe("dirty document lifecycle", () => {
       await closing
     })
 
-    expect(bindings.SaveDocument).toHaveBeenNthCalledWith(2, document.path, "latest", "v2")
+    expect(bindings.SaveDocument).toHaveBeenNthCalledWith(
+      2, document.path, "latest", "v2", document.identity,
+    )
     expect(view.result.current.documents).toEqual([])
   })
 
@@ -37,7 +39,7 @@ describe("dirty document lifecycle", () => {
     const keeping = deferred<typeof document>()
     bindings.SaveDocument.mockReturnValueOnce(keeping.promise)
     let resolving!: Promise<void>
-    act(() => { resolving = view.result.current.resolveConflict("keepMine") })
+    act(() => { resolving = view.result.current.resolveConflict(document.path, "keepMine") })
     await waitFor(() => expect(bindings.SaveDocument).toHaveBeenCalledTimes(2))
     act(() => view.result.current.updateDocument(document.path, "newer edit"))
     await act(async () => {
@@ -79,8 +81,16 @@ describe("dirty document lifecycle", () => {
     const first = deferred<typeof document>()
     const copy = { ...document, path: "/w/note copy.md", name: "note copy.md", version: "copy-v1" }
     bindings.SaveDocument.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ ...document, content: "latest", version: "v3" })
-    bindings.DuplicateDocument.mockResolvedValue(copy)
-    const view = await openDocument(useWorkspace)
+    bindings.DuplicateDocument.mockResolvedValue({ workspace, document: copy, applied: true })
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(workspace))
+    bindings.ReopenWorkspace.mockResolvedValue(workspace)
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => {
+      await view.result.current.openWorkspace()
+      await view.result.current.openDocument(document.path)
+      view.result.current.updateDocument(document.path, "edited in memory")
+    })
     let duplicating!: Promise<void>
     act(() => { duplicating = view.result.current.duplicateDocument(document.path) })
     await waitFor(() => expect(bindings.SaveDocument).toHaveBeenCalledTimes(1))
@@ -92,12 +102,14 @@ describe("dirty document lifecycle", () => {
       await duplicating
     })
 
-    expect(bindings.SaveDocument).toHaveBeenNthCalledWith(2, document.path, "latest", "v2")
-    expect(bindings.DuplicateDocument).toHaveBeenCalledWith(document.path)
+    expect(bindings.SaveDocument).toHaveBeenNthCalledWith(
+      2, document.path, "latest", "v2", document.identity,
+    )
+    expect(bindings.DuplicateDocument).toHaveBeenCalledWith(document.path, "entry-id")
   })
 
   it("does not replace dirty buffers when an OS-opened file is cancelled", async () => {
-    bindings.OpenWorkspace.mockResolvedValue(workspace)
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(workspace))
     bindings.ReopenWorkspace.mockResolvedValue(workspace)
     const view = renderHook(() => useWorkspace())
     await act(async () => { await view.result.current.openWorkspace() })
@@ -109,7 +121,9 @@ describe("dirty document lifecycle", () => {
     bindings.OpenFile.mockResolvedValue({
       workspace: { path: "/other", name: "other", entries: [] },
       document: { path: "/other/opened.md", name: "opened.md", content: "opened", version: "x1" },
+      workspaceIdentity: "other-id", documentIdentity: "opened-id",
     })
+    bindings.ReadExternalFile.mockRejectedValue(new Error('"opened.md" is outside the active workspace'))
     act(() => { void view.result.current.openFile("/other/opened.md") })
     await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
     await act(async () => { await view.result.current.resolveUnsavedAction("cancel") })
@@ -120,7 +134,9 @@ describe("dirty document lifecycle", () => {
 
   it("saves an affected buffer before moving its folder to Trash", async () => {
     bindings.SaveDocument.mockResolvedValue({ ...document, content: "edited in memory", version: "v2" })
-    bindings.TrashEntry.mockResolvedValue({ path: "/w", workspace: { ...workspace, entries: [] } })
+    bindings.TrashEntry.mockResolvedValue({
+      path: "/w", isDir: true, workspace: { ...workspace, entries: [] }, applied: true,
+    })
     const view = await openDocument(useWorkspace)
     let trashing!: Promise<unknown>
     act(() => { trashing = view.result.current.trashEntry("/w", trashIdentity) })
@@ -130,7 +146,9 @@ describe("dirty document lifecycle", () => {
       await trashing
     })
 
-    expect(bindings.SaveDocument).toHaveBeenCalledWith(document.path, "edited in memory", "v1")
+    expect(bindings.SaveDocument).toHaveBeenCalledWith(
+      document.path, "edited in memory", "v1", document.identity,
+    )
     expect(bindings.TrashEntry).toHaveBeenCalledWith("/w", trashIdentity)
     expect(view.result.current.documents).toEqual([])
   })

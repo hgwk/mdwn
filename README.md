@@ -104,6 +104,8 @@ manifest used by the window listener and native File menu.
 MDWN opens in source mode by default, so Markdown markers remain visible. The
 view button in the document footer switches the same editor area to Milkdown's
 read-only formatted CommonMark/GFM preview; the selected mode is remembered.
+Documents above the formatted-view safety limit stay source-only instead of
+freezing the window; the UI reports the current limit when that happens.
 
 Holding Command (Control outside macOS) by itself for 350ms shows a compact
 guide containing the currently supported shortcuts; releasing it dismisses the

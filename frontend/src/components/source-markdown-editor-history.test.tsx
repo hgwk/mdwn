@@ -45,4 +45,16 @@ describe("undo after the text has been replaced from disk", () => {
 
     expect(view.state.doc.toString()).toBe("mine\n")
   })
+
+  it("clears history when disk changed only the line-ending format", () => {
+    const first = show("mine\n")
+    first.view.dispatch({ changes: { from: first.view.state.doc.length, insert: "edited" } })
+
+    first.rerender(
+      <SourceMarkdownEditor documentSession={1} content={"mine\r\nedited"} onChange={() => {}} />,
+    )
+    undo(first.view)
+
+    expect(first.view.state.doc.sliceString(0, first.view.state.doc.length, first.view.state.lineBreak)).toBe("mine\r\nedited")
+  })
 })

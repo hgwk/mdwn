@@ -233,7 +233,7 @@ describe("TabBar", () => {
       open document added a tab stop. Measured in the running app with eight open:
       ten stops in the header, eight of them Close buttons. A tab and its close
       belong to one stop, the way the strip already treats the tabs. */
-  it("keeps the close buttons out of the tab order except for the active tab", () => {
+  it("keeps every close button out of the tab order", () => {
     installAnimationFrameMock()
     render(
       <TabBar documents={documents.slice(0, 4)} activePath="/w/charlie.md" onActivate={() => {}} onClose={() => {}} />,
@@ -241,7 +241,7 @@ describe("TabBar", () => {
 
     const closers = screen.getAllByRole("button", { name: /^Close / })
     expect(closers).toHaveLength(4)
-    expect(closers.map((button) => button.tabIndex)).toEqual([-1, -1, 0, -1])
+    expect(closers.map((button) => button.tabIndex)).toEqual([-1, -1, -1, -1])
   })
 
   it("closes the focused tab from the keyboard, so the button need not be a stop", () => {

@@ -3,6 +3,8 @@ import { vi } from "vitest"
 
 export const bindings = {
   ReopenWorkspace: vi.fn(),
+  ActivateOpenedWorkspace: vi.fn(),
+  RefreshWorkspace: vi.fn(),
   OpenWorkspace: vi.fn(),
   ReadDocument: vi.fn(),
   SaveDocument: vi.fn(),
@@ -17,19 +19,40 @@ export const bindings = {
   ChooseFinderIcon: vi.fn(),
   ResetFinderIcon: vi.fn(),
   OpenFile: vi.fn(),
+  ReadExternalFile: vi.fn(),
+  ActivateOpenedFile: vi.fn(),
   ConsumeLaunchPath: vi.fn(),
   QuitApplication: vi.fn(),
 }
 
 vi.mock("../../wailsjs/go/main/App", () => bindings)
 
-export const document = { path: "/w/note.md", name: "note.md", content: "on disk", version: "v1" }
+export const entryIdentity = "entry-id"
+export const rootIdentity = "root-id"
+export const document = {
+  path: "/w/note.md", name: "note.md", content: "on disk", version: "v1",
+  identity: entryIdentity,
+}
 export const trashIdentity = "01020304"
-export const workspace = { path: "/w", name: "w", entries: [] }
+export const workspace = {
+  path: "/w", name: "w", identity: rootIdentity, entries: [],
+  tree: [{
+    name: document.name, path: document.path, relative: document.name,
+    isDir: false, label: 0, identity: entryIdentity,
+  }],
+}
+
+export function openedWorkspace<T>(snapshot: T, workspaceIdentity = `workspace:${String((snapshot as { path?: string }).path)}`) {
+  return { workspace: snapshot, workspaceIdentity }
+}
 
 export function resetBindings() {
   localStorage.clear()
   for (const binding of Object.values(bindings)) binding.mockReset()
+  bindings.RefreshWorkspace.mockResolvedValue(workspace)
+  bindings.ActivateOpenedWorkspace.mockImplementation(async (path: string, workspaceIdentity: string) => (
+    openedWorkspace(await bindings.ReopenWorkspace(path), workspaceIdentity)
+  ))
 }
 
 export function deferred<T>() {

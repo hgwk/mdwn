@@ -77,7 +77,7 @@ func TestWindowsSaveCopiesSecurityThroughTheCandidateHandle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = service.Save(path, "after", document.Version); err != nil {
+	if _, err = service.Save(path, "after", document.Version, document.Identity); err != nil {
 		t.Fatal(err)
 	}
 	content, err := os.ReadFile(path)

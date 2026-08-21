@@ -25,9 +25,55 @@ func TestSaveDetectsExternalChange(t *testing.T) {
 	if err := os.WriteFile(path, []byte("external"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err = service.Save(path, "local", document.Version)
+	_, err = service.Save(path, "local", document.Version, document.Identity)
 	if !errors.Is(err, ErrConflict) {
 		t.Fatalf("expected conflict, got %v", err)
+	}
+}
+
+func TestSaveDetectsSameContentFileReplacement(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "note.md")
+	if err := os.WriteFile(path, []byte("same"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	document, err := service.Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Rename(path, filepath.Join(root, "original.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, []byte("same"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = service.Save(path, "local", document.Version, document.Identity)
+	if !errors.Is(err, ErrConflict) {
+		t.Fatalf("same-content replacement was overwritten: %v", err)
+	}
+	after, readErr := os.ReadFile(path)
+	if readErr != nil || string(after) != "same" {
+		t.Fatalf("replacement changed: %q %v", after, readErr)
+	}
+}
+
+func TestExistingFileSaveFailsClosedWithoutIdentity(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "note.md")
+	if err := os.WriteFile(path, []byte("before"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	document, _ := service.Read(path)
+	if _, err := service.Save(path, "after", document.Version, ""); !errors.Is(err, ErrConflict) {
+		t.Fatalf("identity-free save was accepted: %v", err)
 	}
 }
 
@@ -47,7 +93,7 @@ func TestSaveReportsAVanishedFileDistinctly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = service.Save(path, "edited in memory", document.Version)
+	_, err = service.Save(path, "edited in memory", document.Version, document.Identity)
 	if !errors.Is(err, ErrMissing) {
 		t.Fatalf("a deleted file should be recoverable, not a raw error: %v", err)
 	}
@@ -65,7 +111,7 @@ func TestSaveWithoutAnExpectedVersionRestoresADeletedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := service.Save(path, "edited in memory", ""); err != nil {
+	if _, err := service.Save(path, "edited in memory", "", ""); err != nil {
 		t.Fatalf("the buffer is the only surviving copy: %v", err)
 	}
 
@@ -91,13 +137,58 @@ func TestSaveRefusesAReadOnlyDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = service.Save(path, "overwritten", document.Version)
+	_, err = service.Save(path, "overwritten", document.Version, document.Identity)
 	if !errors.Is(err, ErrReadOnly) {
 		t.Fatalf("a read-only document should not be silently replaced: %v", err)
 	}
 	after, readErr := os.ReadFile(path)
 	if readErr != nil || string(after) != "# Note\n" {
 		t.Fatalf("contents changed: %v %q", readErr, string(after))
+	}
+}
+
+func TestSupportedReadOnlyReplacementStillRequiresIdentity(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "note.md")
+	mustWrite(t, path, "# Note\n")
+	if err := os.Chmod(path, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	document, _ := service.Read(path)
+	if _, err := service.Save(path, "overwritten", document.Version, ""); !errors.Is(err, ErrConflict) {
+		t.Fatalf("identity-free supported save was not a conflict: %v", err)
+	}
+}
+
+func TestSupportedReadOnlyReplacementIsAConflict(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "note.md")
+	mustWrite(t, path, "same")
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	document, _ := service.Read(path)
+	if err := os.Rename(path, filepath.Join(root, "original.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("same"), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Save(path, "mine", document.Version, document.Identity); !errors.Is(err, ErrConflict) {
+		t.Fatalf("read-only replacement was not a conflict: %v", err)
+	}
+}
+
+func TestUnavailableReadOnlyIdentityKeepsReadOnlyClassification(t *testing.T) {
+	service := NewService()
+	err := service.preflightSaveIdentity("note.md", "", &saveSource{readOnly: true})
+	if !errors.Is(err, ErrReadOnly) {
+		t.Fatalf("unavailable identity became a conflict: %v", err)
 	}
 }
 
@@ -118,7 +209,7 @@ func TestSaveDoesNotLeakTemporaryPathsIntoErrors(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chmod(root, 0o755) })
 
-	_, err = service.Save(path, "overwritten", document.Version)
+	_, err = service.Save(path, "overwritten", document.Version, document.Identity)
 	if err == nil {
 		t.Fatal("expected a refusal")
 	}

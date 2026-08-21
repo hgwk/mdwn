@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { shortenName, shortenPath } from "@/lib/display-name"
+import { shortenName, shortenPath, summarizeNames } from "@/lib/display-name"
 
 /** A name shown back to the reader is their own text and has no length. In the
     running app a 240 character name made the trash prompt's title run 1515px past
@@ -57,5 +57,16 @@ describe("shortenPath", () => {
 
   it("handles an empty path without inventing one", () => {
     expect(shortenPath("")).toBe("")
+  })
+})
+
+describe("summarizeNames", () => {
+  it("keeps a short list intact", () => {
+    expect(summarizeNames(["one.md", "two.md"])).toBe("one.md, two.md")
+  })
+
+  it("bounds both long names and a long list", () => {
+    expect(summarizeNames(["a".repeat(200), "two.md", "three.md", "four.md", "five.md"]))
+      .toMatch(/^a+…, two\.md, three\.md, and 2 more$/)
   })
 })

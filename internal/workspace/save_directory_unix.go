@@ -12,11 +12,26 @@ import (
 )
 
 func openStableDirectory(root, relative string) (*saveDirectory, error) {
+	return openStableDirectoryAtIdentity(root, relative, nil)
+}
+
+func openStableDirectoryAtIdentity(root, relative string, expected os.FileInfo) (*saveDirectory, error) {
 	rootFD, err := unix.Open(root, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0)
 	if err != nil {
 		return nil, err
 	}
 	current := os.NewFile(uintptr(rootFD), root)
+	if expected != nil {
+		opened, statErr := current.Stat()
+		if statErr != nil {
+			current.Close()
+			return nil, statErr
+		}
+		if !os.SameFile(expected, opened) {
+			current.Close()
+			return nil, errWorkspaceRootChanged
+		}
+	}
 	for _, part := range strings.Split(filepath.Clean(relative), string(filepath.Separator)) {
 		if part == "." || part == "" {
 			continue
@@ -24,7 +39,7 @@ func openStableDirectory(root, relative string) (*saveDirectory, error) {
 		nextFD, openErr := unix.Openat(int(current.Fd()), part, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0)
 		if openErr != nil {
 			current.Close()
-			return nil, openErr
+			return nil, &stableDirectoryOpenError{component: part, cause: openErr}
 		}
 		current.Close()
 		current = os.NewFile(uintptr(nextFD), part)

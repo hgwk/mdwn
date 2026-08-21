@@ -23,7 +23,7 @@ func TestSavePreservesFileMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = service.Save(path, "after", document.Version); err != nil {
+	if _, err = service.Save(path, "after", document.Version, document.Identity); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(path)
@@ -125,7 +125,7 @@ func TestCreateAcceptsOnlyOneVisibleFilename(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if document.Name != "release.notes.md" {
-		t.Fatalf("unexpected normalized name: %q", document.Name)
+	if document.Document.Name != "release.notes.md" {
+		t.Fatalf("unexpected normalized name: %q", document.Document.Name)
 	}
 }

@@ -5,6 +5,7 @@ import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
 import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
 import type { EditorMode } from "@/hooks/use-editor-mode"
 import { cn } from "@/lib/utils"
+import { annotatePreviewAccessibility } from "@/lib/preview-accessibility"
 import {
   decodeMarkdownFragment,
   isLocalMarkdownHref,
@@ -126,6 +127,7 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
         previewRef.current = instance
         const latestSource = latestContentRef.current
         if (latestSource !== initialSource) instance.update(latestSource)
+        if (host.current) annotatePreviewAccessibility(host.current)
         setState("ready")
       } catch {
         if (instance) {
@@ -151,6 +153,7 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
     if (!instance) return
     try {
       instance.update(content)
+      if (host.current) annotatePreviewAccessibility(host.current)
     } catch {
       previewRef.current = null
       destroyPreview(instance)
@@ -219,7 +222,7 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
         aria-label="Formatted Markdown preview"
         aria-hidden={state === "preparing" ? true : undefined}
         inert={state === "preparing" ? true : undefined}
-        className={cn("milkdown-editor min-h-0 overflow-y-auto outline-none", state === "ready" ? "flex-1" : "h-0 overflow-hidden")}
+        className={cn("milkdown-editor min-h-0 overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring/50", state === "ready" ? "flex-1" : "h-0 overflow-hidden")}
         onClick={openPreviewLink}
       />
     </div>

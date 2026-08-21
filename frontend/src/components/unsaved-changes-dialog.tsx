@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import type { UnsavedAction } from "@/hooks/use-workspace"
+import { summarizeNames } from "@/lib/display-name"
 
 interface UnsavedChangesDialogProps {
   action: UnsavedAction | null
@@ -9,7 +10,7 @@ interface UnsavedChangesDialogProps {
 }
 
 export function UnsavedChangesDialog({ action, resolving, onResolve }: UnsavedChangesDialogProps) {
-  const names = action?.documentNames.join(", ")
+  const names = action ? summarizeNames(action.documentNames) : ""
   return (
     <AlertDialog open={Boolean(action)}>
       <AlertDialogContent>

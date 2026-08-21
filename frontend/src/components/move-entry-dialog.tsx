@@ -1,0 +1,111 @@
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
+
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { moveEntryTargets } from "@/lib/move-entry-targets"
+import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
+
+interface MoveEntryDialogProps {
+  entry: WorkspaceEntry | null
+  snapshot: WorkspaceSnapshot
+  onOpenChange: (open: boolean) => void
+  onMove: (
+    path: string, targetFolder: string, sourceIdentity: string, targetIdentity: string,
+  ) => Promise<void>
+}
+
+export function MoveEntryDialog({ entry, snapshot, onOpenChange, onMove }: MoveEntryDialogProps) {
+  const targets = useMemo(
+    () => entry ? moveEntryTargets(snapshot, entry) : [],
+    [entry, snapshot],
+  )
+  const [targetPath, setTargetPath] = useState("")
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+  const requestGeneration = useRef(0)
+
+  useLayoutEffect(() => {
+    requestGeneration.current += 1
+    setTargetPath(targets[0]?.path ?? "")
+    setRefusal(null)
+    submittingRef.current = false
+    setSubmitting(false)
+  }, [entry])
+
+  useLayoutEffect(() => {
+    if (submittingRef.current) return
+    setTargetPath((current) => (
+      targets.some((target) => target.path === current) ? current : targets[0]?.path ?? ""
+    ))
+  }, [targets])
+
+  const changeOpen = (open: boolean) => {
+    if (!open && submittingRef.current) return
+    onOpenChange(open)
+  }
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const target = targets.find((candidate) => candidate.path === targetPath)
+    if (!entry || !target || submittingRef.current) return
+    const request = ++requestGeneration.current
+    const sourcePath = entry.path
+    const sourceIdentity = entry.identity ?? ""
+    submittingRef.current = true
+    setSubmitting(true)
+    try {
+      setRefusal(null)
+      await onMove(sourcePath, target.path, sourceIdentity, target.identity)
+      if (requestGeneration.current === request) onOpenChange(false)
+    } catch (cause) {
+      if (requestGeneration.current === request) {
+        setRefusal(String(cause).replace(/^Error:\s*/, ""))
+      }
+    } finally {
+      if (requestGeneration.current === request) {
+        submittingRef.current = false
+        setSubmitting(false)
+      }
+    }
+  }
+
+  return (
+    <Dialog open={Boolean(entry)} onOpenChange={changeOpen}>
+      <DialogContent showCloseButton={!submitting}>
+        <form onSubmit={submit}>
+          <DialogHeader>
+            <DialogTitle>Move {entry?.isDir ? "Folder" : "Document"}</DialogTitle>
+            <DialogDescription>
+              {refusal
+                ? <span role="alert" className="break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>
+                : targets.length ? "Choose a destination folder." : "No other destination folder is available."}
+            </DialogDescription>
+          </DialogHeader>
+          <label className="my-5 grid gap-2 text-xs font-medium" htmlFor="move-entry-target">
+            Destination Folder
+            <select
+              id="move-entry-target"
+              name="target-folder"
+              autoFocus
+              disabled={submitting || targets.length === 0}
+              value={targetPath}
+              onChange={(event) => { setTargetPath(event.target.value); setRefusal(null) }}
+              className="h-8 min-w-0 border border-input bg-background px-2 text-foreground outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
+            >
+              {targets.map((target) => (
+                <option key={target.path} value={target.path}>{target.label}</option>
+              ))}
+            </select>
+          </label>
+          <DialogFooter>
+            <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
+            <Button type="submit" disabled={!targetPath || submitting}>
+              {submitting ? "Moving…" : "Move"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

@@ -25,6 +25,12 @@ describe("where the reader was in a document", () => {
     expect(recallEditorPosition(1, 100)).toMatchObject({ anchor: 40, head: 52, topOffset: 90 })
   })
 
+  it("preserves a selection made backwards", () => {
+    rememberEditorPosition(1, { anchor: 52, head: 40, topOffset: 20, scroll: null, documentLength: 100 })
+
+    expect(recallEditorPosition(1, 100)).toMatchObject({ anchor: 52, head: 40, topOffset: 20 })
+  })
+
   /** The line offset alone cannot say where inside a soft-wrapped line the reader
       was, and Markdown prose is written as one long line per paragraph. Measured
       in the app on a single 40000 character line: the caret came back at 13986
@@ -71,7 +77,7 @@ describe("where the reader was in a document", () => {
 
   it("refuses a position it cannot trust rather than passing on a number", () => {
     rememberEditorPosition(11, { anchor: -1, head: 4, topOffset: 10, scroll: null, documentLength: 100 })
-    rememberEditorPosition(12, { anchor: 9, head: 4, topOffset: 10, scroll: null, documentLength: 100 })
+    rememberEditorPosition(12, { anchor: 9, head: -4, topOffset: 10, scroll: null, documentLength: 100 })
     rememberEditorPosition(13, { anchor: 1.5, head: 4, topOffset: 10, scroll: null, documentLength: 100 })
     rememberEditorPosition(14, { anchor: 1, head: 4, topOffset: 2.5, scroll: null, documentLength: 100 })
 

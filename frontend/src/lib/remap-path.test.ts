@@ -8,6 +8,7 @@ import {
   pathName,
   relativePathSegments,
   remapPath,
+  remapPathMap,
 } from "@/lib/remap-path"
 
 describe("remapPath", () => {
@@ -34,6 +35,12 @@ describe("remapPath", () => {
   it("keeps the legacy fallback for relative paths", () => {
     expect(remapPath("notes/drafts/one.md", "notes/drafts", "notes/archive", true))
       .toBe("notes/archive/one.md")
+  })
+
+  it("remaps path-keyed session state in place", () => {
+    const state = new Map([["/notes/drafts/one.md", 1], ["/notes/two.md", 2]])
+    remapPathMap(state, "/notes/drafts", "/notes/archive", true)
+    expect([...state]).toEqual([["/notes/archive/one.md", 1], ["/notes/two.md", 2]])
   })
 
   it("identifies descendants without matching sibling prefixes", () => {

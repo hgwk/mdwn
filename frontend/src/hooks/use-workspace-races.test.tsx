@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
-import { bindings, deferred, document, openDocument, resetBindings, trashIdentity, workspace } from "./use-workspace.test-support"
+import { bindings, deferred, document, openDocument, openedWorkspace, resetBindings, trashIdentity, workspace } from "./use-workspace.test-support"
 const { useWorkspace } = await import("@/hooks/use-workspace")
 
 describe("workspace lifecycle races", () => {
@@ -27,15 +27,19 @@ describe("workspace lifecycle races", () => {
 
     await act(async () => {
       diskContent = "edited in memory"
-      saving.resolve({ ...document, content: "edited in memory", version: "v2" })
+      saving.resolve({
+        ...document, content: "edited in memory", version: "v2", identity: "autosave-id",
+      })
       await resolving
     })
     expect(bindings.QuitApplication).toHaveBeenCalledOnce()
-    expect(bindings.SaveDocument).toHaveBeenNthCalledWith(2, document.path, document.content, "v2")
+    expect(bindings.SaveDocument).toHaveBeenNthCalledWith(
+      2, document.path, document.content, "v2", "autosave-id",
+    )
     expect(diskContent).toBe(document.content)
   })
 
-  it("serializes keep-mine behind an in-flight save for the same path", async () => {
+  it("drops queued keep-mine after an earlier save resolves the issue", async () => {
     bindings.SaveDocument.mockRejectedValueOnce(new Error("document changed on disk"))
     const view = await openDocument(useWorkspace)
     bindings.ReadDocument.mockResolvedValue({ ...document, content: "outside", version: "v2" })
@@ -47,14 +51,15 @@ describe("workspace lifecycle races", () => {
     act(() => { void view.result.current.saveOnce(document.path) })
     await waitFor(() => expect(bindings.SaveDocument).toHaveBeenCalledTimes(2))
     let resolving!: Promise<void>
-    act(() => { resolving = view.result.current.resolveConflict("keepMine") })
+    act(() => { resolving = view.result.current.resolveConflict(document.path, "keepMine") })
     expect(bindings.SaveDocument).toHaveBeenCalledTimes(2)
 
     await act(async () => {
       retry.resolve({ ...document, content: "edited in memory", version: "v3" })
       await resolving
     })
-    expect(bindings.SaveDocument).toHaveBeenNthCalledWith(3, document.path, "edited in memory", "v2")
+    expect(bindings.SaveDocument).toHaveBeenCalledTimes(2)
+    expect(view.result.current.saveIssue).toBeNull()
   })
 
   it("ignores a document read that finishes after the workspace changes", async () => {
@@ -65,7 +70,7 @@ describe("workspace lifecycle races", () => {
     act(() => { opening = view.result.current.openDocument(document.path) })
 
     const other = { path: "/other", name: "other", entries: [] }
-    bindings.OpenWorkspace.mockResolvedValue(other)
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(other))
     bindings.ReopenWorkspace.mockResolvedValue(other)
     await act(async () => { await view.result.current.openWorkspace() })
     await act(async () => {
@@ -105,7 +110,7 @@ describe("workspace lifecycle races", () => {
   it("executes a guarded action only once when resolve is pressed twice", async () => {
     const saving = deferred<typeof document>()
     bindings.SaveDocument.mockReturnValue(saving.promise)
-    bindings.TrashEntry.mockResolvedValue({ path: "/w", workspace })
+    bindings.TrashEntry.mockResolvedValue({ path: "/w", isDir: true, workspace, applied: true })
     const view = await openDocument(useWorkspace)
     let trashing!: Promise<unknown>
     act(() => { trashing = view.result.current.trashEntry("/w", trashIdentity) })
@@ -130,11 +135,17 @@ describe("duplicating while an edit is still settling", () => {
   beforeEach(resetBindings)
 
   it("copies what the reader can see, not the stale file", async () => {
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(workspace))
+    bindings.ReopenWorkspace.mockResolvedValue(workspace)
     bindings.ReadDocument.mockResolvedValue({ ...document })
     const view = renderHook(() => useWorkspace())
-    await act(async () => { await view.result.current.openDocument(document.path) })
+    await act(async () => {
+      await view.result.current.openWorkspace()
+      await view.result.current.openDocument(document.path)
+    })
     bindings.SaveDocument.mockResolvedValue({ ...document, content: "landed late", version: "v2" })
-    bindings.DuplicateDocument.mockResolvedValue({ ...document, path: "/w/note copy.md", name: "note copy.md", version: "copy-v1" })
+    const copy = { ...document, path: "/w/note copy.md", name: "note copy.md", version: "copy-v1" }
+    bindings.DuplicateDocument.mockResolvedValue({ workspace, document: copy, applied: true })
 
     // The editor flushes its change into state in the same tick as the
     // shortcut, so the buffer looks clean when the duplicate starts.
@@ -144,7 +155,9 @@ describe("duplicating while an edit is still settling", () => {
       await duplicating
     })
 
-    expect(bindings.SaveDocument).toHaveBeenCalledWith(document.path, "landed late", "v1")
+    expect(bindings.SaveDocument).toHaveBeenCalledWith(
+      document.path, "landed late", "v1", document.identity,
+    )
     const saveOrder = bindings.SaveDocument.mock.invocationCallOrder[0]
     const duplicateOrder = bindings.DuplicateDocument.mock.invocationCallOrder[0]
     expect(saveOrder).toBeLessThan(duplicateOrder)
@@ -158,7 +171,7 @@ describe("acting on a document while an edit is still settling", () => {
     bindings.ReadDocument.mockResolvedValue({ ...document })
     const view = renderHook(() => useWorkspace())
     await act(async () => { await view.result.current.openDocument(document.path) })
-    bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false })
+    bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false, applied: true })
 
     act(() => {
       void view.result.current.trashEntry(document.path, trashIdentity).catch(() => undefined)
@@ -176,15 +189,19 @@ describe("acting on a document while an edit is still settling", () => {
     const view = renderHook(() => useWorkspace())
     await act(async () => { await view.result.current.openDocument(document.path) })
     bindings.SaveDocument.mockResolvedValue({ ...document, content: "landed late", version: "v2" })
-    bindings.RenameEntry.mockResolvedValue({ workspace, oldPath: document.path, newPath: "/w/renamed.md", isDir: false })
+    bindings.RenameEntry.mockResolvedValue({
+      workspace, oldPath: document.path, newPath: "/w/renamed.md", isDir: false, applied: true,
+    })
 
     await act(async () => {
-      const renaming = view.result.current.renameEntry(document.path, "renamed.md")
+      const renaming = view.result.current.renameEntry(document.path, "renamed.md", "entry-id")
       view.result.current.updateDocument(document.path, "landed late")
       await renaming
     })
 
-    expect(bindings.SaveDocument).toHaveBeenCalledWith(document.path, "landed late", "v1")
+    expect(bindings.SaveDocument).toHaveBeenCalledWith(
+      document.path, "landed late", "v1", document.identity,
+    )
     expect(bindings.SaveDocument.mock.invocationCallOrder[0]).toBeLessThan(bindings.RenameEntry.mock.invocationCallOrder[0])
   })
 })
@@ -194,7 +211,7 @@ describe("a quit requested while another prompt is open", () => {
 
   it("says why it did not happen", async () => {
     bindings.ReadDocument.mockResolvedValue({ ...document })
-    bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false })
+    bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false, applied: true })
     const view = renderHook(() => useWorkspace())
     await act(async () => { await view.result.current.openDocument(document.path) })
     await act(async () => { view.result.current.updateDocument(document.path, "dirty") })
@@ -229,7 +246,7 @@ describe("choosing Save in a prompt for a document that cannot be saved", () => 
 
   it("names the document that blocked the action", async () => {
     bindings.ReadDocument.mockResolvedValue({ ...document })
-    bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false })
+    bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false, applied: true })
     const view = renderHook(() => useWorkspace())
     await act(async () => { await view.result.current.openDocument(document.path) })
     bindings.SaveDocument.mockRejectedValue(new Error('"note.md" is read-only'))
@@ -251,7 +268,7 @@ describe("opening a file from another folder while a buffer cannot be saved", ()
   beforeEach(resetBindings)
 
   it("keeps the workspace rather than switching away from work it cannot write", async () => {
-    bindings.OpenWorkspace.mockResolvedValue(workspace)
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(workspace))
     bindings.ReopenWorkspace.mockResolvedValue(workspace)
     const view = renderHook(() => useWorkspace())
     await act(async () => { await view.result.current.openWorkspace() })
@@ -262,7 +279,9 @@ describe("opening a file from another folder while a buffer cannot be saved", ()
     bindings.OpenFile.mockResolvedValue({
       workspace: { path: "/other", name: "other", entries: [] },
       document: { path: "/other/opened.md", name: "opened.md", content: "opened", version: "x1" },
+      workspaceIdentity: "other-id", documentIdentity: "opened-id",
     })
+    bindings.ReadExternalFile.mockRejectedValue(new Error('"opened.md" is outside the active workspace'))
 
     // Switching folders replaces every open document, so a save that cannot
     // land must stop it - otherwise the whole workspace of unsaved work goes.

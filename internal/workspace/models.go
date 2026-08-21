@@ -6,13 +6,20 @@ type Entry struct {
 	Relative string  `json:"relative"`
 	IsDir    bool    `json:"isDir"`
 	Label    int     `json:"label"`
+	Identity string  `json:"identity,omitempty"`
 	Children []Entry `json:"children,omitempty"`
 }
 
 type Snapshot struct {
-	Name string  `json:"name"`
-	Path string  `json:"path"`
-	Tree []Entry `json:"tree"`
+	Name     string  `json:"name"`
+	Path     string  `json:"path"`
+	Tree     []Entry `json:"tree"`
+	Identity string  `json:"identity,omitempty"`
+}
+
+type OpenedWorkspace struct {
+	Workspace         Snapshot `json:"workspace"`
+	WorkspaceIdentity string   `json:"workspaceIdentity"`
 }
 
 type Document struct {
@@ -21,11 +28,14 @@ type Document struct {
 	Content  string `json:"content"`
 	Version  string `json:"version"`
 	ReadOnly bool   `json:"readOnly"`
+	Identity string `json:"identity,omitempty"`
 }
 
 type OpenedFile struct {
-	Workspace Snapshot `json:"workspace"`
-	Document  Document `json:"document"`
+	Workspace         Snapshot `json:"workspace"`
+	Document          Document `json:"document"`
+	WorkspaceIdentity string   `json:"workspaceIdentity"`
+	DocumentIdentity  string   `json:"documentIdentity"`
 }
 
 type RenameResult struct {
@@ -33,12 +43,39 @@ type RenameResult struct {
 	OldPath   string   `json:"oldPath"`
 	NewPath   string   `json:"newPath"`
 	IsDir     bool     `json:"isDir"`
+	Applied   bool     `json:"applied"`
+	Warning   string   `json:"warning,omitempty"`
+}
+
+type CreateFolderResult struct {
+	Workspace Snapshot `json:"workspace"`
+	Path      string   `json:"path"`
+	Identity  string   `json:"identity,omitempty"`
+	Applied   bool     `json:"applied"`
+	Warning   string   `json:"warning,omitempty"`
+}
+
+type DocumentMutationResult struct {
+	Workspace Snapshot `json:"workspace"`
+	Document  Document `json:"document"`
+	Identity  string   `json:"identity,omitempty"`
+	Applied   bool     `json:"applied"`
+	Warning   string   `json:"warning,omitempty"`
 }
 
 type TrashResult struct {
 	Workspace Snapshot `json:"workspace"`
 	Path      string   `json:"path"`
 	IsDir     bool     `json:"isDir"`
+	Applied   bool     `json:"applied"`
+	Warning   string   `json:"warning,omitempty"`
+}
+
+type EntryMutationResult struct {
+	Workspace Snapshot `json:"workspace"`
+	Path      string   `json:"path"`
+	Applied   bool     `json:"applied"`
+	Warning   string   `json:"warning,omitempty"`
 }
 
 type TrashSupport struct {

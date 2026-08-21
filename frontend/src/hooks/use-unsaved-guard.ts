@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 
 import type { useDocumentSessions } from "@/hooks/use-document-sessions"
 import type { DocumentSession } from "@/types"
@@ -20,6 +21,9 @@ type GuardedAction = {
 }
 
 export class ActionCancelled extends Error {}
+export class GuardedSaveFailure extends Error {
+  constructor(message: string, readonly relatedPaths: string[]) { super(message) }
+}
 
 /** A second guarded action was requested while one was still awaiting an
     answer. Distinct from a cancellation so callers can tell the reader why
@@ -41,9 +45,31 @@ export function useUnsavedGuard(sessions: Sessions) {
     if (guardedAction.current || resolving.current) {
       return Promise.reject(new ActionBusy("another action is awaiting confirmation or still running"))
     }
-    const affectedDocuments = sessions.documentsRef.current.filter(affected)
-    const dirty = affectedDocuments.filter((document) => document.dirty)
-    if (!dirty.length) return run()
+    let affectedDocuments = sessions.documentsRef.current.filter(affected)
+    let dirty = affectedDocuments.filter((document) => document.dirty)
+    if (!dirty.length) {
+      // A native workspace mutation can take seconds on a network folder. Make
+      // the whole React surface inert before starting it, then check the source
+      // refs once more after that synchronous commit. Without this lock, an edit
+      // made while a clean fast-path action was running could be erased by the
+      // folder switch or by removing a document that had just gone to Trash.
+      resolving.current = true
+      flushSync(() => setResolvingUnsaved(true))
+      affectedDocuments = sessions.documentsRef.current.filter(affected)
+      dirty = affectedDocuments.filter((document) => document.dirty)
+      if (!dirty.length) {
+        return (async () => {
+          try {
+            return await run()
+          } finally {
+            resolving.current = false
+            setResolvingUnsaved(false)
+          }
+        })()
+      }
+      resolving.current = false
+      flushSync(() => setResolvingUnsaved(false))
+    }
     setUnsavedAction({ ...action, documentNames: dirty.map((document) => document.name) })
     return new Promise<T>((resolve, reject) => {
       guardedAction.current = {
@@ -74,12 +100,15 @@ export function useUnsavedGuard(sessions: Sessions) {
         if (!(await sessions.settleMatching(pending.affected))) {
           // The banner above already says why the save failed. What is missing
           // is which document stopped the action the reader asked for.
-          const blocking = sessions.documentsRef.current
+          const blocked = sessions.documentsRef.current
             .filter((document) => pending.affected(document) && document.dirty)
-            .map((document) => `“${document.name}”`)
-          throw new Error(blocking.length
-            ? `${blocking.join(", ")} could not be saved, so nothing was changed.`
-            : "A document could not be saved, so nothing was changed.")
+          const names = blocked.map((document) => `“${document.name}”`)
+          throw new GuardedSaveFailure(
+            names.length
+              ? `${names.join(", ")} could not be saved, so nothing was changed.`
+              : "A document could not be saved, so nothing was changed.",
+            blocked.map((document) => document.path),
+          )
         }
       } else {
         resume = await sessions.suspendAndRollbackSaves(pending.discardBaseline)

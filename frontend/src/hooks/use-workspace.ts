@@ -1,50 +1,85 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { InspectEntry, OpenFile, OpenWorkspace, QuitApplication, ReadDocument, ReopenWorkspace, TrashEntry } from "../../wailsjs/go/main/App"
+import {
+  ActivateOpenedWorkspace, InspectEntry, OpenWorkspace, QuitApplication,
+  RefreshWorkspace, ReopenWorkspace, TrashEntry,
+} from "../../wailsjs/go/main/App"
 import { useDocumentAutosave } from "@/hooks/use-document-autosave"
 import { useDocumentSessions } from "@/hooks/use-document-sessions"
-import { ActionBusy, ActionCancelled, useUnsavedGuard } from "@/hooks/use-unsaved-guard"
+import { ActionBusy, ActionCancelled, GuardedSaveFailure, useUnsavedGuard } from "@/hooks/use-unsaved-guard"
 import { useWorkspaceEntryActions } from "@/hooks/use-workspace-entry-actions"
+import { useWorkspaceDocuments } from "@/hooks/use-workspace-documents"
 import { useWorkspaceOperationQueue } from "@/hooks/use-workspace-operation-queue"
-import { isSameOrDescendant } from "@/lib/remap-path"
-import { findWorkspaceEntry, workspaceEntries } from "@/lib/workspace-snapshot"
+import { requireApplied } from "@/lib/applied-outcome"
+import { requireEntryIdentity } from "@/lib/entry-identity"
+import { isPermanentWorkspacePathError, isPickerSelectionCancelled } from "@/lib/native-error-contract"
+import {
+  actionErrorForSaveIssue, type OperationFailure, type ReportOperationFailure,
+} from "@/lib/operation-failure"
+import { isSameOrDescendant, pathName, relativePathSegments } from "@/lib/remap-path"
+import { findWorkspaceEntry, patchWorkspaceEntryIdentity, workspaceEntries } from "@/lib/workspace-snapshot"
 import type { TrashTarget, WorkspaceEntry, WorkspaceSnapshot } from "@/types"
 export type { Conflict } from "@/hooks/use-document-sessions"
 export type { UnsavedAction } from "@/hooks/use-unsaved-guard"
 const recentWorkspaceKey = "mdwn.recent-workspace"
-const wasDismissed = (cause: unknown) => String(cause).includes("selection cancelled")
 export function useWorkspace() {
-  const sessions = useDocumentSessions()
   const [snapshot, setSnapshotState] = useState<WorkspaceSnapshot | null>(null)
   const [activePath, setActivePath] = useState<string | null>(null)
   const [busyCount, setBusyCount] = useState(0)
-  const [operationError, setOperationError] = useState<string | null>(null)
+  const [operationFailure, setOperationFailure] = useState<OperationFailure | null>(null)
+  const [operationRetryBusy, setOperationRetryBusy] = useState(false)
+  const operationRetrying = useRef(false)
+  const [recentWorkspace, setRecentWorkspace] = useState(() => localStorage.getItem(recentWorkspaceKey))
+  const [recentRetryReady, setRecentRetryReady] = useState(false)
+  const [activationEpoch, setActivationEpoch] = useState(0)
   const snapshotRef = useRef<WorkspaceSnapshot | null>(null)
   const workspaceGeneration = useRef(0)
-  const snapshotGeneration = useRef(0)
   const trashInspection = useRef(0)
   const runWorkspaceOperation = useWorkspaceOperationQueue()
-  const { unsavedAction, resolvingUnsaved, runGuarded, resolveUnsavedAction } = useUnsavedGuard(sessions)
-  useDocumentAutosave(sessions)
+  const setOperationError: ReportOperationFailure = useCallback((message, relatedPaths = [], options) => {
+    setOperationFailure(message ? {
+      message, relatedPaths, retryWorkspace: options?.retryWorkspace === true,
+    } : null)
+  }, [])
   const setSnapshot = useCallback((next: WorkspaceSnapshot | null) => {
     if (snapshotRef.current?.path !== next?.path) workspaceGeneration.current += 1
-    if (snapshotRef.current !== next) snapshotGeneration.current += 1
     snapshotRef.current = next
     setSnapshotState(next)
   }, [])
+  const recordDocumentIdentity = useCallback((path: string, identity?: string) => {
+    const current = snapshotRef.current
+    if (!current || !identity) return
+    const next = patchWorkspaceEntryIdentity(current, path, identity)
+    if (next !== current) setSnapshot(next)
+  }, [setSnapshot])
+  const sessions = useDocumentSessions(recordDocumentIdentity)
+  const { unsavedAction, resolvingUnsaved, runGuarded, resolveUnsavedAction } = useUnsavedGuard(sessions)
+  useDocumentAutosave(sessions)
+  const activateSnapshot = useCallback((next: WorkspaceSnapshot) => {
+    workspaceGeneration.current += 1
+    setActivationEpoch((current) => current + 1)
+    setSnapshot(next)
+    localStorage.setItem(recentWorkspaceKey, next.path)
+    setRecentWorkspace(next.path)
+    setRecentRetryReady(false)
+  }, [setSnapshot])
   const entryActions = useWorkspaceEntryActions({
     sessions, snapshotRef, setSnapshot, setActivePath, setOperationError, runWorkspaceOperation,
   })
   const reportGuardFailure = useCallback((cause: unknown) => {
-    if (cause instanceof ActionBusy) setOperationError("Answer the open prompt before continuing.")
+    if (cause instanceof ActionBusy) {
+      setOperationError(unsavedAction
+        ? "Answer the open prompt before continuing."
+        : "Wait for the current action to finish before continuing.")
+    }
+    else if (cause instanceof GuardedSaveFailure) setOperationError(cause.message, cause.relatedPaths)
     else if (!(cause instanceof ActionCancelled)) setOperationError(String(cause))
-  }, [])
+  }, [setOperationError, unsavedAction])
   const applySnapshot = useCallback((next: WorkspaceSnapshot) => {
-    setSnapshot(next)
+    activateSnapshot(next)
     sessions.setDocuments([])
     setActivePath(null)
     setOperationError(null)
-    localStorage.setItem(recentWorkspaceKey, next.path)
-  }, [sessions.setDocuments, setSnapshot])
+  }, [activateSnapshot, sessions.setDocuments, setOperationError])
   const openWorkspace = useCallback(async () => {
     setBusyCount((current) => current + 1)
     try {
@@ -54,128 +89,87 @@ export function useWorkspace() {
           { title: "Save changes before switching folders?", description: "Unsaved changes will otherwise be discarded." },
           () => true,
           async () => {
-            const active = await ReopenWorkspace(selected.path)
-            applySnapshot(active)
+            const active = await ActivateOpenedWorkspace(
+              selected.workspace.path, selected.workspaceIdentity,
+            )
+            applySnapshot(active.workspace)
           },
         )
       })
     } catch (cause) {
-      if (!wasDismissed(cause)) reportGuardFailure(cause)
+      if (!isPickerSelectionCancelled(cause)) reportGuardFailure(cause)
     } finally {
       setBusyCount((current) => Math.max(0, current - 1))
     }
   }, [applySnapshot, reportGuardFailure, runGuarded, runWorkspaceOperation])
+  const handleRecentFailure = useCallback((cause: unknown) => {
+    if (isPermanentWorkspacePathError(cause)) {
+      localStorage.removeItem(recentWorkspaceKey)
+      setRecentWorkspace(null)
+      setRecentRetryReady(false)
+    } else {
+      setRecentRetryReady(true)
+    }
+    setOperationError(String(cause))
+  }, [setOperationError])
   useEffect(() => {
-    const recent = localStorage.getItem(recentWorkspaceKey)
-    if (!recent) return
+    if (!recentWorkspace || snapshotRef.current) return
     let cancelled = false
     runWorkspaceOperation(async () => {
-      const next = await ReopenWorkspace(recent)
+      const next = await ReopenWorkspace(recentWorkspace)
       if (!cancelled && !snapshotRef.current && !sessions.documentsRef.current.length) applySnapshot(next)
     }).catch((cause) => {
-      if (String(cause).includes("workspace folder is missing")) localStorage.removeItem(recentWorkspaceKey)
-      else if (!cancelled) setOperationError(String(cause))
+      if (!cancelled) handleRecentFailure(cause)
     })
     return () => { cancelled = true }
-  }, [applySnapshot, runWorkspaceOperation, sessions.documentsRef])
-  const openDocument = useCallback(async (path: string) => {
-    const generation = workspaceGeneration.current
-    setActivePath(path)
-    if (sessions.documentsRef.current.some((document) => document.path === path)) return
+  }, [applySnapshot, handleRecentFailure, recentWorkspace, runWorkspaceOperation, sessions.documentsRef])
+  const retryRecentWorkspace = useCallback(async () => {
+    if (!recentWorkspace) return
+    setBusyCount((current) => current + 1)
+    setRecentRetryReady(false)
     try {
-      const document = await ReadDocument(path)
-      if (workspaceGeneration.current !== generation) return
-      sessions.replaceDocuments((current) => current.some((item) => item.path === path)
-        ? current
-        : [...current, { ...document, dirty: false }])
-      setOperationError(null)
+      const next = await runWorkspaceOperation(() => ReopenWorkspace(recentWorkspace))
+      applySnapshot(next)
     } catch (cause) {
-      if (workspaceGeneration.current !== generation) return
-      setOperationError(String(cause))
-      setActivePath((current) => current === path ? null : current)
+      handleRecentFailure(cause)
+    } finally {
+      setBusyCount((current) => Math.max(0, current - 1))
     }
-  }, [sessions.documentsRef, sessions.replaceDocuments])
-  const openFile = useCallback(async (path: string) => {
-    try {
-      await runWorkspaceOperation(async () => {
-        const opened = await OpenFile(path)
-        if (opened.workspace.path === snapshotRef.current?.path) {
-          const active = await ReopenWorkspace(opened.workspace.path)
-          setSnapshot(active)
-          sessions.replaceDocuments((current) => current.some((item) => item.path === opened.document.path)
-            ? current
-            : [...current, { ...opened.document, dirty: false }])
-          setActivePath(opened.document.path)
-          return
-        }
-        await runGuarded(
-          { title: "Save changes before opening this file?", description: "Opening it will switch to a different folder." },
-          () => true,
-          async () => {
-            const active = await ReopenWorkspace(opened.workspace.path)
-            setSnapshot(active)
-            sessions.setDocuments([{ ...opened.document, dirty: false }])
-            setActivePath(opened.document.path)
-            localStorage.setItem(recentWorkspaceKey, active.path)
-          },
-        )
-      })
-      setOperationError(null)
-    } catch (cause) {
-      reportGuardFailure(cause)
-    }
-  }, [reportGuardFailure, runGuarded, runWorkspaceOperation, sessions.replaceDocuments, sessions.setDocuments, setSnapshot])
-  const closeDocument = useCallback(async (path: string) => {
-    const closingIndex = sessions.documentsRef.current.findIndex((document) => document.path === path)
-    if (closingIndex < 0) return
-    const drop = () => {
-      const remaining = sessions.removeDocuments((document) => document.path === path)
-      setActivePath((current) => current === path
-        ? remaining[Math.min(closingIndex, remaining.length - 1)]?.path ?? null
-        : current)
-    }
-    if (!(await sessions.settleMatching((document) => document.path === path))) {
-      try {
-        await runGuarded(
-          { title: "Close without saving?", description: "This document could not be saved." },
-          (candidate) => candidate.path === path,
-          async () => drop(),
-        )
-      } catch (cause) { reportGuardFailure(cause) }
-      return
-    }
-    drop()
-  }, [reportGuardFailure, runGuarded, sessions.documentsRef, sessions.removeDocuments, sessions.settleMatching])
+  }, [applySnapshot, handleRecentFailure, recentWorkspace, runWorkspaceOperation])
+  const { openDocument, openFile, closeDocument } = useWorkspaceDocuments({
+    sessions, workspaceGeneration, snapshotRef, setSnapshot, activateSnapshot, setActivePath,
+    setOperationError, reportGuardFailure, runWorkspaceOperation, runGuarded,
+  })
   const inspectTrashTarget = useCallback(async (entry: WorkspaceEntry): Promise<TrashTarget | null> => {
     const request = ++trashInspection.current
     const workspaceAtStart = workspaceGeneration.current
-    const snapshotAtStart = snapshotGeneration.current
     const originalSnapshot = snapshotRef.current
     const originalEntry = originalSnapshot ? findWorkspaceEntry(workspaceEntries(originalSnapshot), entry.path) : null
     if (!originalSnapshot || originalEntry !== entry) return null
     try {
-      const identity = await runWorkspaceOperation(() => InspectEntry(entry.path))
+      const capturedIdentity = requireEntryIdentity(entry.identity, `“${entry.name}”`)
+      const currentIdentity = await runWorkspaceOperation(
+        () => InspectEntry(entry.path, capturedIdentity),
+      )
       const stale = request !== trashInspection.current
         || workspaceGeneration.current !== workspaceAtStart
-        || snapshotGeneration.current !== snapshotAtStart
-        || snapshotRef.current !== originalSnapshot
+        || snapshotRef.current?.path !== originalSnapshot.path
       if (stale) return null
+      const verifiedIdentity = requireEntryIdentity(currentIdentity, `“${entry.name}”`)
       setOperationError(null)
-      return { entry, identity }
+      return { entry, identity: verifiedIdentity }
     } catch (cause) {
       const current = request === trashInspection.current
         && workspaceGeneration.current === workspaceAtStart
-        && snapshotGeneration.current === snapshotAtStart
-        && snapshotRef.current === originalSnapshot
+        && snapshotRef.current?.path === originalSnapshot.path
       if (current) {
         setOperationError(String(cause))
       }
       return null
     }
-  }, [runWorkspaceOperation])
+  }, [runWorkspaceOperation, setOperationError])
   const trashEntry = useCallback(async (path: string, expectedIdentity: string) => {
     const workspaceAtStart = workspaceGeneration.current
-    const snapshotAtStart = snapshotGeneration.current
     const originalSnapshot = snapshotRef.current
     const originalEntry = originalSnapshot && originalSnapshot.path !== path
       ? findWorkspaceEntry(workspaceEntries(originalSnapshot), path)
@@ -185,39 +179,37 @@ export function useWorkspace() {
       setOperationError(cause.message)
       throw cause
     }
-    const assertCurrentTarget = () => {
+    const assertCurrentWorkspace = () => {
       const current = snapshotRef.current
       const unchanged = workspaceGeneration.current === workspaceAtStart
-        && snapshotGeneration.current === snapshotAtStart
-        && current === originalSnapshot
-      const sameTarget = !originalSnapshot || (originalSnapshot.path === path
-        ? current === originalSnapshot
-        : findWorkspaceEntry(current ? workspaceEntries(current) : undefined, path) === originalEntry)
-      if (!unchanged || !sameTarget) throw new Error("The item changed before it could be moved to Trash.")
+        && current?.path === originalSnapshot?.path
+      if (!unchanged) throw new Error("The workspace changed before the item could be moved to Trash.")
     }
     await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
-    try { assertCurrentTarget() } catch (cause) { reportGuardFailure(cause); throw cause }
+    try { assertCurrentWorkspace() } catch (cause) { reportGuardFailure(cause); throw cause }
     return runGuarded(
     { title: "Save changes before moving to Trash?", description: "Open documents inside this item have unsaved changes." },
     (document) => isSameOrDescendant(document.path, path),
     async () => {
       const result = await runWorkspaceOperation(async () => {
-        assertCurrentTarget()
-        const moved = await TrashEntry(path, expectedIdentity)
-        assertCurrentTarget()
+        assertCurrentWorkspace()
+        const moved = requireApplied(await TrashEntry(path, expectedIdentity), "Move to Trash")
+        assertCurrentWorkspace()
         return moved
       })
       setSnapshot(result.workspace)
       sessions.removeDocuments((document) => isSameOrDescendant(document.path, result.path))
       setActivePath((current) => current && isSameOrDescendant(current, result.path) ? null : current)
-      setOperationError(null)
+      setOperationError(result.warning || null, [result.path], {
+        retryWorkspace: Boolean(result.warning),
+      })
       return result
     },
     ).catch((cause) => {
       reportGuardFailure(cause)
       throw cause
     })
-  }, [reportGuardFailure, runGuarded, runWorkspaceOperation, sessions.removeDocuments, setSnapshot])
+  }, [reportGuardFailure, runGuarded, runWorkspaceOperation, sessions.removeDocuments, setOperationError, setSnapshot])
   const quitApplication = useCallback(() => runGuarded(
     { title: "Save changes before quitting?", description: "Unsaved changes will otherwise be discarded." },
     () => true,
@@ -225,14 +217,58 @@ export function useWorkspace() {
   ).catch((cause) => {
     reportGuardFailure(cause)
   }), [reportGuardFailure, runGuarded])
-  const dismissError = useCallback(() => {
-    setOperationError(null)
-    sessions.dismissSaveErrors()
-  }, [sessions.dismissSaveErrors])
+  const dismissError = useCallback((issuePath?: string | null) => {
+    if (issuePath) sessions.dismissSaveIssue(issuePath)
+    else setOperationError(null)
+  }, [sessions.dismissSaveIssue, setOperationError])
+  const dismissOperationError = useCallback(() => setOperationError(null), [setOperationError])
+  const retryOperationWorkspace = useCallback(async () => {
+    const failure = operationFailure
+    if (!failure?.retryWorkspace || operationRetrying.current) return
+    operationRetrying.current = true
+    setOperationRetryBusy(true)
+    try {
+      const refreshed = await runWorkspaceOperation(() => RefreshWorkspace())
+      setSnapshot(refreshed)
+      setOperationError(null)
+    } catch (cause) {
+      setOperationFailure({ ...failure, retryDetail: String(cause) })
+    } finally {
+      operationRetrying.current = false
+      setOperationRetryBusy(false)
+    }
+  }, [operationFailure, runWorkspaceOperation, setOperationError, setSnapshot])
+  // Only the document-save pipeline creates topology issues. Entry-operation
+  // errors stay plain text, so a deleted file can never be called a folder.
+  const saveIssue = (activePath
+    ? sessions.saveIssues.find((issue) => issue.path === activePath)
+    : undefined) ?? sessions.saveIssues[0] ?? null
+  const relativeIssuePath = saveIssue && snapshot
+    ? relativePathSegments(snapshot.path, saveIssue.path)
+    : null
+  const saveIssueLabel = saveIssue
+    ? relativeIssuePath?.join("/") || pathName(saveIssue.path)
+    : null
+  const operationError = operationFailure?.message ?? null
+  const actionError = operationFailure?.retryWorkspace
+    ? null
+    : actionErrorForSaveIssue(operationFailure, saveIssue?.path ?? null)
+  const operationAlert = operationFailure && (operationFailure.retryWorkspace || (saveIssue && !actionError))
+    ? [operationFailure.message, operationFailure.retryDetail].filter(Boolean).join(" ")
+    : null
   return {
-    ...sessions, snapshot, activePath, busy: busyCount > 0,
-    error: (activePath ? sessions.saveFailures[activePath] : undefined) ?? sessions.saveErrors[0] ?? operationError,
-    actionError: operationError, unsavedAction, resolvingUnsaved, resolveUnsavedAction, dismissError,
+    ...sessions, snapshot, activePath, activationEpoch, busy: busyCount > 0,
+    error: saveIssue?.message ?? operationError,
+    saveIssue, saveIssueLabel,
+    saveIssueBusy: saveIssue
+      ? sessions.busyIssuePaths.has(saveIssue.path)
+        || (saveIssue.kind === "conflict" && (!saveIssue.diskVersion || !saveIssue.diskIdentity))
+      : false,
+    actionError, operationAlert, operationAlertRetryable: operationFailure?.retryWorkspace === true,
+    operationRetryBusy, retryOperationWorkspace, unsavedAction, resolvingUnsaved,
+    resolveUnsavedAction, dismissError, dismissOperationError,
+    recentWorkspaceName: recentWorkspace && recentRetryReady ? pathName(recentWorkspace) : null,
+    retryRecentWorkspace,
     openWorkspace, openDocument, openFile, activateDocument: setActivePath, closeDocument,
     ...entryActions, inspectTrashTarget, trashEntry, quitApplication,
   }

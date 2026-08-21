@@ -155,7 +155,7 @@ func TestRestoreDoesNotOverwriteARecreatedFile(t *testing.T) {
 	if _, err := service.Open(root); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Save(path, "buffer copy", ""); !errors.Is(err, ErrConflict) {
+	if _, err := service.Save(path, "buffer copy", "", ""); !errors.Is(err, ErrConflict) {
 		t.Fatalf("compare-and-create should reject a recreated path: %v", err)
 	}
 	assertFileContent(t, path, "recreated elsewhere")
@@ -183,7 +183,7 @@ func TestSaveRefusalsNameTheirDocument(t *testing.T) {
 	if err := os.WriteFile(locked, []byte("# a\n"), 0o444); err != nil {
 		t.Fatal(err)
 	}
-	_, readOnlyErr := service.Save(locked, "x", "")
+	_, readOnlyErr := service.Save(locked, "x", "", "")
 
 	clashing := filepath.Join(root, "clashing.md")
 	if err := os.WriteFile(clashing, []byte("# a\n"), 0o644); err != nil {
@@ -196,7 +196,7 @@ func TestSaveRefusalsNameTheirDocument(t *testing.T) {
 	if err := os.WriteFile(clashing, []byte("# changed\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, conflictErr := service.Save(clashing, "x", opened.Version)
+	_, conflictErr := service.Save(clashing, "x", opened.Version, opened.Identity)
 
 	gone := filepath.Join(root, "gone.md")
 	if err := os.WriteFile(gone, []byte("# a\n"), 0o644); err != nil {
@@ -209,7 +209,7 @@ func TestSaveRefusalsNameTheirDocument(t *testing.T) {
 	if err := os.Remove(gone); err != nil {
 		t.Fatal(err)
 	}
-	_, missingErr := service.Save(gone, "x", vanishing.Version)
+	_, missingErr := service.Save(gone, "x", vanishing.Version, vanishing.Identity)
 
 	for name, err := range map[string]error{"locked.md": readOnlyErr, "clashing.md": conflictErr, "gone.md": missingErr} {
 		if err == nil {
@@ -239,7 +239,7 @@ func TestRestoreRefusalSaysAFileExistsAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := service.Save(path, "the buffer being restored", "")
+	_, err := service.Save(path, "the buffer being restored", "", "")
 
 	if !errors.Is(err, ErrConflict) {
 		t.Fatalf("the frontend recognises this as a conflict: %v", err)
@@ -282,7 +282,7 @@ func TestSaveGivesUpWhenAnotherProgramHoldsTheFile(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, saveErr := service.Save(path, "edited", document.Version)
+		_, saveErr := service.Save(path, "edited", document.Version, document.Identity)
 		done <- saveErr
 	}()
 

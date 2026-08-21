@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { RenameEntryDialog } from "@/components/rename-entry-dialog"
 import type { WorkspaceEntry } from "@/types"
 
-const entry = { name: "note.md", path: "/w/note.md", isDir: false } as WorkspaceEntry
+const entry = { name: "note.md", path: "/w/note.md", isDir: false, identity: "note-id" } as WorkspaceEntry
 
 function deferred() {
   let resolve!: () => void
@@ -13,7 +13,7 @@ function deferred() {
   return { promise, resolve }
 }
 
-function show(onRename: (path: string, name: string) => Promise<void>) {
+function show(onRename: (path: string, name: string, expectedIdentity: string) => Promise<void>) {
   return render(<RenameEntryDialog entry={entry} onOpenChange={() => {}} onRename={onRename} />)
 }
 
@@ -55,7 +55,7 @@ describe("RenameEntryDialog", () => {
     submit("fresh.md")
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
-    expect(onRename).toHaveBeenCalledWith("/w/note.md", "fresh.md")
+    expect(onRename).toHaveBeenCalledWith("/w/note.md", "fresh.md", "note-id")
   })
 
   it("submits a rename at most once while it is pending", async () => {
@@ -94,13 +94,16 @@ describe("RenameEntryDialog", () => {
   it("ignores a stale rename completion after the target changes", async () => {
     const first = deferred()
     const second = deferred()
-    const next = { ...entry, name: "other.md", path: "/w/other.md" } as WorkspaceEntry
+    const next = { ...entry, name: "other.md", path: "/w/other.md", identity: "other-id" } as WorkspaceEntry
     const onOpenChange = vi.fn()
     const onRename = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
     const view = render(<RenameEntryDialog entry={entry} onOpenChange={onOpenChange} onRename={onRename} />)
     submit("old-result.md")
     view.rerender(<RenameEntryDialog entry={next} onOpenChange={onOpenChange} onRename={onRename} />)
     submit("current-result.md")
+
+    expect(onRename).toHaveBeenNthCalledWith(1, "/w/note.md", "old-result.md", "note-id")
+    expect(onRename).toHaveBeenNthCalledWith(2, "/w/other.md", "current-result.md", "other-id")
 
     await act(async () => { first.resolve(); await first.promise })
     expect(onOpenChange).not.toHaveBeenCalled()
@@ -113,5 +116,18 @@ describe("RenameEntryDialog", () => {
   it("gives the filename field an accessible form name", () => {
     show(async () => {})
     expect(screen.getByRole("textbox", { name: "Document name" }).getAttribute("name")).toBe("entry-name")
+  })
+
+  it("passes an empty identity through for fail-closed handling", async () => {
+    const onRename = vi.fn(async () => {})
+    render(
+      <RenameEntryDialog
+        entry={{ ...entry, identity: undefined } as WorkspaceEntry}
+        onOpenChange={() => {}}
+        onRename={onRename}
+      />,
+    )
+    submit("fresh.md")
+    await waitFor(() => expect(onRename).toHaveBeenCalledWith("/w/note.md", "fresh.md", ""))
   })
 })

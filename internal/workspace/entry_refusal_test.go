@@ -29,11 +29,11 @@ func TestEntryOperationsReportNamesNotPaths(t *testing.T) {
 			want: `"notes" already exists`,
 		},
 		"duplicate a document that is gone": {
-			run:  func() error { _, err := service.Duplicate(missing); return err },
+			run:  func() error { _, err := service.Duplicate(missing, ""); return err },
 			want: `"missing.md" is no longer in this workspace`,
 		},
 		"inspect a document that is gone": {
-			run:  func() error { _, err := service.InspectEntry(missing); return err },
+			run:  func() error { _, err := service.InspectEntry(missing, "missing"); return err },
 			want: `"missing.md" is no longer in this workspace`,
 		},
 		"trash a document that is gone": {
@@ -94,7 +94,8 @@ func TestDuplicateRefusesAnUnwritableFolderPlainly(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chmod(root, 0o755) })
 
-	_, err := service.Duplicate(path)
+	identity := currentIdentity(t, service, path)
+	_, err := service.Duplicate(path, identity)
 
 	if err == nil {
 		t.Fatal("expected a refusal")

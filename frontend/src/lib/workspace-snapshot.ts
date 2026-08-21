@@ -12,3 +12,29 @@ export function findWorkspaceEntry(entries: WorkspaceEntry[] | undefined, path: 
 export function workspaceEntries(snapshot: WorkspaceSnapshot) {
   return snapshot.tree ?? (snapshot as WorkspaceSnapshot & { entries?: WorkspaceEntry[] }).entries
 }
+
+export function patchWorkspaceEntryIdentity(
+  snapshot: WorkspaceSnapshot, path: string, identity: string,
+): WorkspaceSnapshot {
+  if (!identity) return snapshot
+  const patch = (entries: WorkspaceEntry[]): [WorkspaceEntry[], boolean] => {
+    for (let index = 0; index < entries.length; index += 1) {
+      const entry = entries[index]
+      if (entry.path === path) {
+        if (entry.identity === identity) return [entries, false]
+        const next = [...entries]
+        next[index] = { ...entry, identity } as WorkspaceEntry
+        return [next, true]
+      }
+      const [children, changed] = patch(entry.children ?? [])
+      if (changed) {
+        const next = [...entries]
+        next[index] = { ...entry, children } as WorkspaceEntry
+        return [next, true]
+      }
+    }
+    return [entries, false]
+  }
+  const [tree, changed] = patch(workspaceEntries(snapshot) ?? [])
+  return changed ? { ...snapshot, tree } as WorkspaceSnapshot : snapshot
+}

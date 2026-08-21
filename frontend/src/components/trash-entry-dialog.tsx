@@ -81,7 +81,7 @@ export function TrashEntryDialog({ target, onOpenChange, onTrash, displayName, r
           </AlertDialogTitle>
           <AlertDialogDescription>
             {refusal
-              ? <span role="alert" className="text-destructive">{refusal}</span>
+              ? <span role="alert" className="block min-w-0 text-destructive [overflow-wrap:anywhere]">{refusal}</span>
               : `${entry ? subject(entry) : "The document"} ${recoverable ? `can be recovered from ${displayName}.` : "will be removed by the operating system."}`}
           </AlertDialogDescription>
         </AlertDialogHeader>

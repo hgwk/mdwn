@@ -1,0 +1,165 @@
+package workspace
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestCreateFolderFallbackSnapshotReflectsAppliedChange(t *testing.T) {
+	root := filepath.Join(string(filepath.Separator), "notes")
+	parent := filepath.Join(root, "drafts")
+	before := Snapshot{Name: "notes", Path: root, Tree: []Entry{{
+		Name: "drafts", Path: parent, Relative: "drafts", IsDir: true,
+	}}}
+	path := filepath.Join(parent, "new")
+	result := finishCreatedFolder(before, parent, path, "new", func() (Snapshot, error) {
+		return Snapshot{}, errors.New("refresh unavailable")
+	}, "folder-id")
+	if !result.Applied || result.Warning == "" || result.Path != path || result.Identity != "folder-id" {
+		t.Fatalf("missing applied outcome: %#v", result)
+	}
+	children := result.Workspace.Tree[0].Children
+	if len(children) != 1 || children[0].Path != path || children[0].Identity != "folder-id" ||
+		children[0].Relative != filepath.Join("drafts", "new") {
+		t.Fatalf("fallback snapshot omitted created folder: %#v", result.Workspace)
+	}
+}
+
+func TestMutationBaselineUsesCachedSnapshotInsteadOfASecondScan(t *testing.T) {
+	root := resolvedTempDir(t)
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "appeared.md")
+	if err := os.WriteFile(path, []byte("new\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before, err := service.snapshotBeforeMutation()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(before.Tree) != 0 {
+		t.Fatalf("mutation baseline unexpectedly rescanned: %#v", before.Tree)
+	}
+	after, err := service.snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Tree) != 1 || after.Tree[0].Path != path {
+		t.Fatalf("post-mutation refresh did not scan once: %#v", after.Tree)
+	}
+}
+
+func TestAppliedFallbackBecomesNextMutationBaseline(t *testing.T) {
+	root := resolvedTempDir(t)
+	service := NewService()
+	before, err := service.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "created.md")
+	result := service.finishCreatedDocument(before, documentFrom(path, nil), func() (Snapshot, error) {
+		return Snapshot{}, errors.New("refresh unavailable")
+	})
+	if !result.Applied {
+		t.Fatal("fallback outcome was not applied")
+	}
+	next, err := service.snapshotBeforeMutation()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(next.Tree) != 1 || next.Tree[0].Path != path {
+		t.Fatalf("fallback cache lost applied document: %#v", next)
+	}
+}
+
+func TestRenameFallbackSnapshotMovesAndRemapsSubtree(t *testing.T) {
+	root := filepath.Join(string(filepath.Separator), "notes")
+	source := filepath.Join(root, "drafts")
+	target := filepath.Join(root, "archive")
+	before := Snapshot{Name: "notes", Path: root, Tree: []Entry{
+		{Name: "archive", Path: target, Relative: "archive", IsDir: true},
+		{
+			Name: "drafts", Path: source, Relative: "drafts", IsDir: true,
+			Children: []Entry{{
+				Name: "note.md", Path: filepath.Join(source, "note.md"),
+				Relative: filepath.Join("drafts", "note.md"),
+			}},
+		},
+	}}
+	destination := filepath.Join(target, "renamed")
+	result := finishRenamedEntry(before, source, destination, true, func() (Snapshot, error) {
+		return Snapshot{}, errors.New("refresh unavailable")
+	})
+	if !result.Applied || result.Warning == "" || result.NewPath != destination {
+		t.Fatalf("missing applied rename outcome: %#v", result)
+	}
+	if len(result.Workspace.Tree) != 1 || len(result.Workspace.Tree[0].Children) != 1 {
+		t.Fatalf("fallback snapshot did not relocate subtree: %#v", result.Workspace)
+	}
+	moved := result.Workspace.Tree[0].Children[0]
+	if moved.Name != "renamed" || moved.Path != destination ||
+		moved.Children[0].Path != filepath.Join(destination, "note.md") ||
+		!strings.HasSuffix(moved.Children[0].Relative, filepath.Join("renamed", "note.md")) {
+		t.Fatalf("fallback subtree paths are stale: %#v", moved)
+	}
+}
+
+func TestSuccessfulRefreshWinsOverFallbackPatch(t *testing.T) {
+	refreshed := Snapshot{Name: "fresh", Path: "/fresh"}
+	result := finishRenamedEntry(Snapshot{}, "/old", "/new", false, func() (Snapshot, error) {
+		return refreshed, nil
+	})
+	if result.Workspace.Name != refreshed.Name || result.Workspace.Path != refreshed.Path ||
+		result.Warning != "" || !result.Applied {
+		t.Fatalf("successful refresh was not returned: %#v", result)
+	}
+}
+
+func TestMutationWarningNeverLeaksAnUnknownFilesystemPath(t *testing.T) {
+	root := filepath.Join(string(filepath.Separator), "private", "reader", "notes")
+	result := finishCreatedFolder(
+		Snapshot{Path: root}, root, filepath.Join(root, "new"), "new",
+		func() (Snapshot, error) { return Snapshot{}, errors.New("failed at " + root) },
+	)
+	if strings.Contains(result.Warning, root) || !strings.Contains(result.Warning, "temporarily unavailable") {
+		t.Fatalf("unsafe mutation warning: %q", result.Warning)
+	}
+}
+
+func TestDocumentAndTrashFallbackSnapshotsReflectDiskMutation(t *testing.T) {
+	root := filepath.Join(string(filepath.Separator), "notes")
+	oldPath := filepath.Join(root, "old.md")
+	newPath := filepath.Join(root, "new.md")
+	before := Snapshot{Name: "notes", Path: root, Tree: []Entry{{
+		Name: "old.md", Path: oldPath, Relative: "old.md",
+	}}}
+	fail := func() (Snapshot, error) { return Snapshot{}, errors.New("refresh unavailable") }
+	created := finishCreatedDocument(before, documentFrom(newPath, nil), fail)
+	if !created.Applied || len(created.Workspace.Tree) != 2 || created.Workspace.Tree[0].Path != newPath {
+		t.Fatalf("created document missing from fallback: %#v", created)
+	}
+	trashed := finishTrashedEntry(created.Workspace, oldPath, false, fail)
+	if !trashed.Applied || len(trashed.Workspace.Tree) != 1 || trashed.Workspace.Tree[0].Path != newPath {
+		t.Fatalf("trashed entry remained in fallback: %#v", trashed)
+	}
+}
+
+func TestFinderLabelFallbackPatchesTheVisibleEntry(t *testing.T) {
+	root := filepath.Join(string(filepath.Separator), "notes")
+	path := filepath.Join(root, "note.md")
+	before := Snapshot{Name: "notes", Path: root, Tree: []Entry{{
+		Name: "note.md", Path: path, Relative: "note.md", Label: 1,
+	}}}
+	label := 6
+	result := finishFinderMutation(before, path, &label, func() (Snapshot, error) {
+		return Snapshot{}, errors.New("refresh unavailable")
+	})
+	if !result.Applied || result.Warning == "" || result.Workspace.Tree[0].Label != label {
+		t.Fatalf("Finder label fallback is stale: %#v", result)
+	}
+}
