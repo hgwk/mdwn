@@ -13,9 +13,18 @@ sync, backlinks, graph, or plugin system without explicit approval.
 - Filesystem and workspace behavior belongs in testable Go packages under
   `internal/`; keep Wails-specific calls at the application boundary.
 - UI behavior belongs in React and TypeScript under `frontend/src/`.
-- CodeMirror owns literal Markdown source editing and must not hide syntax or
-  add coordinate-changing decorations. Milkdown owns the optional read-only
-  CommonMark/GFM preview. Do not add a hand-written hybrid live-preview layer.
+- CodeMirror owns Markdown source editing and the document's bytes, which it must
+  never rewrite: what the reader typed is what reaches disk. It may draw the
+  Markdown as what it means, through decorations that change nothing in the
+  document - `frontend/src/editor/live-preview.ts`, whose first test pins the byte
+  fidelity. Anything that hides syntax must reveal it again on the line the caret
+  is on, so what is being written can always be read, and must be measured against
+  a large file: a caret move and a keystroke each stay inside a frame because only
+  the visible range is drawn.
+- Milkdown owns the optional read-only CommonMark/GFM preview and stays read-only.
+  It normalises Markdown when it serialises - heading style, list markers, line
+  breaks - so a Milkdown surface that owned the bytes would rewrite the reader's
+  file.
 - Design tokens and primitives come from the shadcn preset recorded in
   `frontend/components.json`. Do not duplicate those tokens elsewhere.
 - `frontend/src/lib/shortcuts.json` is the shortcut manifest used by the

@@ -9,6 +9,7 @@ import { tags } from "@lezer/highlight"
 import { useEffect, useId, useRef } from "react"
 
 import { recallEditorPosition, rememberEditorPosition } from "@/lib/editor-position"
+import { livePreview } from "@/editor/live-preview"
 import { sourceTheme } from "@/editor/source-theme"
 import { leaveEditor } from "@/lib/editor-escape"
 import { scrollSnapshotOf, topVisibleOffset } from "@/lib/editor-viewport"
@@ -59,6 +60,10 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
         doc: content,
         extensions: [
           markdown({ extensions: [GFM] }),
+          // Markdown drawn as what it means, in the surface that still holds the
+          // text: every byte stays as typed, and the caret's own line always
+          // shows its syntax so what is being written can be read.
+          livePreview(),
           undoHistory.current.of(history()),
           syntaxHighlighting(inkHighlightStyle),
           // leaveEditor is last, so the search panel still takes Escape while it
