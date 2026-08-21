@@ -1,5 +1,5 @@
 import { ChevronRight, FileImage, FileText, Folder, FolderInput, Pencil, RotateCcw, Star, StarOff, Tag, Trash2 } from "lucide-react"
-import { memo, useState } from "react"
+import { memo, useEffect, useState } from "react"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { finderLabelColor, finderLabels } from "@/lib/finder-label"
@@ -209,6 +209,18 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
   const favorite = favoritePaths.has(entry.path)
   const color = finderLabelColor(entry.label)
   const ownsHiddenTabStop = !open && Boolean(tabbablePath) && containsPath(entry.children ?? [], tabbablePath!)
+  // This tree says where the reader is, and a collapsed folder took that away:
+  // measured in the app after moving a document into one, the footer read
+  // "projects › alpha › root.md" and the tab read "root" while the tree drew no
+  // row for it - no highlight, no spine, nothing. Revealed once rather than held
+  // open, so a reader who closes it afterwards means it. Not in Favorites, the
+  // only caller passing collapsed: its folders start closed so starring one does
+  // not draw its subtree twice, and it lists shortcuts rather than locations.
+  const revealsActiveDocument = !collapsed && Boolean(activePath)
+    && containsPath(entry.children ?? [], activePath!)
+  useEffect(() => {
+    if (revealsActiveDocument) setOpen(true)
+  }, [revealsActiveDocument])
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === "ArrowRight") {
       event.preventDefault()
