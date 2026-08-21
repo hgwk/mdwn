@@ -16,7 +16,7 @@ func (s *Service) resolveExternalMarkdown(path string) (string, error) {
 	}
 	real, err := filepath.EvalSymlinks(absolute)
 	if err != nil {
-		return "", entryRefusal(err, filepath.Base(absolute))
+		return "", openRefusal(err, filepath.Base(absolute))
 	}
 	if !isMarkdown(real) {
 		return "", errors.New("only markdown documents are supported")

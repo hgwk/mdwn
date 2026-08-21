@@ -67,17 +67,17 @@ func (s *Service) readResolvedDocument(resolved string) (Document, string, error
 	defer directory.Close()
 	file, err := directory.openFile(base, false)
 	if err != nil {
-		return Document{}, "", entryRefusal(err, base)
+		return Document{}, "", openRefusal(err, base)
 	}
 	defer file.Close()
 	inspected, identityErr := inspectOpenFile(file, false)
 	inspected, identityErr = optionalIdentity(inspected, identityErr)
 	if identityErr != nil {
-		return Document{}, "", entryRefusal(identityErr, base)
+		return Document{}, "", openRefusal(identityErr, base)
 	}
 	data, err := io.ReadAll(file)
 	if err != nil {
-		return Document{}, "", entryRefusal(err, base)
+		return Document{}, "", openRefusal(err, base)
 	}
 	if !utf8.Valid(data) {
 		return Document{}, "", fmt.Errorf("%q %w", filepath.Base(resolved), ErrNotUTF8)

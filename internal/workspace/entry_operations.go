@@ -25,8 +25,33 @@ func shortName(name string) string {
 }
 
 // entryRefusal keeps MDWN's absolute paths out of anything the reader sees and
-// names the item that could not be changed.
+// names the item that could not be changed. Permission denied is the one cause
+// whose wording depends on what was asked for, so each caller says which it was:
+// one wording served all of them, and it was the wording for creating. Measured
+// in the running app, clicking an unreadable document to open it answered
+// "cannot be created here", and so did the Rename dialog about a rename.
 func entryRefusal(err error, rawName string) error {
+	return refusal(err, rawName, "cannot be created here")
+}
+
+// openRefusal is for reading a document that is already there.
+func openRefusal(err error, rawName string) error {
+	return refusal(err, rawName, "cannot be read")
+}
+
+// renameRefusal and moveRefusal are for changing where an entry is, where it is
+// a folder that refuses rather than the entry itself. Which of the two the reader
+// asked for is the difference between the name changing and the folder changing,
+// and it is the dialog they are looking at while they read the answer.
+func renameRefusal(err error, rawName string) error {
+	return refusal(err, rawName, "cannot be renamed here")
+}
+
+func moveRefusal(err error, rawName string) error {
+	return refusal(err, rawName, "cannot be moved here")
+}
+
+func refusal(err error, rawName, denied string) error {
 	name := shortName(rawName)
 	switch {
 	case err == nil:
@@ -36,7 +61,7 @@ func entryRefusal(err error, rawName string) error {
 	case errors.Is(err, os.ErrNotExist):
 		return fmt.Errorf("%q is no longer in this workspace", name)
 	case errors.Is(err, os.ErrPermission):
-		return fmt.Errorf("%q cannot be created here", name)
+		return fmt.Errorf("%q %s", name, denied)
 	}
 	return fmt.Errorf("%q could not be used: %w", name, bareCause(err))
 }

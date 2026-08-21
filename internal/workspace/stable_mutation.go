@@ -82,6 +82,13 @@ func (s *Service) renameResolvedStable(
 func (s *Service) renameStableEntry(
 	entry *stableEntry, targetDirectory *saveDirectory, targetName, destination string,
 ) (RenameResult, error) {
+	// Renaming and moving are one operation to the filesystem and two things to
+	// ask for, and the reader is looking at whichever dialog they opened while
+	// they read the answer. The folder changing is the difference.
+	refuse := renameRefusal
+	if filepath.Dir(entry.resolved) != filepath.Dir(destination) {
+		refuse = moveRefusal
+	}
 	if entry.resolved == destination {
 		snapshot, err := s.snapshot()
 		return RenameResult{
@@ -97,7 +104,7 @@ func (s *Service) renameStableEntry(
 	}
 	current, err := inspectEntryIdentity(entry.parent, entry.name)
 	if err != nil {
-		return RenameResult{}, entryRefusal(err, entry.name)
+		return RenameResult{}, refuse(err, entry.name)
 	}
 	if !sameInspectedEntry(entry.inspected, current) {
 		return RenameResult{}, fmt.Errorf("%q changed before it could be moved", entry.name)
@@ -129,9 +136,9 @@ func (s *Service) renameStableEntry(
 		case errors.Is(err, os.ErrExist):
 			return RenameResult{}, errors.New("an item with that name already exists")
 		case errors.Is(err, os.ErrNotExist):
-			return RenameResult{}, entryRefusal(err, entry.name)
+			return RenameResult{}, refuse(err, entry.name)
 		default:
-			return RenameResult{}, entryRefusal(err, entry.name)
+			return RenameResult{}, refuse(err, entry.name)
 		}
 	}
 	if err = targetDirectory.ensureStable(); err != nil {

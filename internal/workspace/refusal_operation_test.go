@@ -1,0 +1,129 @@
+package workspace
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// A refusal names what the reader asked for. Permission denied used to be
+// reported as "cannot be created here" whatever the operation was, because one
+// wording served every caller: measured in the running app, clicking an
+// unreadable document to open it said "\"unreadable.md\" cannot be created here",
+// and the Rename dialog said "\"note.md\" cannot be created here" about a rename.
+// Nothing was being created in either case.
+
+func TestReadingAnUnreadableDocumentSaysItCannotBeRead(t *testing.T) {
+	root := resolvedTempDir(t)
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "unreadable.md")
+	if err := os.WriteFile(path, []byte("# Note\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(path, 0o644) })
+
+	_, err := service.Read(path)
+
+	if err == nil {
+		t.Fatal("expected a refusal")
+	}
+	if strings.Contains(err.Error(), root) {
+		t.Fatalf("leaks an absolute path: %v", err)
+	}
+	if err.Error() != `"unreadable.md" cannot be read` {
+		t.Fatalf("got %q", err.Error())
+	}
+}
+
+func TestRenamingInsideAnUnwritableFolderSaysItCannotBeRenamed(t *testing.T) {
+	root := resolvedTempDir(t)
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(root, "locked")
+	if err := os.Mkdir(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(folder, "note.md")
+	if err := os.WriteFile(path, []byte("# Note\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	identity := currentIdentity(t, service, path)
+	if err := os.Chmod(folder, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(folder, 0o755) })
+
+	_, err := service.Rename(path, "renamed.md", identity)
+
+	if err == nil {
+		t.Fatal("expected a refusal")
+	}
+	if strings.Contains(err.Error(), root) {
+		t.Fatalf("leaks an absolute path: %v", err)
+	}
+	if err.Error() != `"note.md" cannot be renamed here` {
+		t.Fatalf("got %q", err.Error())
+	}
+}
+
+func TestMovingIntoAnUnwritableFolderSaysItCannotBeMoved(t *testing.T) {
+	root := resolvedTempDir(t)
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(root, "locked")
+	if err := os.Mkdir(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "real.md")
+	if err := os.WriteFile(path, []byte("# Real\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	identity := currentIdentity(t, service, path)
+	folderIdentity := currentIdentity(t, service, folder)
+	if err := os.Chmod(folder, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(folder, 0o755) })
+
+	_, err := service.Move(path, folder, identity, folderIdentity)
+
+	if err == nil {
+		t.Fatal("expected a refusal")
+	}
+	if err.Error() != `"real.md" cannot be moved here` {
+		t.Fatalf("got %q", err.Error())
+	}
+}
+
+// Creating is the one operation the old wording was right for, and it keeps it.
+func TestCreatingInsideAnUnwritableFolderStillSaysCreated(t *testing.T) {
+	root := resolvedTempDir(t)
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(root, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(root, 0o755) })
+
+	_, err := service.Create(root, "fresh.md")
+
+	if err == nil {
+		t.Fatal("expected a refusal")
+	}
+	if err.Error() != `"fresh.md" cannot be created here` {
+		t.Fatalf("got %q", err.Error())
+	}
+}
