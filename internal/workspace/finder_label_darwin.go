@@ -36,6 +36,48 @@ int mdwnSetFinderIcon(const char *folder, const char *imagePath) {
     }
 }
 
+int mdwnSetFolderEmojiIcon(const char *folder, const char *emoji) {
+    @autoreleasepool {
+        NSString *folderString = [NSString stringWithUTF8String:folder];
+        NSString *text = [NSString stringWithUTF8String:emoji];
+        if (text.length == 0) return 1;
+
+        // Drawn at 512 and left for the system to derive the smaller sizes, which
+        // is what it does for any icon handed to setIcon:.
+        CGFloat side = 512;
+        NSBitmapImageRep *rep = [[NSBitmapImageRep alloc]
+            initWithBitmapDataPlanes:NULL
+                          pixelsWide:(NSInteger)side
+                          pixelsHigh:(NSInteger)side
+                       bitsPerSample:8
+                     samplesPerPixel:4
+                            hasAlpha:YES
+                            isPlanar:NO
+                      colorSpaceName:NSCalibratedRGBColorSpace
+                         bytesPerRow:0
+                        bitsPerPixel:0];
+        if (rep == nil) return 1;
+        NSGraphicsContext *context = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+        if (context == nil) return 1;
+
+        [NSGraphicsContext saveGraphicsState];
+        [NSGraphicsContext setCurrentContext:context];
+        // 0.72 leaves the glyph room to breathe inside the tile the way Finder's
+        // own folder art does, rather than touching the edges.
+        NSDictionary *attributes = @{ NSFontAttributeName: [NSFont systemFontOfSize:side * 0.72] };
+        NSSize measured = [text sizeWithAttributes:attributes];
+        [text drawInRect:NSMakeRect((side - measured.width) / 2,
+                                    (side - measured.height) / 2,
+                                    measured.width, measured.height)
+          withAttributes:attributes];
+        [NSGraphicsContext restoreGraphicsState];
+
+        NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(side, side)];
+        [image addRepresentation:rep];
+        return [[NSWorkspace sharedWorkspace] setIcon:image forFile:folderString options:0] ? 0 : 1;
+    }
+}
+
 int mdwnResetFinderIcon(const char *folder) {
     @autoreleasepool {
         NSString *folderString = [NSString stringWithUTF8String:folder];
@@ -61,6 +103,17 @@ func writeFinderLabel(path string, label int) error {
 	defer C.free(unsafe.Pointer(cPath))
 	if C.mdwnSetFinderLabel(cPath, C.int(label)) != 0 {
 		return errors.New("could not update Finder color")
+	}
+	return nil
+}
+
+func writeFolderEmojiIcon(folder, emoji string) error {
+	cFolder := C.CString(folder)
+	defer C.free(unsafe.Pointer(cFolder))
+	cEmoji := C.CString(emoji)
+	defer C.free(unsafe.Pointer(cEmoji))
+	if C.mdwnSetFolderEmojiIcon(cFolder, cEmoji) != 0 {
+		return errors.New("the system would not set the icon")
 	}
 	return nil
 }

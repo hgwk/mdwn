@@ -228,7 +228,7 @@ export function App() {
             onMoveRequest={setMovingEntry}
             onMove={moveAndRemapFavourites}
             onSetLabel={workspace.setFinderLabel}
-            onChooseIcon={workspace.chooseFinderIcon}
+            onSetIcon={workspace.setFolderIcon}
             onResetIcon={workspace.resetFinderIcon}
             onNewDocument={() => setCreateOpen(true)}
             onNewFolder={() => setCreateFolderOpen(true)}

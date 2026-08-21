@@ -24,7 +24,7 @@ describe("FileTree", () => {
         onMoveRequest={() => {}}
         onMove={async () => {}}
         onSetLabel={() => {}}
-        onChooseIcon={() => {}}
+        onSetIcon={() => {}}
         onResetIcon={() => {}}
         trashSupported={true}
         trashDisplayName="Trash"
@@ -52,7 +52,7 @@ describe("FileTree", () => {
         onMoveRequest={() => {}}
         onMove={onMove}
         onSetLabel={() => {}}
-        onChooseIcon={() => {}}
+        onSetIcon={() => {}}
         onResetIcon={() => {}}
         trashSupported={true}
         trashDisplayName="Trash"
@@ -101,7 +101,7 @@ describe("FileTree", () => {
     onMoveRequest: () => {},
     onMove: async () => {},
     onSetLabel: () => {},
-    onChooseIcon: () => {},
+    onSetIcon: () => {},
     onResetIcon: () => {},
     trashSupported: true,
     trashDisplayName: "Trash",
@@ -110,7 +110,7 @@ describe("FileTree", () => {
 
   it("passes the rendered entry identity through context actions", async () => {
     const folder = entry("target", "/target", true, [], "folder-id")
-    const onChooseIcon = vi.fn()
+    const onSetIcon = vi.fn()
     const onRename = vi.fn()
     const onTrash = vi.fn()
     const onMoveRequest = vi.fn()
@@ -118,7 +118,7 @@ describe("FileTree", () => {
       <FileTree
         entries={[folder]}
         {...props}
-        onChooseIcon={onChooseIcon}
+        onSetIcon={onSetIcon}
         onRename={onRename}
         onTrash={onTrash}
         onMoveRequest={onMoveRequest}
@@ -127,8 +127,9 @@ describe("FileTree", () => {
     const row = screen.getByText("target").closest<HTMLElement>("[draggable='true']")!
 
     fireEvent.contextMenu(row)
-    fireEvent.click(await screen.findByText("Set Icon…"))
-    expect(onChooseIcon).toHaveBeenCalledWith("/target", "folder-id")
+    fireEvent.click(await screen.findByText("Set Icon"))
+    fireEvent.click(await screen.findByText("Notes"))
+    expect(onSetIcon).toHaveBeenCalledWith("/target", "📓", "folder-id")
 
     fireEvent.contextMenu(row)
     fireEvent.click(await screen.findByText("Move…"))

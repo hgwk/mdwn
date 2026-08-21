@@ -233,6 +233,15 @@ func (a *App) SetFinderLabel(
 	return a.workspace.SetFinderLabel(path, expectedIdentity, label)
 }
 
+// SetFolderIcon draws a character into the folder's custom icon. The reader picks
+// one from a short list rather than hunting for an image file on disk, which is
+// what the file dialog below used to ask for.
+func (a *App) SetFolderIcon(path, icon, expectedIdentity string) (workspace.EntryMutationResult, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
+	return a.workspace.SetFolderEmojiIcon(path, icon, expectedIdentity)
+}
+
 func (a *App) ChooseFinderIcon(path, expectedIdentity string) (workspace.EntryMutationResult, error) {
 	imagePath, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 		Title:   "Choose Finder Folder Icon",

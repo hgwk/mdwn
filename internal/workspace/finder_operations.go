@@ -3,6 +3,7 @@ package workspace
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 )
 
 func (s *Service) SetFinderLabel(path, expectedIdentity string, label int) (EntryMutationResult, error) {
@@ -42,6 +43,37 @@ func (s *Service) SetFinderIcon(path, imagePath, expectedIdentity string) (Entry
 		return EntryMutationResult{}, err
 	}
 	if err = setFinderIconStable(s, resolved, inspected, imagePath); err != nil {
+		if errors.Is(err, errMutationApplied) {
+			return s.finishFinderMutation(before, resolved, nil,
+				func() (Snapshot, error) { return Snapshot{}, err }), nil
+		}
+		return EntryMutationResult{}, iconRefusal(err, filepath.Base(resolved))
+	}
+	return s.finishFinderMutation(before, resolved, nil, s.snapshot), nil
+}
+
+// SetFolderEmojiIcon draws the emoji into the folder's custom icon. The reader
+// picks a character rather than hunting for an image file, and what lands on the
+// folder is an ordinary custom icon that Finder shows like any other.
+func (s *Service) SetFolderEmojiIcon(path, emoji, expectedIdentity string) (EntryMutationResult, error) {
+	resolved, inspected, err := s.inspectStableEntry(path)
+	if err != nil {
+		return EntryMutationResult{}, err
+	}
+	if !s.expectedIdentityMatches(resolved, expectedIdentity, inspected.identity) {
+		return EntryMutationResult{}, unverifiedEntryRefusal(path)
+	}
+	if !inspected.isDir {
+		return EntryMutationResult{}, errors.New("an icon can be set only on a folder")
+	}
+	if strings.TrimSpace(emoji) == "" {
+		return EntryMutationResult{}, errors.New("choose a character for the icon")
+	}
+	before, err := s.snapshotBeforeMutation()
+	if err != nil {
+		return EntryMutationResult{}, err
+	}
+	if err = setFolderEmojiIconStable(s, resolved, inspected, emoji); err != nil {
 		if errors.Is(err, errMutationApplied) {
 			return s.finishFinderMutation(before, resolved, nil,
 				func() (Snapshot, error) { return Snapshot{}, err }), nil

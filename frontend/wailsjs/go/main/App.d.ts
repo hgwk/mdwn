@@ -42,6 +42,8 @@ export function SaveDocument(arg1:string,arg2:string,arg3:string,arg4:string):Pr
 
 export function SetFinderLabel(arg1:string,arg2:number,arg3:string):Promise<workspace.EntryMutationResult>;
 
+export function SetFolderIcon(arg1:string,arg2:string,arg3:string):Promise<workspace.EntryMutationResult>;
+
 export function TrashEntry(arg1:string,arg2:string):Promise<workspace.TrashResult>;
 
 export function TrashSupport():Promise<workspace.TrashSupport>;

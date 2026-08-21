@@ -1,7 +1,7 @@
 import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from "react"
 
 import {
-  ChooseFinderIcon, CreateDocument, CreateFolder, DuplicateDocument, MoveEntry,
+  ChooseFinderIcon, CreateDocument, CreateFolder, DuplicateDocument, MoveEntry, SetFolderIcon,
   RenameEntry, ResetFinderIcon, SetFinderLabel,
 } from "../../wailsjs/go/main/App"
 import type { useDocumentSessions } from "@/hooks/use-document-sessions"
@@ -238,6 +238,20 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
       })
     } catch (cause) { if (!isPickerSelectionCancelled(cause)) setOperationError(String(cause)) }
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
+  const setFolderIcon = useCallback(async (path: string, icon: string, expectedIdentity: string) => {
+    try {
+      await runWorkspaceOperation(async () => {
+        const identity = requireEntryIdentity(expectedIdentity, "icon change")
+        const outcome: EntryMutationResult = requireApplied(
+          await SetFolderIcon(path, icon, identity), "icon change",
+        )
+        setSnapshot(outcome.workspace)
+        setOperationError(outcome.warning ?? null, [outcome.path], {
+          retryWorkspace: Boolean(outcome.warning),
+        })
+      })
+    } catch (cause) { setOperationError(String(cause)) }
+  }, [runWorkspaceOperation, setOperationError, setSnapshot])
   const resetFinderIcon = useCallback(async (path: string, expectedIdentity: string) => {
     try {
       await runWorkspaceOperation(async () => {
@@ -255,6 +269,6 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
 
   return {
     createDocument, duplicateDocument, renameEntry, createFolder, moveEntry,
-    setFinderLabel, chooseFinderIcon, resetFinderIcon,
+    setFinderLabel, chooseFinderIcon, setFolderIcon, resetFinderIcon,
   }
 }

@@ -3,6 +3,7 @@ import { memo, useEffect, useState } from "react"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { finderLabelColor, finderLabels } from "@/lib/finder-label"
+import { folderIcons } from "@/lib/folder-icon"
 import { cn } from "@/lib/utils"
 import type { WorkspaceEntry } from "@/types"
 
@@ -17,7 +18,7 @@ interface FileTreeProps {
   onMoveRequest: (entry: WorkspaceEntry) => void
   onMove: (path: string, targetFolder: string, sourceIdentity: string, targetIdentity: string) => Promise<void>
   onSetLabel: (path: string, label: number, expectedIdentity: string) => void
-  onChooseIcon: (path: string, expectedIdentity: string) => void
+  onSetIcon: (path: string, icon: string, expectedIdentity: string) => void
   onResetIcon: (path: string, expectedIdentity: string) => void
   trashSupported: boolean
   trashDisplayName: string
@@ -59,7 +60,7 @@ export function FileTree(props: FileTreeProps) {
     onMoveRequest: props.onMoveRequest,
     onMove: props.onMove,
     onSetLabel: props.onSetLabel,
-    onChooseIcon: props.onChooseIcon,
+    onSetIcon: props.onSetIcon,
     onResetIcon: props.onResetIcon,
     trashSupported: props.trashSupported,
     trashDisplayName: props.trashDisplayName,
@@ -108,7 +109,7 @@ export function FileTree(props: FileTreeProps) {
   )
 }
 
-type RowActions = Pick<FileTreeProps, "onOpen" | "onToggleFavorite" | "onRename" | "onTrash" | "onMoveRequest" | "onMove" | "onSetLabel" | "onChooseIcon" | "onResetIcon" | "trashSupported" | "trashDisplayName">
+type RowActions = Pick<FileTreeProps, "onOpen" | "onToggleFavorite" | "onRename" | "onTrash" | "onMoveRequest" | "onMove" | "onSetLabel" | "onSetIcon" | "onResetIcon" | "trashSupported" | "trashDisplayName">
 
 function containsPath(entries: WorkspaceEntry[], path: string): boolean {
   return entries.some((entry) => entry.path === path || (entry.children ? containsPath(entry.children, path) : false))
@@ -269,7 +270,15 @@ function EntryContextMenu({ entry, favorite, children, ...actions }: RowActions 
         </ContextMenuSub>
         {entry.isDir && (
           <>
-            <ContextMenuItem onClick={() => actions.onChooseIcon(entry.path, entry.identity ?? "")}>Set Icon…</ContextMenuItem>
+            {/* A submenu of characters, shaped like Assign Color above it: the
+                mark is the value and the name says what it is for. A folder's
+                icon used to mean finding an image file on disk. */}
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>Set Icon</ContextMenuSubTrigger>
+              <ContextMenuSubContent>
+                {folderIcons.map((option) => <ContextMenuItem key={option.icon} onClick={() => actions.onSetIcon(entry.path, option.icon, entry.identity ?? "")}><span className="w-4 text-center">{option.icon}</span>{option.name}</ContextMenuItem>)}
+              </ContextMenuSubContent>
+            </ContextMenuSub>
             <ContextMenuItem onClick={() => actions.onResetIcon(entry.path, entry.identity ?? "")}>Reset Icon</ContextMenuItem>
           </>
         )}

@@ -14,6 +14,10 @@ func writeFinderIcon(string, string) error {
 	return errors.New("Finder icons are available only on macOS")
 }
 
+func writeFolderEmojiIcon(string, string) error {
+	return errors.New("folder icons are available only on macOS")
+}
+
 func resetFinderIcon(string) error {
 	return errors.New("Finder icons are available only on macOS")
 }

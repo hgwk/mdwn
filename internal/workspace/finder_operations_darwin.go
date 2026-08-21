@@ -45,6 +45,12 @@ func setFinderIconStable(s *Service, resolved string, expected inspectedEntry, i
 	})
 }
 
+func setFolderEmojiIconStable(s *Service, resolved string, expected inspectedEntry, emoji string) error {
+	return mutateFinderPath(s, resolved, expected, func(path string) error {
+		return writeFolderEmojiIcon(path, emoji)
+	})
+}
+
 func resetFinderIconStable(s *Service, resolved string, expected inspectedEntry) error {
 	return mutateFinderPath(s, resolved, expected, resetFinderIcon)
 }
