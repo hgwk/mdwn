@@ -75,18 +75,40 @@ function rangesToDraw(view: EditorView): readonly { from: number; to: number }[]
   return [{ from: 0, to: view.state.doc.length }]
 }
 
-/** The blank between a heading's hashes and its words belongs to the syntax, not
-    to the heading. Left behind it indented every heading by one character, which
-    read as a heading nudged out of the column - measured in the app at 9px
-    against the body text beside it. */
-function hiddenTo(state: EditorState, name: string, to: number): number {
-  if (name !== "HeaderMark") return to
-  let end = to
-  const line = state.doc.lineAt(to)
-  while (end < line.to && (state.doc.sliceString(end, end + 1) === " " || state.doc.sliceString(end, end + 1) === "\t")) {
-    end += 1
+const blank = /[ \t]/
+
+/** What to hide for a mark, or null for one that must stay.
+ *
+ *  The blanks around a heading's hashes belong to the syntax, not to the heading.
+ *  Left behind, the one after the opening hashes indented every heading by a
+ *  character - 9px against the body text beside it in the app - and the one
+ *  before a closing hash left the heading ending in a space.
+ *
+ *  A setext underline is a whole line of syntax, and a line cannot be hidden this
+ *  way: the row stays behind as an empty one, so the document appears to have
+ *  gained a blank line nobody typed. It is left visible instead. */
+function hiddenSpan(
+  state: EditorState, name: string, parent: string, from: number, to: number,
+): { from: number; to: number } | null {
+  if (name !== "HeaderMark") return { from, to }
+  if (!parent.startsWith("ATXHeading")) return null
+
+  const line = state.doc.lineAt(from)
+  if (to >= line.to) {
+    let start = from
+    while (start > line.from && blank.test(state.doc.sliceString(start - 1, start))) start -= 1
+    return { from: start, to }
   }
-  return end
+  let end = to
+  while (end < line.to && blank.test(state.doc.sliceString(end, end + 1))) end += 1
+  return { from, to: end }
+}
+
+/** A setext heading's weight belongs to its words, not to the underline it is
+    written with, and the node covers both lines. */
+function styledTo(state: EditorState, name: string, from: number, to: number): number {
+  if (!name.startsWith("SetextHeading")) return to
+  return Math.min(to, state.doc.lineAt(from).to)
 }
 
 function decorations(view: EditorView): DecorationSet {
@@ -106,14 +128,20 @@ function decorations(view: EditorView): DecorationSet {
         if (node.name === "FencedCode" || node.name === "CodeBlock") return false
 
         const style = headingMark[node.name] ?? inlineMark[node.name]
-        if (style && node.to > node.from) found.push(style.range(node.from, node.to))
+        if (style) {
+          const styleTo = styledTo(view.state, node.name, node.from, node.to)
+          if (styleTo > node.from) found.push(style.range(node.from, styleTo))
+        }
 
         if (!hiddenMarks.has(node.name) || node.from === node.to) return
         // Inline code keeps its backticks out of the way; a fence's would be part
         // of the text, but a fence never reaches here.
         if (node.name === "CodeMark" && node.node.parent?.name !== "InlineCode") return
         if (revealed.has(view.state.doc.lineAt(node.from).number)) return
-        found.push(hidden.range(node.from, hiddenTo(view.state, node.name, node.to)))
+        const span = hiddenSpan(
+          view.state, node.name, node.node.parent?.name ?? "", node.from, node.to,
+        )
+        if (span) found.push(hidden.range(span.from, span.to))
       },
     })
   }

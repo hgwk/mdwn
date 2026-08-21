@@ -67,6 +67,33 @@ describe("the live preview", () => {
     expect(lines(editor)[2]).toBe("Two hashes")
   })
 
+  /** A setext underline is a whole line of syntax. Hiding it left the row behind
+      as an empty one, so a document appeared to gain a blank line it had not
+      been written with - measured in the app. It stays. */
+  it("keeps a setext underline, which is a line of its own", () => {
+    const editor = show("Setext heading\n==============\n\nelsewhere\n")
+
+    expect(lines(editor)[0]).toBe("Setext heading")
+    expect(lines(editor)[1]).toBe("==============")
+  })
+
+  /** ...and the heading's weight belongs to the words, not to the underline. */
+  it("styles a setext heading's words and not its underline", () => {
+    const editor = show("Setext heading\n==============\n\nelsewhere\n")
+    const rendered = [...editor.contentDOM.querySelectorAll(".cm-line")]
+
+    expect(rendered[0].querySelector(".cm-md-heading")).toBeTruthy()
+    expect(rendered[1].querySelector(".cm-md-heading")).toBeNull()
+  })
+
+  /** The blank in front of a closing hash belongs to the syntax the same way the
+      one after the opening hashes does. Left behind, the heading ended in a space. */
+  it("leaves no trailing space where closing hashes were", () => {
+    const editor = show("body\n\n# Closed heading #\n\nelsewhere\n")
+
+    expect(lines(editor)[2]).toBe("Closed heading")
+  })
+
   it("shows the hashes again on the line the caret is on", () => {
     const editor = show("# Heading\n\nbody\n", 3)
 
