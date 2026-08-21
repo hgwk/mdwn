@@ -30,6 +30,7 @@ function show(handlers: Partial<Parameters<typeof WorkspaceSidebar>[0]> = {}) {
     onCycleTheme: () => {},
     onToggleFavorite: () => {},
     onRename: () => {},
+    onRenameTo: async () => {},
     onTrash: () => {},
     onMoveRequest: () => {},
     onMove: async () => {},

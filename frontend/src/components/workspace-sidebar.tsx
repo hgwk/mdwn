@@ -19,6 +19,7 @@ interface WorkspaceSidebarProps {
   onCycleTheme: () => void
   onToggleFavorite: (path: string) => void
   onRename: (entry: WorkspaceEntry) => void
+  onRenameTo: (entry: WorkspaceEntry, name: string) => Promise<void>
   onTrash: (entry: WorkspaceEntry) => void
   onMoveRequest: (entry: WorkspaceEntry) => void
   onMove: (path: string, targetFolder: string, sourceIdentity: string, targetIdentity: string) => Promise<void>
@@ -56,6 +57,7 @@ export function WorkspaceSidebar({
   onCycleTheme,
   onToggleFavorite,
   onRename,
+  onRenameTo,
   onTrash,
   onMoveRequest,
   onMove,
@@ -81,7 +83,7 @@ export function WorkspaceSidebar({
       <div className="flex min-h-0 flex-1 flex-col">
         <SectionLabel>Favorites</SectionLabel>
         {favorites.length > 0 ? (
-          <FileTree entries={favorites} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onTrash={onTrash} onMoveRequest={onMoveRequest} onMove={onMove} onSetLabel={onSetLabel} onSetIconRequest={onSetIconRequest} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} ariaLabel="Favorite documents and folders" collapsed />
+          <FileTree entries={favorites} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onRenameTo={onRenameTo} onTrash={onTrash} onMoveRequest={onMoveRequest} onMove={onMove} onSetLabel={onSetLabel} onSetIconRequest={onSetIconRequest} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} ariaLabel="Favorite documents and folders" collapsed />
         ) : (
           <p className="px-4 pb-4 leading-5 text-muted-foreground">Star a document or folder to keep it here.</p>
         )}
@@ -98,7 +100,7 @@ export function WorkspaceSidebar({
         >
           Documents
         </SectionLabel>
-        <FileTree entries={snapshot.tree} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onTrash={onTrash} onMoveRequest={onMoveRequest} onMove={onMove} onSetLabel={onSetLabel} onSetIconRequest={onSetIconRequest} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} rootDropPath={snapshot.path} rootDropIdentity={snapshot.identity ?? ""} ariaLabel="Workspace documents" grow />
+        <FileTree entries={snapshot.tree} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onRenameTo={onRenameTo} onTrash={onTrash} onMoveRequest={onMoveRequest} onMove={onMove} onSetLabel={onSetLabel} onSetIconRequest={onSetIconRequest} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} rootDropPath={snapshot.path} rootDropIdentity={snapshot.identity ?? ""} ariaLabel="Workspace documents" grow />
       </div>
       <Separator />
       {/* “which folder, how many documents” belongs in one line. Splitting the

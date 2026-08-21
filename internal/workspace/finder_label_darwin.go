@@ -42,7 +42,12 @@ int mdwnSetFinderIcon(const char *folder, const char *imagePath) {
 // main queue because a Wails binding does not run on it.
 void mdwnShowCharacterPalette(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
-        @autoreleasepool { [NSApp orderFrontCharacterPalette:nil]; }
+        @autoreleasepool {
+            // Ignored silently unless this app is the active one, which it is not
+            // while the click that asked for it is still being delivered.
+            [NSApp activateIgnoringOtherApps:YES];
+            [NSApp orderFrontCharacterPalette:nil];
+        }
     });
 }
 

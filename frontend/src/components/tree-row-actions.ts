@@ -6,6 +6,9 @@ export interface RowActions {
   onOpen: (path: string) => Promise<void>
   onToggleFavorite: (path: string) => void
   onRename: (entry: WorkspaceEntry) => void
+  /** Renaming in place, from the row itself. Rejects on refusal, which the row
+      needs so the field can stay open with what was typed still in it. */
+  onRenameTo: (entry: WorkspaceEntry, name: string) => Promise<void>
   onTrash: (entry: WorkspaceEntry) => void
   onMoveRequest: (entry: WorkspaceEntry) => void
   onMove: (path: string, targetFolder: string, sourceIdentity: string, targetIdentity: string) => Promise<void>

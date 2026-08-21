@@ -18,6 +18,7 @@ const handlers = {
   onOpen: async () => {},
   onToggleFavorite: () => {},
   onRename: () => {},
+  onRenameTo: async () => {},
   onTrash: () => {},
   onMoveRequest: () => {},
   onMove: async () => {},

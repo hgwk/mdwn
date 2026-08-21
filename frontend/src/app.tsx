@@ -50,10 +50,8 @@ export function App() {
     () => workspace.documents.find((document) => document.path === workspace.activePath),
     [workspace.activePath, workspace.documents],
   )
-  // Which open document this is, rather than where it currently lives. The
-  // editor is rebuilt when this changes, so a rename - which changes the path and
-  // nothing else - no longer rebuilds it, and the reader keeps their place and
-  // their undo history. Read here so the key and the editor agree on one value.
+  // Which open document this is, rather than where it currently lives, so a
+  // rename does not rebuild the editor. Read here so the key and the editor agree.
   const documentSession = activeDocument ? workspace.sessionIdForPath(activeDocument.path) : undefined
   const toggleEditorMode = useSafeEditorModeToggle({
     mode: editorMode.mode,
@@ -224,6 +222,7 @@ export function App() {
             onCycleTheme={cycleTheme}
             onToggleFavorite={favorites.toggle}
             onRename={setRenamingEntry}
+            onRenameTo={async (entry, name) => { favorites.remap(await workspace.renameEntry(entry.path, name, entry.identity ?? "")) }}
             onTrash={trashTarget.request}
             onMoveRequest={setMovingEntry}
             onMove={moveAndRemapFavourites}
@@ -246,12 +245,10 @@ export function App() {
           aria-labelledby={activeDocument ? documentTabId(activeDocument.path) : undefined}
           className="flex min-w-0 flex-1 flex-col"
         >
-          {/* The key exists to rebuild the editor for a different document - one
-              file's undo history and line separator must not reach another - and
-              a rename is not a different document. Keyed on the path, renaming
-              the file being read rebuilt the editor: the reader was thrown from
-              line 143 to line 1 and the undo history went with it, silently, for
-              a document whose bytes had not changed. */}
+          {/* The key rebuilds the editor for a different document - one file's undo
+              history and line separator must not reach another - and a rename is
+              not a different document. Keyed on the path it was: the reader was
+              thrown from line 143 to line 1, undo history with it. */}
           {activeDocument ? (
             <MarkdownEditor
               key={documentSession ?? activeDocument.path}

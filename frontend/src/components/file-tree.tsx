@@ -2,6 +2,7 @@ import { ChevronRight, FileText, Folder, Star } from "lucide-react"
 import { memo, useEffect, useState } from "react"
 
 import { EntryContextMenu } from "@/components/tree-row-menu"
+import { TreeRowName } from "@/components/tree-row-name"
 import type { RowActions } from "@/components/tree-row-actions"
 import { finderLabelColor } from "@/lib/finder-label"
 import { cn } from "@/lib/utils"
@@ -14,6 +15,7 @@ interface FileTreeProps {
   onOpen: (path: string) => Promise<void>
   onToggleFavorite: (path: string) => void
   onRename: (entry: WorkspaceEntry) => void
+  onRenameTo: (entry: WorkspaceEntry, name: string) => Promise<void>
   onTrash: (entry: WorkspaceEntry) => void
   onMoveRequest: (entry: WorkspaceEntry) => void
   onMove: (path: string, targetFolder: string, sourceIdentity: string, targetIdentity: string) => Promise<void>
@@ -56,6 +58,7 @@ export function FileTree(props: FileTreeProps) {
     onOpen: props.onOpen,
     onToggleFavorite: props.onToggleFavorite,
     onRename: props.onRename,
+    onRenameTo: props.onRenameTo,
     onTrash: props.onTrash,
     onMoveRequest: props.onMoveRequest,
     onMove: props.onMove,
@@ -188,15 +191,16 @@ function onFileKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
 
 function FileRow({ entry, active, favorite, tabbable, depth, ...actions }: RowActions & { entry: WorkspaceEntry; active: boolean; favorite: boolean; tabbable: boolean; depth: number }) {
   const color = finderLabelColor(entry.label)
+  const [renaming, setRenaming] = useState(false)
   return (
     <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
       <div className={cn(rowBase, active && "bg-sidebar-accent")} draggable onDragStart={(event) => startDrag(event, entry.path, entry.identity)}>
         {(active || entry.label > 0) && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: entry.label > 0 ? color : "var(--spine)" }} />}
-        <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row tabIndex={tabbable ? 0 : -1} onKeyDown={onFileKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: 16 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); actions.onRename(entry) }}>
+        {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={(next) => { setRenaming(false); void actions.onRenameTo(entry, next) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row tabIndex={tabbable ? 0 : -1} onKeyDown={onFileKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: 16 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
           <FileText className={cn("size-3 shrink-0", entry.label === 0 && (active ? "text-spine" : "text-muted-foreground"))} />
           <span className="truncate" title={entry.name}>{entry.name.replace(/\.(md|markdown)$/i, "")}</span>
           {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}
-        </button>
+        </button>}
       </div>
     </EntryContextMenu>
   )
@@ -206,6 +210,7 @@ const MemoFileRow = memo(FileRow)
 
 function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbablePath, ...actions }: FileTreeProps & { entry: WorkspaceEntry; depth: number }) {
   const [open, setOpen] = useState(!collapsed)
+  const [renaming, setRenaming] = useState(false)
   const [dropActive, setDropActive] = useState(false)
   const favorite = favoritePaths.has(entry.path)
   const color = finderLabelColor(entry.label)
@@ -243,12 +248,12 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
       <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
         <div className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
           {entry.label > 0 && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: color }} />}
-          <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); actions.onRename(entry) }}>
+          {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={(next) => { setRenaming(false); void actions.onRenameTo(entry, next) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
             <ChevronRight className={cn("size-3 shrink-0 transition-transform duration-150", open && "rotate-90")} />
             <Folder className={cn("size-3 shrink-0", entry.label === 0 && "text-muted-foreground")} />
             <span className="truncate" title={entry.name}>{entry.name}</span>
             {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}
-          </button>
+          </button>}
         </div>
       </EntryContextMenu>
       {open && entry.children && <FileTree {...actions} entries={entry.children} activePath={activePath} favoritePaths={favoritePaths} depth={depth + 1} collapsed={collapsed} tabbablePath={tabbablePath} />}

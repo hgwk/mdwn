@@ -20,6 +20,7 @@ describe("FileTree", () => {
         onOpen={async () => {}}
         onToggleFavorite={() => {}}
         onRename={() => {}}
+        onRenameTo={async () => {}}
         onTrash={() => {}}
         onMoveRequest={() => {}}
         onMove={async () => {}}
@@ -48,6 +49,7 @@ describe("FileTree", () => {
         onOpen={async () => {}}
         onToggleFavorite={() => {}}
         onRename={() => {}}
+        onRenameTo={async () => {}}
         onTrash={() => {}}
         onMoveRequest={() => {}}
         onMove={onMove}
@@ -97,6 +99,7 @@ describe("FileTree", () => {
     onOpen: async () => {},
     onToggleFavorite: () => {},
     onRename: () => {},
+    onRenameTo: async () => {},
     onTrash: () => {},
     onMoveRequest: () => {},
     onMove: async () => {},
@@ -119,7 +122,7 @@ describe("FileTree", () => {
         entries={[folder]}
         {...props}
         onSetIconRequest={onSetIconRequest}
-        onRename={onRename}
+        onRename={onRename} onRenameTo={async () => {}}
         onTrash={onTrash}
         onMoveRequest={onMoveRequest}
       />,
