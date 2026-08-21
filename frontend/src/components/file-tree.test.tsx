@@ -127,7 +127,7 @@ describe("FileTree", () => {
     const row = screen.getByText("target").closest<HTMLElement>("[draggable='true']")!
 
     fireEvent.contextMenu(row)
-    fireEvent.click(await screen.findByText("Set Finder Icon…"))
+    fireEvent.click(await screen.findByText("Set Icon…"))
     expect(onChooseIcon).toHaveBeenCalledWith("/target", "folder-id")
 
     fireEvent.contextMenu(row)

@@ -1,4 +1,4 @@
-import { ChevronRight, FileImage, FileText, Folder, FolderInput, Pencil, RotateCcw, Star, StarOff, Tag, Trash2 } from "lucide-react"
+import { ChevronRight, FileText, Folder, Star } from "lucide-react"
 import { memo, useEffect, useState } from "react"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu"
@@ -260,23 +260,23 @@ function EntryContextMenu({ entry, favorite, children, ...actions }: RowActions 
     <ContextMenu>
       <ContextMenuTrigger render={<div />}>{children}</ContextMenuTrigger>
       <ContextMenuContent aria-label={`Actions for ${entry.name}`}>
-        <ContextMenuItem onClick={() => actions.onToggleFavorite(entry.path)}>{favorite ? <StarOff /> : <Star />}{favorite ? "Remove from Favorites" : "Add to Favorites"}</ContextMenuItem>
+        <ContextMenuItem onClick={() => actions.onToggleFavorite(entry.path)}>{favorite ? "Remove from Favorites" : "Add to Favorites"}</ContextMenuItem>
         <ContextMenuSub>
-          <ContextMenuSubTrigger><Tag />Assign Color</ContextMenuSubTrigger>
+          <ContextMenuSubTrigger>Assign Color</ContextMenuSubTrigger>
           <ContextMenuSubContent>
             {finderLabels.map((label) => <ContextMenuItem key={label.value} onClick={() => actions.onSetLabel(entry.path, label.value, entry.identity ?? "")}><span className="size-2.5 border" style={{ background: label.color }} />{label.name}</ContextMenuItem>)}
           </ContextMenuSubContent>
         </ContextMenuSub>
         {entry.isDir && (
           <>
-            <ContextMenuItem onClick={() => actions.onChooseIcon(entry.path, entry.identity ?? "")}><FileImage />Set Finder Icon…</ContextMenuItem>
-            <ContextMenuItem onClick={() => actions.onResetIcon(entry.path, entry.identity ?? "")}><RotateCcw />Reset Finder Icon</ContextMenuItem>
+            <ContextMenuItem onClick={() => actions.onChooseIcon(entry.path, entry.identity ?? "")}>Set Icon…</ContextMenuItem>
+            <ContextMenuItem onClick={() => actions.onResetIcon(entry.path, entry.identity ?? "")}>Reset Icon</ContextMenuItem>
           </>
         )}
         <ContextMenuSeparator />
-        <ContextMenuItem onClick={() => actions.onMoveRequest(entry)}><FolderInput />Move…</ContextMenuItem>
-        <ContextMenuItem onClick={() => actions.onRename(entry)}><Pencil />Rename…</ContextMenuItem>
-        {actions.trashSupported && <ContextMenuItem variant="destructive" onClick={() => actions.onTrash(entry)}><Trash2 />Move to {actions.trashDisplayName}…</ContextMenuItem>}
+        <ContextMenuItem onClick={() => actions.onMoveRequest(entry)}>Move…</ContextMenuItem>
+        <ContextMenuItem onClick={() => actions.onRename(entry)}>Rename…</ContextMenuItem>
+        {actions.trashSupported && <ContextMenuItem variant="destructive" onClick={() => actions.onTrash(entry)}>Move to {actions.trashDisplayName}…</ContextMenuItem>}
       </ContextMenuContent>
     </ContextMenu>
   )
