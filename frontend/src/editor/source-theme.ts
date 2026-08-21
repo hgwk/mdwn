@@ -20,7 +20,12 @@ export const sourceTheme = EditorView.theme({
   ".cm-gutters": { display: "none" },
   ".cm-activeLine": { backgroundColor: "color-mix(in oklch, var(--foreground) 3%, transparent)" },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "color-mix(in oklch, var(--foreground) 16%, transparent) !important" },
-  ".cm-content:focus-visible": { outline: "1px solid color-mix(in oklch, var(--ring) 55%, transparent)", outlineOffset: "-1px" },
+  /* No ring around the text. The editor takes focus as soon as a document opens
+     and keeps it, so a 1px outline on the content drew a permanent 832x627 box
+     around the column - read as a stray border rather than as focus. What says
+     the editor has focus is the caret sitting in it. Both rules stay off:
+     cm-focused suppresses CodeMirror's own default outline. */
+  ".cm-content:focus-visible": { outline: "none" },
   "&.cm-focused": { outline: "none" },
 
   // The search panel shipped in CodeMirror's own defaults, which follow nothing:
