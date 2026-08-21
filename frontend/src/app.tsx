@@ -17,6 +17,7 @@ import { WorkspaceDialogs } from "@/components/workspace-dialogs"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
+import { Wordmark } from "@/components/wordmark"
 import { useTheme } from "@/hooks/use-theme"
 import { useFavorites } from "@/hooks/use-favorites"
 import { useEditorMode } from "@/hooks/use-editor-mode"
@@ -195,6 +196,7 @@ export function App() {
           onActivate={workspace.activateDocument}
           onClose={workspace.closeDocument}
         />
+        <Wordmark className="me-3 ms-2 h-4 shrink-0 text-muted-foreground/70" />
       </header>
 
       <SaveAlert

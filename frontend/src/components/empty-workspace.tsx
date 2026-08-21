@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { Wordmark } from "@/components/wordmark"
 import { isMac } from "@/lib/platform"
 
 interface EmptyWorkspaceProps {
@@ -26,7 +27,12 @@ export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent 
           collides with the traffic lights sitting in that corner. */}
       <section className="max-w-md px-10 pt-20">
         <div>
-          <h1 className="text-3xl font-semibold tracking-[-0.02em]">MDWN</h1>
+          {/* The drawn lettering carries the name; the name itself stays for a
+              reader who cannot see it, so the heading is still called MDWN. */}
+          <h1>
+            <Wordmark className="h-9" />
+            <span className="sr-only">MDWN</span>
+          </h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
             Open a folder to edit the Markdown documents inside it. The text on disk stays the only copy.
           </p>
