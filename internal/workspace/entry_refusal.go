@@ -30,6 +30,26 @@ func openRefusal(err error, rawName string) error {
 }
 
 // A path handed over by Finder may never have belonged to this workspace.
+// The Finder metadata operations. Each names the entry and says which change was
+// refused: the colour write reports through fsetxattr, whose error is a bare errno
+// - "permission denied", measured in the app with no subject at all - and the icon
+// writes report through AppKit with a message that named Finder and no entry.
+func colorRefusal(err error, rawName string) error {
+	return refusal(err, rawName, missingFromWorkspace, "cannot be given a color")
+}
+
+// The icon writes go through AppKit, which reports that it would not do it and
+// nothing about why, so there is no cause to branch on: unlike the colour, whose
+// fsetxattr gives a real errno. Whether the entry is still there was settled
+// before the call, so the only thing left to say is which change was refused.
+func iconRefusal(_ error, rawName string) error {
+	return fmt.Errorf("%q cannot be given an icon", shortName(rawName))
+}
+
+func iconResetRefusal(_ error, rawName string) error {
+	return fmt.Errorf("%q cannot have its icon reset", shortName(rawName))
+}
+
 func externalFileRefusal(err error, rawName string) error {
 	return refusal(err, rawName, "could not be found", "cannot be read")
 }

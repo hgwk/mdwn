@@ -1,6 +1,9 @@
 package workspace
 
-import "errors"
+import (
+	"errors"
+	"path/filepath"
+)
 
 func (s *Service) SetFinderLabel(path, expectedIdentity string, label int) (EntryMutationResult, error) {
 	resolved, inspected, err := s.inspectStableEntry(path)
@@ -18,7 +21,7 @@ func (s *Service) SetFinderLabel(path, expectedIdentity string, label int) (Entr
 		return EntryMutationResult{}, err
 	}
 	if err = setFinderLabelStable(s, resolved, inspected, label); err != nil {
-		return EntryMutationResult{}, err
+		return EntryMutationResult{}, colorRefusal(err, filepath.Base(resolved))
 	}
 	return s.finishFinderMutation(before, resolved, &label, s.snapshot), nil
 }
@@ -32,7 +35,7 @@ func (s *Service) SetFinderIcon(path, imagePath, expectedIdentity string) (Entry
 		return EntryMutationResult{}, unverifiedEntryRefusal(path)
 	}
 	if !inspected.isDir {
-		return EntryMutationResult{}, errors.New("custom Finder icons can be set only on folders")
+		return EntryMutationResult{}, errors.New("an icon can be set only on a folder")
 	}
 	before, err := s.snapshotBeforeMutation()
 	if err != nil {
@@ -43,7 +46,7 @@ func (s *Service) SetFinderIcon(path, imagePath, expectedIdentity string) (Entry
 			return s.finishFinderMutation(before, resolved, nil,
 				func() (Snapshot, error) { return Snapshot{}, err }), nil
 		}
-		return EntryMutationResult{}, err
+		return EntryMutationResult{}, iconRefusal(err, filepath.Base(resolved))
 	}
 	return s.finishFinderMutation(before, resolved, nil, s.snapshot), nil
 }
@@ -57,7 +60,7 @@ func (s *Service) ResetFinderIcon(path, expectedIdentity string) (EntryMutationR
 		return EntryMutationResult{}, unverifiedEntryRefusal(path)
 	}
 	if !inspected.isDir {
-		return EntryMutationResult{}, errors.New("custom Finder icons can be reset only on folders")
+		return EntryMutationResult{}, errors.New("an icon can be reset only on a folder")
 	}
 	before, err := s.snapshotBeforeMutation()
 	if err != nil {
@@ -68,7 +71,7 @@ func (s *Service) ResetFinderIcon(path, expectedIdentity string) (EntryMutationR
 			return s.finishFinderMutation(before, resolved, nil,
 				func() (Snapshot, error) { return Snapshot{}, err }), nil
 		}
-		return EntryMutationResult{}, err
+		return EntryMutationResult{}, iconResetRefusal(err, filepath.Base(resolved))
 	}
 	return s.finishFinderMutation(before, resolved, nil, s.snapshot), nil
 }
