@@ -21,6 +21,9 @@ interface DocumentFooterProps {
 
 export function DocumentFooter({ workspacePath, documentPath, mode, saveState, onToggleMode }: DocumentFooterProps) {
   const showPreview = mode === "source"
+  const viewLabel = showPreview
+    ? "Markdown source view. Show formatted preview"
+    : "Formatted preview. Show Markdown source"
   return (
     <>
       <Separator />
@@ -38,7 +41,7 @@ export function DocumentFooter({ workspacePath, documentPath, mode, saveState, o
                   variant="ghost"
                   size="sm"
                   className="gap-1.5 px-2"
-                  aria-label={showPreview ? "Show formatted preview" : "Show Markdown source"}
+                  aria-label={viewLabel}
                   onClick={() => void onToggleMode()}
                 />
               }

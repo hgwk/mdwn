@@ -239,9 +239,8 @@ func (a *App) ShowCharacterPalette() {
 	workspace.ShowCharacterPalette()
 }
 
-// SetFolderIcon draws a character into the folder's custom icon. The reader picks
-// one from a short list rather than hunting for an image file on disk, which is
-// what the file dialog below used to ask for.
+// SetFolderIcon draws a character from the system palette into the folder's
+// custom icon rather than making the reader hunt for an image file on disk.
 func (a *App) SetFolderIcon(path, icon, expectedIdentity string) (workspace.EntryMutationResult, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()

@@ -1,5 +1,5 @@
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import { ConsumeLaunchPath } from "../wailsjs/go/main/App"
 import { EventsOn, WindowToggleMaximise } from "../wailsjs/runtime/runtime"
@@ -21,6 +21,7 @@ import { Wordmark } from "@/components/wordmark"
 import { useTheme } from "@/hooks/use-theme"
 import { useFavorites } from "@/hooks/use-favorites"
 import { useEditorMode } from "@/hooks/use-editor-mode"
+import { useFavoriteEntryActions } from "@/hooks/use-favorite-entry-actions"
 import { useMarkdownLinks } from "@/hooks/use-markdown-links"
 import { useSafeEditorModeToggle } from "@/hooks/use-safe-editor-mode-toggle"
 import { useWorkspaceDialogState } from "@/hooks/use-workspace-dialog-state"
@@ -60,6 +61,9 @@ export function App() {
     saveDocument: workspace.saveDocument,
     toggle: editorMode.toggle,
   })
+  const favoriteEntryActions = useFavoriteEntryActions(
+    favorites.remap, workspace.moveEntry, workspace.renameEntry,
+  )
   useMarkdownLinks(workspace.snapshot?.path, workspace.activePath, workspace.openDocument)
 
   useEffect(() => {
@@ -145,16 +149,6 @@ export function App() {
     }
   }, [activeDocument, toggleEditorMode, workspace])
 
-  // A new function here on every render defeats the memo on five thousand tree
-  // rows, so the selection change that should touch two rows re-rendered all of
-  // them. Measured at two thirds of a second in a five thousand document
-  // workspace.
-  const moveAndRemapFavourites = useCallback(async (
-    path: string, target: string, sourceIdentity: string, targetIdentity: string,
-  ) => {
-    favorites.remap(await workspace.moveEntry(path, target, sourceIdentity, targetIdentity))
-  }, [favorites.remap, workspace.moveEntry])
-
   if (!workspace.snapshot) {
     return <EmptyWorkspace busy={workspace.busy} error={workspace.error} recentName={workspace.recentWorkspaceName} onOpen={workspace.openWorkspace} onRetryRecent={workspace.retryRecentWorkspace} />
   }
@@ -222,10 +216,10 @@ export function App() {
             onCycleTheme={cycleTheme}
             onToggleFavorite={favorites.toggle}
             onRename={setRenamingEntry}
-            onRenameTo={async (entry, name) => { favorites.remap(await workspace.renameEntry(entry.path, name, entry.identity ?? "")) }}
+            onRenameTo={favoriteEntryActions.renameAndRemap}
             onTrash={trashTarget.request}
             onMoveRequest={setMovingEntry}
-            onMove={moveAndRemapFavourites}
+            onMove={favoriteEntryActions.moveAndRemap}
             onSetLabel={workspace.setFinderLabel}
             onSetIconRequest={setIconEntry}
             onResetIcon={workspace.resetFinderIcon}
@@ -285,7 +279,7 @@ export function App() {
         trashDisplayName={trashSupport.displayName} trashRecoverable={trashSupport.recoverable}
         onCreateDocument={workspace.createDocument} onCreateFolder={workspace.createFolder}
         onRename={async (path, name, identity) => { favorites.remap(await workspace.renameEntry(path, name, identity)) }}
-        onMove={moveAndRemapFavourites}
+        onMove={favoriteEntryActions.moveAndRemap}
         onTrash={async (path, identity) => { favorites.remove(await workspace.trashEntry(path, identity)) }}
       />
       <ShortcutGuide visible={commandGuideVisible} />

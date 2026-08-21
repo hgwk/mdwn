@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 
 /** Renaming in place, where the name already is.
  *
@@ -16,50 +16,81 @@ export function TreeRowName({
 }: {
   name: string
   depth: number
-  onCommit: (next: string) => void
+  onCommit: (next: string) => Promise<void>
   onCancel: () => void
 }) {
   const field = useRef<HTMLInputElement>(null)
+  const submitting = useRef(false)
+  const cancelled = useRef(false)
+  const refusalId = useId()
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
 
   useEffect(() => {
     const input = field.current
     if (!input) return
+    submitting.current = false
+    cancelled.current = false
+    setPending(false)
+    setRefusal(null)
     input.focus()
     const stem = name.replace(/\.(md|markdown)$/i, "")
     input.setSelectionRange(0, stem.length)
   }, [name])
 
-  const commit = (value: string) => {
+  const commit = async (value: string) => {
+    if (submitting.current || cancelled.current) return
     const next = value.trim()
     if (!next || next === name) {
       onCancel()
       return
     }
-    onCommit(next)
+    submitting.current = true
+    setPending(true)
+    setRefusal(null)
+    try {
+      await onCommit(next)
+    } catch (cause) {
+      setRefusal(String(cause).replace(/^Error:\s*/, ""))
+    } finally {
+      submitting.current = false
+      setPending(false)
+    }
   }
 
   return (
+    <>
     <input
       ref={field}
       defaultValue={name}
       aria-label={`Rename ${name}`}
+      aria-describedby={refusal ? refusalId : undefined}
+      aria-invalid={refusal ? true : undefined}
+      aria-busy={pending || undefined}
+      name="entry-name"
+      autoComplete="off"
       spellCheck={false}
+      readOnly={pending}
       className="min-w-0 flex-1 border border-spine/40 bg-background px-1 py-0 font-sans outline-none"
       style={{ marginInlineStart: 10 + depth * 16 }}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault()
-          commit(event.currentTarget.value)
+          void commit(event.currentTarget.value)
         }
         if (event.key === "Escape") {
           event.preventDefault()
+          cancelled.current = true
           onCancel()
         }
         event.stopPropagation()
       }}
-      onBlur={(event) => commit(event.currentTarget.value)}
+      onBlur={(event) => void commit(event.currentTarget.value)}
+      onInput={() => setRefusal(null)}
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
     />
+    {refusal && <span id={refusalId} role="alert" className="sr-only">{refusal}</span>}
+    </>
   )
 }

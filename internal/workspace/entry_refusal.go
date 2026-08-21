@@ -29,8 +29,7 @@ func openRefusal(err error, rawName string) error {
 	return refusal(err, rawName, missingFromWorkspace, "cannot be read")
 }
 
-// A path handed over by Finder may never have belonged to this workspace.
-// The Finder metadata operations. Each names the entry and says which change was
+// Finder metadata operations name the entry and say which change was
 // refused: the colour write reports through fsetxattr, whose error is a bare errno
 // - "permission denied", measured in the app with no subject at all - and the icon
 // writes report through AppKit with a message that named Finder and no entry.
@@ -50,6 +49,7 @@ func iconResetRefusal(_ error, rawName string) error {
 	return fmt.Errorf("%q cannot have its icon reset", shortName(rawName))
 }
 
+// A path handed over by Finder may never have belonged to this workspace.
 func externalFileRefusal(err error, rawName string) error {
 	return refusal(err, rawName, "could not be found", "cannot be read")
 }

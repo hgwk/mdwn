@@ -250,7 +250,10 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
           retryWorkspace: Boolean(outcome.warning),
         })
       })
-    } catch (cause) { setOperationError(String(cause)) }
+    } catch (cause) {
+      setOperationError(String(cause))
+      throw cause
+    }
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
   const resetFinderIcon = useCallback(async (path: string, expectedIdentity: string) => {
     try {

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 )
 
 func (s *Service) SetFinderLabel(path, expectedIdentity string, label int) (EntryMutationResult, error) {
@@ -66,8 +67,15 @@ func (s *Service) SetFolderEmojiIcon(path, emoji, expectedIdentity string) (Entr
 	if !inspected.isDir {
 		return EntryMutationResult{}, errors.New("an icon can be set only on a folder")
 	}
-	if strings.TrimSpace(emoji) == "" {
+	emoji = strings.TrimSpace(emoji)
+	if emoji == "" {
 		return EntryMutationResult{}, errors.New("choose a character for the icon")
+	}
+	// One visible emoji may contain several runes (flags, skin tones and ZWJ
+	// families), but an unbounded string is not an icon and can make AppKit spend
+	// arbitrary work measuring text received over the binding.
+	if utf8.RuneCountInString(emoji) > 16 {
+		return EntryMutationResult{}, errors.New("choose one character for the icon")
 	}
 	before, err := s.snapshotBeforeMutation()
 	if err != nil {

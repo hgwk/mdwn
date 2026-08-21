@@ -1,9 +1,10 @@
-import { useLayoutEffect, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 
 import { ShowCharacterPalette } from "../../wailsjs/go/main/App"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { lastGrapheme } from "@/lib/grapheme"
 import type { WorkspaceEntry } from "@/types"
 
 /** One character, chosen from the palette this platform already has.
@@ -23,9 +24,15 @@ export function SetIconDialog({
 }) {
   const [icon, setIcon] = useState("")
   const [refusal, setRefusal] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+  const requestGeneration = useRef(0)
 
   useLayoutEffect(() => {
     if (!entry) return
+    requestGeneration.current += 1
+    submittingRef.current = false
+    setSubmitting(false)
     setIcon("")
     setRefusal(null)
     // After the field has taken focus, so the pick lands in it.
@@ -35,18 +42,33 @@ export function SetIconDialog({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!entry || !icon.trim()) return
+    if (!entry || !icon.trim() || submittingRef.current) return
+    const request = ++requestGeneration.current
+    submittingRef.current = true
+    setSubmitting(true)
     try {
       await onSet(entry.path, icon.trim(), entry.identity ?? "")
-      onOpenChange(false)
+      if (requestGeneration.current === request) onOpenChange(false)
     } catch (cause) {
-      setRefusal(String(cause).replace(/^Error:\s*/, ""))
+      if (requestGeneration.current === request) {
+        setRefusal(String(cause).replace(/^Error:\s*/, ""))
+      }
+    } finally {
+      if (requestGeneration.current === request) {
+        submittingRef.current = false
+        setSubmitting(false)
+      }
     }
   }
 
+  const changeOpen = (open: boolean) => {
+    if (!open && submittingRef.current) return
+    onOpenChange(open)
+  }
+
   return (
-    <Dialog open={Boolean(entry)} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog open={Boolean(entry)} onOpenChange={changeOpen}>
+      <DialogContent showCloseButton={!submitting}>
         <form onSubmit={submit}>
           <DialogHeader>
             <DialogTitle>Set icon</DialogTitle>
@@ -59,15 +81,17 @@ export function SetIconDialog({
           <Input
             className="my-5 min-w-0 text-center text-2xl"
             aria-label="Icon character"
+            name="folder-icon"
             autoComplete="off"
             autoFocus
             value={icon}
-            onChange={(event) => { setIcon([...event.target.value].slice(-1).join("")); setRefusal(null) }}
+            disabled={submitting}
+            onChange={(event) => { setIcon(lastGrapheme(event.target.value)); setRefusal(null) }}
             placeholder="🙂"
           />
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-            <Button type="submit" disabled={!icon.trim()}>Set</Button>
+            <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
+            <Button type="submit" disabled={!icon.trim() || submitting}>{submitting ? "Setting…" : "Set"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

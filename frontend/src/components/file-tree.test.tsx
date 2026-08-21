@@ -76,6 +76,15 @@ describe("FileTree", () => {
     await Promise.resolve()
   })
 
+  it("does not start dragging a row while its name is being edited", () => {
+    render(<FileTree entries={[entry("note.md", "/note.md")]} {...props} />)
+    const label = screen.getByText("note")
+
+    fireEvent.doubleClick(label)
+
+    expect(screen.getByRole("textbox").closest("[draggable]")?.getAttribute("draggable")).toBe("false")
+  })
+
   it("captures the source path and identity when dragging starts", () => {
     render(<FileTree entries={[entry("source.md", "/source.md")]} {...props} />)
     const sourceRow = screen.getByText("source").closest<HTMLElement>("[draggable='true']")!

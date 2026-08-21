@@ -72,4 +72,14 @@ describe("favourites across a renamed workspace folder", () => {
 
     expect(view.result.current.pathSet.has(`${root}/one.md`)).toBe(true)
   })
+
+  it("stores and restores favourites from a Windows workspace", () => {
+    const windowsRoot = "C:\\Notes"
+    const view = renderHook(() => useFavorites(windowsRoot, identity))
+
+    act(() => view.result.current.toggle("c:\\notes\\Folder\\one.md"))
+
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual(["Folder/one.md"])
+    expect(view.result.current.pathSet.has("C:\\Notes\\Folder\\one.md")).toBe(true)
+  })
 })

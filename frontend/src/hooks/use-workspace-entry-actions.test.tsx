@@ -147,4 +147,16 @@ describe("entry action serialization", () => {
     expect(refusal).not.toContain("/w/")
     expect(refusal).toMatch(/requested move did not happen/i)
   })
+
+  it("rejects an icon failure so the inline dialog can keep its value", async () => {
+    const view = await showDocument()
+    bindings.SetFolderIcon.mockRejectedValue(new Error("the system refused the icon"))
+
+    await act(async () => {
+      await expect(view.result.current.setFolderIcon("/w/folder", "📓", "folder-id"))
+        .rejects.toThrow(/refused/)
+    })
+
+    expect(view.result.current.actionError).toMatch(/refused/)
+  })
 })

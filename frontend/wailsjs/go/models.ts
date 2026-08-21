@@ -1,5 +1,5 @@
 export namespace workspace {
-	
+
 	export class Entry {
 	    name: string;
 	    path: string;
@@ -8,11 +8,11 @@ export namespace workspace {
 	    label: number;
 	    identity?: string;
 	    children?: Entry[];
-	
+
 	    static createFrom(source: any = {}) {
 	        return new Entry(source);
 	    }
-	
+
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
@@ -23,7 +23,7 @@ export namespace workspace {
 	        this.identity = source["identity"];
 	        this.children = this.convertValues(source["children"], Entry);
 	    }
-	
+
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -47,11 +47,11 @@ export namespace workspace {
 	    path: string;
 	    tree: Entry[];
 	    identity?: string;
-	
+
 	    static createFrom(source: any = {}) {
 	        return new Snapshot(source);
 	    }
-	
+
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
@@ -59,7 +59,7 @@ export namespace workspace {
 	        this.tree = this.convertValues(source["tree"], Entry);
 	        this.identity = source["identity"];
 	    }
-	
+
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -84,11 +84,11 @@ export namespace workspace {
 	    identity?: string;
 	    applied: boolean;
 	    warning?: string;
-	
+
 	    static createFrom(source: any = {}) {
 	        return new CreateFolderResult(source);
 	    }
-	
+
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.workspace = this.convertValues(source["workspace"], Snapshot);
@@ -97,7 +97,7 @@ export namespace workspace {
 	        this.applied = source["applied"];
 	        this.warning = source["warning"];
 	    }
-	
+
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -123,11 +123,11 @@ export namespace workspace {
 	    version: string;
 	    readOnly: boolean;
 	    identity?: string;
-	
+
 	    static createFrom(source: any = {}) {
 	        return new Document(source);
 	    }
-	
+
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.path = source["path"];
@@ -144,11 +144,11 @@ export namespace workspace {
 	    identity?: string;
 	    applied: boolean;
 	    warning?: string;
-	
+
 	    static createFrom(source: any = {}) {
 	        return new DocumentMutationResult(source);
 	    }
-	
+
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.workspace = this.convertValues(source["workspace"], Snapshot);
@@ -157,7 +157,7 @@ export namespace workspace {
 	        this.applied = source["applied"];
 	        this.warning = source["warning"];
 	    }
-	
+
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -176,17 +176,17 @@ export namespace workspace {
 		    return a;
 		}
 	}
-	
+
 	export class EntryMutationResult {
 	    workspace: Snapshot;
 	    path: string;
 	    applied: boolean;
 	    warning?: string;
-	
+
 	    static createFrom(source: any = {}) {
 	        return new EntryMutationResult(source);
 	    }
-	
+
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.workspace = this.convertValues(source["workspace"], Snapshot);
@@ -194,7 +194,7 @@ export namespace workspace {
 	        this.applied = source["applied"];
 	        this.warning = source["warning"];
 	    }
-	
+
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -218,11 +218,11 @@ export namespace workspace {
 	    document: Document;
 	    workspaceIdentity: string;
 	    documentIdentity: string;
-	
+
 	    static createFrom(source: any = {}) {
 	        return new OpenedFile(source);
 	    }
-	
+
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.workspace = this.convertValues(source["workspace"], Snapshot);
@@ -230,7 +230,7 @@ export namespace workspace {
 	        this.workspaceIdentity = source["workspaceIdentity"];
 	        this.documentIdentity = source["documentIdentity"];
 	    }
-	
+
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -252,17 +252,17 @@ export namespace workspace {
 	export class OpenedWorkspace {
 	    workspace: Snapshot;
 	    workspaceIdentity: string;
-	
+
 	    static createFrom(source: any = {}) {
 	        return new OpenedWorkspace(source);
 	    }
-	
+
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.workspace = this.convertValues(source["workspace"], Snapshot);
 	        this.workspaceIdentity = source["workspaceIdentity"];
 	    }
-	
+
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -288,11 +288,11 @@ export namespace workspace {
 	    isDir: boolean;
 	    applied: boolean;
 	    warning?: string;
-	
+
 	    static createFrom(source: any = {}) {
 	        return new RenameResult(source);
 	    }
-	
+
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.workspace = this.convertValues(source["workspace"], Snapshot);
@@ -302,7 +302,7 @@ export namespace workspace {
 	        this.applied = source["applied"];
 	        this.warning = source["warning"];
 	    }
-	
+
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -321,18 +321,18 @@ export namespace workspace {
 		    return a;
 		}
 	}
-	
+
 	export class TrashResult {
 	    workspace: Snapshot;
 	    path: string;
 	    isDir: boolean;
 	    applied: boolean;
 	    warning?: string;
-	
+
 	    static createFrom(source: any = {}) {
 	        return new TrashResult(source);
 	    }
-	
+
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.workspace = this.convertValues(source["workspace"], Snapshot);
@@ -341,7 +341,7 @@ export namespace workspace {
 	        this.applied = source["applied"];
 	        this.warning = source["warning"];
 	    }
-	
+
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -366,11 +366,11 @@ export namespace workspace {
 	    displayName: string;
 	    recoverable: boolean;
 	    reason?: string;
-	
+
 	    static createFrom(source: any = {}) {
 	        return new TrashSupport(source);
 	    }
-	
+
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.supported = source["supported"];

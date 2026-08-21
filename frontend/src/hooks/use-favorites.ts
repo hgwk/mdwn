@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 
-import { isSameOrDescendant, remapPath } from "@/lib/remap-path"
+import {
+  formatAbsolutePath, isSameOrDescendant, parseAbsolutePath, relativePathSegments, remapPath,
+} from "@/lib/remap-path"
 import type { RenameResult, TrashResult } from "@/types"
 
 /** Stars are the reader's own curation, and nothing else records them.
@@ -27,13 +29,14 @@ function readStored(key: string): string[] {
 }
 
 function relativeTo(root: string, path: string): string | null {
-  if (path === root) return null
-  const prefix = root.endsWith("/") ? root : `${root}/`
-  return path.startsWith(prefix) ? path.slice(prefix.length) : null
+  const segments = relativePathSegments(root, path)
+  return segments?.length ? segments.join("/") : null
 }
 
 function absoluteIn(root: string, relative: string): string {
-  return root.endsWith("/") ? `${root}${relative}` : `${root}/${relative}`
+  const parsed = parseAbsolutePath(root)
+  if (!parsed) return root.endsWith("/") ? `${root}${relative}` : `${root}/${relative}`
+  return formatAbsolutePath(parsed, [...parsed.segments, ...relative.split("/").filter(Boolean)])
 }
 
 /** Without an identity there is nothing stable to key on, so this keeps the old
