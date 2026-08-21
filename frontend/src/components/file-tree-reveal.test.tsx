@@ -66,6 +66,24 @@ describe("the folder holding the open document", () => {
     expect(screen.queryByText("deep")).toBeNull()
   })
 
+  it("reveals again when a different active document is selected inside it", () => {
+    const nested = [{
+      ...tree[0],
+      children: [
+        ...(tree[0].children ?? []),
+        { name: "other.md", path: "/w/projects/other.md", isDir: false, label: 0, identity: "other-id" } as WorkspaceEntry,
+      ],
+    }, tree[1]] as WorkspaceEntry[]
+    const view = render(<FileTree {...handlers} entries={nested} activePath="/w/projects/deep.md" />)
+    fireEvent.click(row("projects"))
+    expect(screen.queryByText("deep")).toBeNull()
+
+    view.rerender(<FileTree {...handlers} entries={nested} activePath="/w/projects/other.md" />)
+
+    expect(row("other")).toBeTruthy()
+    expect(row("projects").getAttribute("aria-expanded")).toBe("true")
+  })
+
   /** The Favorites tree is the only caller that starts its folders closed, and it
       does that so starring a folder does not draw its subtree twice. It is a list
       of shortcuts, not a view of where things are, so it does not reveal. */

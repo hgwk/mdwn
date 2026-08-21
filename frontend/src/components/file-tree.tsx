@@ -216,11 +216,12 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
   // open, so a reader who closes it afterwards means it. Not in Favorites, the
   // only caller passing collapsed: its folders start closed so starring one does
   // not draw its subtree twice, and it lists shortcuts rather than locations.
-  const revealsActiveDocument = !collapsed && Boolean(activePath)
-    && containsPath(entry.children ?? [], activePath!)
   useEffect(() => {
-    if (revealsActiveDocument) setOpen(true)
-  }, [revealsActiveDocument])
+    if (!collapsed && activePath && containsPath(entry.children ?? [], activePath)) setOpen(true)
+    // Re-run for a new active document, not for a tree refresh. That lets the
+    // reader close the folder around the current document without a new Entry
+    // object immediately forcing it open again.
+  }, [activePath, collapsed])
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === "ArrowRight") {
       event.preventDefault()

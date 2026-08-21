@@ -5,18 +5,6 @@ export const sourceTheme = EditorView.theme({
   ".cm-scroller": { overflow: "auto", fontFamily: "var(--font-mono)" },
   ".cm-content": { maxWidth: "52rem", margin: "0 auto", padding: "64px 56px clamp(140px, 42vh, 520px)", fontSize: "0.9rem", lineHeight: "1.7", caretColor: "var(--foreground)" },
   ".cm-line": { padding: "0" },
-  /* Live preview. Restrained on purpose: this is still the editor, so the type
-     stays in the editor's own face and only weight and a step of size separate a
-     heading from its body. */
-  ".cm-md-heading": { fontWeight: "600" },
-  ".cm-md-heading-1": { fontSize: "1.35em" },
-  ".cm-md-heading-2": { fontSize: "1.2em" },
-  ".cm-md-heading-3": { fontSize: "1.08em" },
-  ".cm-md-strong": { fontWeight: "600" },
-  ".cm-md-emphasis": { fontStyle: "italic" },
-  ".cm-md-strikethrough": { textDecoration: "line-through", color: "var(--muted-foreground)" },
-  ".cm-md-code": { backgroundColor: "color-mix(in oklch, var(--foreground) 6%, transparent)", padding: "0.1em 0.3em" },
-  ".cm-md-link": { color: "var(--link)", textDecoration: "underline", textUnderlineOffset: "3px" },
   ".cm-gutters": { display: "none" },
   ".cm-activeLine": { backgroundColor: "color-mix(in oklch, var(--foreground) 3%, transparent)" },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "color-mix(in oklch, var(--foreground) 16%, transparent) !important" },
