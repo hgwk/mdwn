@@ -2,7 +2,6 @@ import type React from "react"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { finderLabels } from "@/lib/finder-label"
-import { folderIcons } from "@/lib/folder-icon"
 import type { WorkspaceEntry } from "@/types"
 import type { RowActions } from "@/components/tree-row-actions"
 
@@ -22,15 +21,7 @@ export function EntryContextMenu({ entry, favorite, children, ...actions }: RowA
         </ContextMenuSub>
         {entry.isDir && (
           <>
-            {/* A submenu of characters, shaped like Assign Color above it: the
-                mark is the value and the name says what it is for. A folder's
-                icon used to mean finding an image file on disk. */}
-            <ContextMenuSub>
-              <ContextMenuSubTrigger>Set Icon</ContextMenuSubTrigger>
-              <ContextMenuSubContent>
-                {folderIcons.map((option) => <ContextMenuItem key={option.icon} onClick={() => actions.onSetIcon(entry.path, option.icon, entry.identity ?? "")}><span className="w-4 text-center">{option.icon}</span>{option.name}</ContextMenuItem>)}
-              </ContextMenuSubContent>
-            </ContextMenuSub>
+            <ContextMenuItem onClick={() => actions.onSetIconRequest(entry)}>Set Icon…</ContextMenuItem>
             <ContextMenuItem onClick={() => actions.onResetIcon(entry.path, entry.identity ?? "")}>Reset Icon</ContextMenuItem>
           </>
         )}

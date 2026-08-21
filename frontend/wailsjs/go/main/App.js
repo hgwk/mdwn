@@ -86,6 +86,10 @@ export function SetFolderIcon(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetFolderIcon'](arg1, arg2, arg3);
 }
 
+export function ShowCharacterPalette() {
+  return window['go']['main']['App']['ShowCharacterPalette']();
+}
+
 export function TrashEntry(arg1, arg2) {
   return window['go']['main']['App']['TrashEntry'](arg1, arg2);
 }

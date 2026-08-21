@@ -24,7 +24,7 @@ describe("FileTree", () => {
         onMoveRequest={() => {}}
         onMove={async () => {}}
         onSetLabel={() => {}}
-        onSetIcon={() => {}}
+        onSetIconRequest={() => {}}
         onResetIcon={() => {}}
         trashSupported={true}
         trashDisplayName="Trash"
@@ -52,7 +52,7 @@ describe("FileTree", () => {
         onMoveRequest={() => {}}
         onMove={onMove}
         onSetLabel={() => {}}
-        onSetIcon={() => {}}
+        onSetIconRequest={() => {}}
         onResetIcon={() => {}}
         trashSupported={true}
         trashDisplayName="Trash"
@@ -101,7 +101,7 @@ describe("FileTree", () => {
     onMoveRequest: () => {},
     onMove: async () => {},
     onSetLabel: () => {},
-    onSetIcon: () => {},
+    onSetIconRequest: () => {},
     onResetIcon: () => {},
     trashSupported: true,
     trashDisplayName: "Trash",
@@ -110,7 +110,7 @@ describe("FileTree", () => {
 
   it("passes the rendered entry identity through context actions", async () => {
     const folder = entry("target", "/target", true, [], "folder-id")
-    const onSetIcon = vi.fn()
+    const onSetIconRequest = vi.fn()
     const onRename = vi.fn()
     const onTrash = vi.fn()
     const onMoveRequest = vi.fn()
@@ -118,7 +118,7 @@ describe("FileTree", () => {
       <FileTree
         entries={[folder]}
         {...props}
-        onSetIcon={onSetIcon}
+        onSetIconRequest={onSetIconRequest}
         onRename={onRename}
         onTrash={onTrash}
         onMoveRequest={onMoveRequest}
@@ -127,9 +127,8 @@ describe("FileTree", () => {
     const row = screen.getByText("target").closest<HTMLElement>("[draggable='true']")!
 
     fireEvent.contextMenu(row)
-    fireEvent.click(await screen.findByText("Set Icon"))
-    fireEvent.click(await screen.findByText("Notes"))
-    expect(onSetIcon).toHaveBeenCalledWith("/target", "📓", "folder-id")
+    fireEvent.click(await screen.findByText("Set Icon…"))
+    expect(onSetIconRequest).toHaveBeenCalledWith(expect.objectContaining({ identity: "folder-id" }))
 
     fireEvent.contextMenu(row)
     fireEvent.click(await screen.findByText("Move…"))

@@ -10,7 +10,7 @@ export interface RowActions {
   onMoveRequest: (entry: WorkspaceEntry) => void
   onMove: (path: string, targetFolder: string, sourceIdentity: string, targetIdentity: string) => Promise<void>
   onSetLabel: (path: string, label: number, expectedIdentity: string) => void
-  onSetIcon: (path: string, icon: string, expectedIdentity: string) => void
+  onSetIconRequest: (entry: WorkspaceEntry) => void
   onResetIcon: (path: string, expectedIdentity: string) => void
   trashSupported: boolean
   trashDisplayName: string

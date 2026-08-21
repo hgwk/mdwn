@@ -43,7 +43,7 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const {
     createOpen, setCreateOpen, createFolderOpen, setCreateFolderOpen,
-    renamingEntry, setRenamingEntry, movingEntry, setMovingEntry,
+    renamingEntry, setRenamingEntry, movingEntry, setMovingEntry, iconEntry, setIconEntry,
   } = useWorkspaceDialogState(workspace.activationEpoch)
   const trashTarget = useTrashTarget(workspace.snapshot?.path, workspace.activationEpoch, workspace.inspectTrashTarget)
   const activeDocument = useMemo(
@@ -228,7 +228,7 @@ export function App() {
             onMoveRequest={setMovingEntry}
             onMove={moveAndRemapFavourites}
             onSetLabel={workspace.setFinderLabel}
-            onSetIcon={workspace.setFolderIcon}
+            onSetIconRequest={setIconEntry}
             onResetIcon={workspace.resetFinderIcon}
             onNewDocument={() => setCreateOpen(true)}
             onNewFolder={() => setCreateFolderOpen(true)}
@@ -283,6 +283,7 @@ export function App() {
         createFolderOpen={createFolderOpen} setCreateFolderOpen={setCreateFolderOpen}
         renamingEntry={renamingEntry} setRenamingEntry={setRenamingEntry}
         movingEntry={movingEntry} setMovingEntry={setMovingEntry}
+        iconEntry={iconEntry} setIconEntry={setIconEntry} onSetIcon={workspace.setFolderIcon}
         trashTarget={trashTarget.target} onTrashOpenChange={trashTarget.changeOpen}
         trashDisplayName={trashSupport.displayName} trashRecoverable={trashSupport.recoverable}
         onCreateDocument={workspace.createDocument} onCreateFolder={workspace.createFolder}

@@ -36,6 +36,16 @@ int mdwnSetFinderIcon(const char *folder, const char *imagePath) {
     }
 }
 
+// The system's own character palette, which is what a reader on this platform
+// already knows how to use. It inserts into whatever holds keyboard focus rather
+// than returning a value, so the caller focuses a field first. Dispatched to the
+// main queue because a Wails binding does not run on it.
+void mdwnShowCharacterPalette(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        @autoreleasepool { [NSApp orderFrontCharacterPalette:nil]; }
+    });
+}
+
 int mdwnSetFolderEmojiIcon(const char *folder, const char *emoji) {
     @autoreleasepool {
         NSString *folderString = [NSString stringWithUTF8String:folder];
@@ -105,6 +115,11 @@ func writeFinderLabel(path string, label int) error {
 		return errors.New("could not update Finder color")
 	}
 	return nil
+}
+
+// ShowCharacterPalette opens the system emoji and symbol palette.
+func ShowCharacterPalette() {
+	C.mdwnShowCharacterPalette()
 }
 
 func writeFolderEmojiIcon(folder, emoji string) error {

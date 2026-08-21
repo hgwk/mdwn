@@ -9,12 +9,14 @@ export function useWorkspaceDialogState(activationEpoch: number) {
   const [createFolderOpen, setCreateFolderOpen] = useState(false)
   const [renamingEntry, setRenamingEntry] = useState<WorkspaceEntry | null>(null)
   const [movingEntry, setMovingEntry] = useState<WorkspaceEntry | null>(null)
+  const [iconEntry, setIconEntry] = useState<WorkspaceEntry | null>(null)
 
   useLayoutEffect(() => {
     setCreateOpen(false)
     setCreateFolderOpen(false)
     setRenamingEntry(null)
     setMovingEntry(null)
+    setIconEntry(null)
   }, [activationEpoch])
 
   return {
@@ -22,5 +24,6 @@ export function useWorkspaceDialogState(activationEpoch: number) {
     createFolderOpen, setCreateFolderOpen,
     renamingEntry, setRenamingEntry,
     movingEntry, setMovingEntry,
+    iconEntry, setIconEntry,
   }
 }

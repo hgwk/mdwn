@@ -44,6 +44,8 @@ export function SetFinderLabel(arg1:string,arg2:number,arg3:string):Promise<work
 
 export function SetFolderIcon(arg1:string,arg2:string,arg3:string):Promise<workspace.EntryMutationResult>;
 
+export function ShowCharacterPalette():Promise<void>;
+
 export function TrashEntry(arg1:string,arg2:string):Promise<workspace.TrashResult>;
 
 export function TrashSupport():Promise<workspace.TrashSupport>;

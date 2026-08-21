@@ -233,6 +233,12 @@ func (a *App) SetFinderLabel(
 	return a.workspace.SetFinderLabel(path, expectedIdentity, label)
 }
 
+// ShowCharacterPalette opens the system emoji palette. It types into whatever has
+// keyboard focus, so the frontend focuses its field before asking for it.
+func (a *App) ShowCharacterPalette() {
+	workspace.ShowCharacterPalette()
+}
+
 // SetFolderIcon draws a character into the folder's custom icon. The reader picks
 // one from a short list rather than hunting for an image file on disk, which is
 // what the file dialog below used to ask for.

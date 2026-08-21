@@ -14,6 +14,9 @@ func writeFinderIcon(string, string) error {
 	return errors.New("Finder icons are available only on macOS")
 }
 
+// ShowCharacterPalette does nothing off macOS, where there is no such palette.
+func ShowCharacterPalette() {}
+
 func writeFolderEmojiIcon(string, string) error {
 	return errors.New("folder icons are available only on macOS")
 }
