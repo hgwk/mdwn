@@ -2,6 +2,7 @@ package main
 
 import (
 	"embed"
+	"log"
 	"os"
 
 	"github.com/wailsapp/wails/v2"
@@ -41,7 +42,13 @@ func main() {
 		},
 	})
 
+	// The only report this app makes when it cannot start at all. println is a
+	// debugging builtin with no guarantees, and returning normally left the exit
+	// status at 0 - so a window that never appeared looked to everything outside
+	// like a clean run. Launched from Finder stderr lands in the unified log,
+	// where a timestamped line can be found; launched from a terminal it is
+	// simply printed. Either way the status now says it failed.
 	if err != nil {
-		println("Error:", err.Error())
+		log.Fatalf("MDWN could not start: %v", err)
 	}
 }
