@@ -110,3 +110,27 @@ func hasCustomIconFlag(t *testing.T, path string) bool {
 	}
 	return (uint16(info[8])<<8|uint16(info[9]))&0x0400 != 0
 }
+
+// An emoji is rarely one code point, and the drawing has to take the whole
+// cluster: a family is seven of them, a raised hand plus a tone is two.
+func TestDrawingAComposedEmojiGivesTheFolderAnIcon(t *testing.T) {
+	for _, icon := range []string{"👨‍👩‍👧‍👦", "👍🏽", "🇰🇷"} {
+		root := resolvedTempDir(t)
+		service := NewService()
+		if _, err := service.Open(root); err != nil {
+			t.Fatal(err)
+		}
+		folder := filepath.Join(root, "notes")
+		if err := os.Mkdir(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		identity := currentIdentity(t, service, folder)
+
+		if _, err := service.SetFolderEmojiIcon(folder, icon, identity); err != nil {
+			t.Fatalf("%q: %v", icon, err)
+		}
+		if !hasCustomIconFlag(t, folder) {
+			t.Fatalf("%q left the folder without a custom icon", icon)
+		}
+	}
+}
