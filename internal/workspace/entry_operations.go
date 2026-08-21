@@ -31,12 +31,26 @@ func shortName(name string) string {
 // in the running app, clicking an unreadable document to open it answered
 // "cannot be created here", and so did the Rename dialog about a rename.
 func entryRefusal(err error, rawName string) error {
-	return refusal(err, rawName, "cannot be created here")
+	return refusal(err, rawName, missingFromWorkspace, "cannot be created here")
 }
 
-// openRefusal is for reading a document that is already there.
+// openRefusal is for reading a document this workspace listed. Gone, it reports
+// the wording the frontend classifies on to raise the recovery banner, so this
+// phrase is part of the contract with document-save-issue.ts.
+const missingFromWorkspace = "is no longer in this workspace"
+
 func openRefusal(err error, rawName string) error {
-	return refusal(err, rawName, "cannot be read")
+	return refusal(err, rawName, missingFromWorkspace, "cannot be read")
+}
+
+// externalFileRefusal is for a path handed over from outside - Finder, or a
+// launch argument. A file that is not there cannot be said to have left this
+// workspace: it may never have been in it, and at the point the path fails to
+// resolve there is no way to know. Measured in the app, double-clicking a deleted
+// file in another folder answered "is no longer in this workspace" while a
+// different workspace was open.
+func externalFileRefusal(err error, rawName string) error {
+	return refusal(err, rawName, "could not be found", "cannot be read")
 }
 
 // renameRefusal and moveRefusal are for changing where an entry is, where it is
@@ -44,14 +58,14 @@ func openRefusal(err error, rawName string) error {
 // asked for is the difference between the name changing and the folder changing,
 // and it is the dialog they are looking at while they read the answer.
 func renameRefusal(err error, rawName string) error {
-	return refusal(err, rawName, "cannot be renamed here")
+	return refusal(err, rawName, missingFromWorkspace, "cannot be renamed here")
 }
 
 func moveRefusal(err error, rawName string) error {
-	return refusal(err, rawName, "cannot be moved here")
+	return refusal(err, rawName, missingFromWorkspace, "cannot be moved here")
 }
 
-func refusal(err error, rawName, denied string) error {
+func refusal(err error, rawName, missing, denied string) error {
 	name := shortName(rawName)
 	switch {
 	case err == nil:
@@ -59,7 +73,7 @@ func refusal(err error, rawName, denied string) error {
 	case errors.Is(err, os.ErrExist):
 		return fmt.Errorf("%q already exists", name)
 	case errors.Is(err, os.ErrNotExist):
-		return fmt.Errorf("%q is no longer in this workspace", name)
+		return fmt.Errorf("%q %s", name, missing)
 	case errors.Is(err, os.ErrPermission):
 		return fmt.Errorf("%q %s", name, denied)
 	}

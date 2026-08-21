@@ -127,3 +127,46 @@ func TestCreatingInsideAnUnwritableFolderStillSaysCreated(t *testing.T) {
 		t.Fatalf("got %q", err.Error())
 	}
 }
+
+// A file handed over by Finder that is not there cannot be said to have left
+// this workspace: it may never have been in it, and at the point the path fails
+// to resolve there is no way to know. Measured in the app, double-clicking a
+// deleted file in another folder answered "is no longer in this workspace" while
+// a different workspace was open. That wording stays where it is earned - on a
+// document this workspace listed, where the frontend's classifier depends on it.
+func TestOpeningAMissingFinderFileSaysItCouldNotBeFound(t *testing.T) {
+	root := resolvedTempDir(t)
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := service.OpenFile(filepath.Join(root, "vanished.md"))
+
+	if err == nil {
+		t.Fatal("expected a refusal")
+	}
+	if err.Error() != `"vanished.md" could not be found` {
+		t.Fatalf("got %q", err.Error())
+	}
+}
+
+// The contract the frontend classifies on is untouched: a document this
+// workspace listed and that has since gone still reports the workspace wording,
+// which document-save-issue.ts turns into the recovery banner.
+func TestReadingAMissingListedDocumentKeepsTheWorkspaceWording(t *testing.T) {
+	root := resolvedTempDir(t)
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := service.Read(filepath.Join(root, "gone.md"))
+
+	if err == nil {
+		t.Fatal("expected a refusal")
+	}
+	if err.Error() != `"gone.md" is no longer in this workspace` {
+		t.Fatalf("got %q", err.Error())
+	}
+}
