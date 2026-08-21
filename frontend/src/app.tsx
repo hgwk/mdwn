@@ -256,6 +256,7 @@ export function App() {
             <MarkdownEditor
               key={documentSession ?? activeDocument.path}
               documentSession={documentSession}
+              onEdit={() => { if (editorMode.mode === "formatted") void toggleEditorMode() }}
               content={activeDocument.content}
               mode={editorMode.mode}
               readOnly={workspace.resolvingUnsaved}

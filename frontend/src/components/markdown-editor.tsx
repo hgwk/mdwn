@@ -18,6 +18,11 @@ import "@milkdown/kit/prose/view/style/prosemirror.css"
 
 interface MarkdownEditorProps {
   documentSession: number | undefined
+  /** Reading turns into writing on a double-click, which is what a reader does to
+      text they want to change. The preview is read-only on purpose - Milkdown
+      normalises Markdown when it serialises - so the way to edit is to leave it,
+      and that should not require finding a control in the footer first. */
+  onEdit?: () => void
   content: string
   onChange: (content: string) => void
   mode: EditorMode
@@ -37,7 +42,7 @@ function formattedPreviewIsTooLarge(content: string) {
     || new Blob([content]).size > MAX_FORMATTED_PREVIEW_BYTES
 }
 
-export function MarkdownEditor({ documentSession, content, onChange, mode, readOnly = false }: MarkdownEditorProps) {
+export function MarkdownEditor({ documentSession, onEdit, content, onChange, mode, readOnly = false }: MarkdownEditorProps) {
   if (mode === "source") return <SourceMarkdownEditor documentSession={documentSession} content={content} onChange={onChange} readOnly={readOnly} />
   if (formattedPreviewIsTooLarge(content)) {
     return (
@@ -46,7 +51,7 @@ export function MarkdownEditor({ documentSession, content, onChange, mode, readO
       </div>
     )
   }
-  return <FormattedMarkdownPreview content={content} />
+  return <FormattedMarkdownPreview content={content} onEdit={onEdit} />
 }
 
 /** A WebView follows an anchor in place, so a link inside a document used to
@@ -94,7 +99,7 @@ function openPreviewLink(event: React.MouseEvent<HTMLDivElement>) {
  * when serializing, while CodeMirror keeps the literal file bytes. Editing is
  * therefore confined to source mode and this component only mirrors content.
  */
-function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "content">) {
+function FormattedMarkdownPreview({ content, onEdit }: Pick<MarkdownEditorProps, "content" | "onEdit">) {
   const host = useRef<HTMLDivElement>(null)
   const previewRef = useRef<MarkdownPreview | null>(null)
   const latestContentRef = useRef(content)
@@ -224,6 +229,13 @@ function FormattedMarkdownPreview({ content }: Pick<MarkdownEditorProps, "conten
         inert={state === "preparing" ? true : undefined}
         className={cn("milkdown-editor min-h-0 overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring/50", state === "ready" ? "flex-1" : "h-0 overflow-hidden")}
         onClick={openPreviewLink}
+        // A double-click on a link would both follow it and start editing, so the
+        // link handler above is left to its own click and this only fires where
+        // there is nothing to follow.
+        onDoubleClick={(event) => {
+          if (event.target instanceof Element && event.target.closest("a")) return
+          onEdit?.()
+        }}
       />
     </div>
   )

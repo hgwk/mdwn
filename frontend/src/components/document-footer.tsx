@@ -1,3 +1,5 @@
+import { Glasses, PenLine } from "lucide-react"
+
 import { DocumentPath } from "@/components/document-path"
 import { SaveIndicator } from "@/components/save-indicator"
 import { Button } from "@/components/ui/button"
@@ -25,26 +27,24 @@ export function DocumentFooter({ workspacePath, documentPath, mode, saveState, o
       <footer className="flex h-10 shrink-0 items-center gap-1 pe-2 ps-4">
         <DocumentPath workspacePath={workspacePath} documentPath={documentPath} />
         <div className="ms-auto flex shrink-0 items-center gap-1">
-          {/* Both names, not one icon that swaps. A single control showed only
-              where you would land, so there was nothing to say a second view
-              existed until you pressed it. Two words, the one you are in carried
-              in the foreground ink and the other muted, say what there is and
-              where you are at the same time. */}
+          {/* Both marks, not one that swaps. A single icon showed only where you
+              would land, so nothing said a second view existed until you pressed
+              it. Two, with the one you are in carried in the foreground ink and
+              the other faint, say what there is and where you are at once. */}
           <Tooltip>
             <TooltipTrigger
               render={
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="gap-2 px-2 text-[11px] font-normal"
+                  className="gap-1.5 px-2"
                   aria-label={showPreview ? "Show formatted preview" : "Show Markdown source"}
                   onClick={() => void onToggleMode()}
                 />
               }
             >
-              <span className={mode === "source" ? "text-foreground" : "text-muted-foreground"}>Source</span>
-              <span aria-hidden className="text-muted-foreground/40">/</span>
-              <span className={mode === "formatted" ? "text-foreground" : "text-muted-foreground"}>Preview</span>
+              <PenLine className={mode === "source" ? "text-foreground" : "text-muted-foreground/60"} />
+              <Glasses className={mode === "formatted" ? "text-foreground" : "text-muted-foreground/60"} />
             </TooltipTrigger>
             <TooltipContent side="top">{showPreview ? "Formatted preview" : "Markdown source"} · {toggleSourceKeys}</TooltipContent>
           </Tooltip>

@@ -1,9 +1,9 @@
 import { ChevronRight, FileText, Folder, Star } from "lucide-react"
 import { memo, useEffect, useState } from "react"
 
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu"
-import { finderLabelColor, finderLabels } from "@/lib/finder-label"
-import { folderIcons } from "@/lib/folder-icon"
+import { EntryContextMenu } from "@/components/tree-row-menu"
+import type { RowActions } from "@/components/tree-row-actions"
+import { finderLabelColor } from "@/lib/finder-label"
 import { cn } from "@/lib/utils"
 import type { WorkspaceEntry } from "@/types"
 
@@ -109,7 +109,7 @@ export function FileTree(props: FileTreeProps) {
   )
 }
 
-type RowActions = Pick<FileTreeProps, "onOpen" | "onToggleFavorite" | "onRename" | "onTrash" | "onMoveRequest" | "onMove" | "onSetLabel" | "onSetIcon" | "onResetIcon" | "trashSupported" | "trashDisplayName">
+
 
 function containsPath(entries: WorkspaceEntry[], path: string): boolean {
   return entries.some((entry) => entry.path === path || (entry.children ? containsPath(entry.children, path) : false))
@@ -256,40 +256,6 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
   )
 }
 
-function EntryContextMenu({ entry, favorite, children, ...actions }: RowActions & { entry: WorkspaceEntry; favorite: boolean; children: React.ReactNode }) {
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger render={<div />}>{children}</ContextMenuTrigger>
-      <ContextMenuContent aria-label={`Actions for ${entry.name}`}>
-        <ContextMenuItem onClick={() => actions.onToggleFavorite(entry.path)}>{favorite ? "Remove from Favorites" : "Add to Favorites"}</ContextMenuItem>
-        <ContextMenuSub>
-          <ContextMenuSubTrigger>Assign Color</ContextMenuSubTrigger>
-          <ContextMenuSubContent>
-            {finderLabels.map((label) => <ContextMenuItem key={label.value} onClick={() => actions.onSetLabel(entry.path, label.value, entry.identity ?? "")}><span className="size-2.5 border" style={{ background: label.color }} />{label.name}</ContextMenuItem>)}
-          </ContextMenuSubContent>
-        </ContextMenuSub>
-        {entry.isDir && (
-          <>
-            {/* A submenu of characters, shaped like Assign Color above it: the
-                mark is the value and the name says what it is for. A folder's
-                icon used to mean finding an image file on disk. */}
-            <ContextMenuSub>
-              <ContextMenuSubTrigger>Set Icon</ContextMenuSubTrigger>
-              <ContextMenuSubContent>
-                {folderIcons.map((option) => <ContextMenuItem key={option.icon} onClick={() => actions.onSetIcon(entry.path, option.icon, entry.identity ?? "")}><span className="w-4 text-center">{option.icon}</span>{option.name}</ContextMenuItem>)}
-              </ContextMenuSubContent>
-            </ContextMenuSub>
-            <ContextMenuItem onClick={() => actions.onResetIcon(entry.path, entry.identity ?? "")}>Reset Icon</ContextMenuItem>
-          </>
-        )}
-        <ContextMenuSeparator />
-        <ContextMenuItem onClick={() => actions.onMoveRequest(entry)}>Move…</ContextMenuItem>
-        <ContextMenuItem onClick={() => actions.onRename(entry)}>Rename…</ContextMenuItem>
-        {actions.trashSupported && <ContextMenuItem variant="destructive" onClick={() => actions.onTrash(entry)}>Move to {actions.trashDisplayName}…</ContextMenuItem>}
-      </ContextMenuContent>
-    </ContextMenu>
-  )
-}
 
 function startDrag(event: React.DragEvent, path: string, identity?: string) {
   event.dataTransfer.effectAllowed = "move"
