@@ -3,54 +3,110 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { isSameOrDescendant, remapPath } from "@/lib/remap-path"
 import type { RenameResult, TrashResult } from "@/types"
 
-const storagePrefix = "mdwn.favorites.v1:"
+/** Stars are the reader's own curation, and nothing else records them.
+ *
+ *  They used to be stored under the workspace's path, holding absolute paths.
+ *  Both halves broke on one ordinary action: renaming the workspace folder in
+ *  Finder and opening it again showed an empty Favorites section, with the old key
+ *  still in storage holding paths that no longer existed. Measured in the app.
+ *
+ *  A folder's identity - the device and inode the rest of the app already uses as
+ *  its guard - does not change when the folder is renamed, and neither does a path
+ *  relative to it. So the identity is the key and the paths inside are relative.
+ *  Callers still speak in absolute paths, because that is what the tree draws. */
+const storagePrefix = "mdwn.favorites.v2:"
+const legacyPrefix = "mdwn.favorites.v1:"
 
-function readFavorites(workspacePath: string) {
+function readStored(key: string): string[] {
   try {
-    const value = JSON.parse(localStorage.getItem(storagePrefix + workspacePath) ?? "[]")
+    const value = JSON.parse(localStorage.getItem(key) ?? "[]")
     return Array.isArray(value) ? value.filter((path): path is string => typeof path === "string") : []
   } catch {
     return []
   }
 }
 
-export function useFavorites(workspacePath: string | null) {
+function relativeTo(root: string, path: string): string | null {
+  if (path === root) return null
+  const prefix = root.endsWith("/") ? root : `${root}/`
+  return path.startsWith(prefix) ? path.slice(prefix.length) : null
+}
+
+function absoluteIn(root: string, relative: string): string {
+  return root.endsWith("/") ? `${root}${relative}` : `${root}/${relative}`
+}
+
+/** Without an identity there is nothing stable to key on, so this keeps the old
+    behaviour rather than inventing one: the path, which is at least correct until
+    the folder moves. */
+function storageKey(workspacePath: string, workspaceIdentity: string): string {
+  return workspaceIdentity ? storagePrefix + workspaceIdentity : storagePrefix + workspacePath
+}
+
+/** Stars collected by the path-keyed version are adopted once, so upgrading does
+    not silently discard them. */
+function adoptLegacy(workspacePath: string, key: string): string[] {
+  const legacyKey = legacyPrefix + workspacePath
+  const legacy = readStored(legacyKey)
+  if (!legacy.length) return []
+  const relative = legacy
+    .map((path) => relativeTo(workspacePath, path))
+    .filter((path): path is string => path !== null)
+  localStorage.setItem(key, JSON.stringify(relative))
+  localStorage.removeItem(legacyKey)
+  return relative
+}
+
+export function useFavorites(workspacePath: string | null, workspaceIdentity: string) {
   const [paths, setPaths] = useState<string[]>([])
 
   useEffect(() => {
-    setPaths(workspacePath ? readFavorites(workspacePath) : [])
-  }, [workspacePath])
+    if (!workspacePath) {
+      setPaths([])
+      return
+    }
+    const key = storageKey(workspacePath, workspaceIdentity)
+    const stored = readStored(key)
+    setPaths(stored.length ? stored : adoptLegacy(workspacePath, key))
+  }, [workspaceIdentity, workspacePath])
+
+  const write = useCallback((next: string[]) => {
+    if (workspacePath) {
+      localStorage.setItem(storageKey(workspacePath, workspaceIdentity), JSON.stringify(next))
+    }
+    return next
+  }, [workspaceIdentity, workspacePath])
 
   const toggle = useCallback((path: string) => {
     if (!workspacePath) return
-    setPaths((current) => {
-      const next = current.includes(path) ? current.filter((item) => item !== path) : [...current, path]
-      localStorage.setItem(storagePrefix + workspacePath, JSON.stringify(next))
-      return next
-    })
-  }, [workspacePath])
+    const relative = relativeTo(workspacePath, path)
+    if (relative === null) return
+    setPaths((current) => write(
+      current.includes(relative) ? current.filter((item) => item !== relative) : [...current, relative],
+    ))
+  }, [workspacePath, write])
 
   const remap = useCallback((result: RenameResult) => {
     if (!workspacePath) return
-    setPaths((current) => {
-      const next = current.map((path) => remapPath(path, result.oldPath, result.newPath, result.isDir))
-      localStorage.setItem(storagePrefix + workspacePath, JSON.stringify(next))
-      return next
-    })
-  }, [workspacePath])
+    const from = relativeTo(workspacePath, result.oldPath)
+    const to = relativeTo(workspacePath, result.newPath)
+    if (from === null || to === null) return
+    setPaths((current) => write(current.map((path) => remapPath(path, from, to, result.isDir))))
+  }, [workspacePath, write])
 
   const remove = useCallback((result: TrashResult) => {
     if (!workspacePath) return
-    setPaths((current) => {
-      const next = current.filter((path) => !isSameOrDescendant(path, result.path))
-      localStorage.setItem(storagePrefix + workspacePath, JSON.stringify(next))
-      return next
-    })
-  }, [workspacePath])
+    const gone = relativeTo(workspacePath, result.path)
+    if (gone === null) return
+    setPaths((current) => write(current.filter((path) => !isSameOrDescendant(path, gone))))
+  }, [workspacePath, write])
 
   return {
     paths,
-    pathSet: useMemo(() => new Set(paths), [paths]),
+    pathSet: useMemo(
+      () => new Set(workspacePath ? paths.map((path) => absoluteIn(workspacePath, path)) : []),
+      [paths, workspacePath],
+    ),
     toggle,
     remap,
     remove,

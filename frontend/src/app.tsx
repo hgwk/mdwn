@@ -35,7 +35,7 @@ export function App() {
   const workspace = useWorkspace()
   const trashSupport = useTrashSupport()
   const { mode, cycleTheme } = useTheme()
-  const favorites = useFavorites(workspace.snapshot?.path ?? null)
+  const favorites = useFavorites(workspace.snapshot?.path ?? null, workspace.snapshot?.identity ?? "")
   const editorMode = useEditorMode()
   const commandGuideVisible = useCommandGuide()
   const sidebar = useSidebarWidth()
