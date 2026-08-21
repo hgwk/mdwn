@@ -1,5 +1,3 @@
-import { FolderOpen } from "lucide-react"
-
 import { Button } from "@/components/ui/button"
 import { isMac } from "@/lib/platform"
 
@@ -33,13 +31,17 @@ export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent 
             Open a folder to edit the Markdown documents inside it. The text on disk stays the only copy.
           </p>
         </div>
-        <div className="mt-7 flex flex-wrap items-center gap-3">
-          <Button onClick={() => void onOpen()} disabled={busy}>
-            <FolderOpen />
+      {/* Words, not a block. A filled button with an icon was the loudest thing
+          in an interface that is otherwise two inks and no boxes, and it sat on
+          the one screen that has nothing else on it. With no padding the label
+          starts on the same left edge as the heading and the sentence above it,
+          so the whole screen is one column of text. */}
+        <div className="mt-7 flex flex-wrap items-baseline gap-4">
+          <Button variant="link" size="sm" className="h-auto px-0 font-medium" onClick={() => void onOpen()} disabled={busy}>
             {busy ? "Opening…" : "Open folder"}
           </Button>
           {recentName && onRetryRecent && (
-            <Button variant="outline" className="min-w-0 max-w-full" onClick={() => void onRetryRecent()} disabled={busy}>
+            <Button variant="link" size="sm" className="h-auto min-w-0 max-w-full px-0 text-muted-foreground" onClick={() => void onRetryRecent()} disabled={busy}>
               <span className="truncate">Retry {recentName}</span>
             </Button>
           )}
