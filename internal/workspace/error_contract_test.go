@@ -150,3 +150,44 @@ func TestSaveSanitizerPreservesSafeLocationSentinels(t *testing.T) {
 		}
 	}
 }
+
+// The classifier does not search these messages, it compares them: it takes what
+// follows the quoted name and tests it for equality (document-save-issue.ts,
+// classifyDocumentSaveFailure). The table above pins each phrase as a substring,
+// which is weaker than what the other side needs - appending anything to one of
+// these sentinels would keep that check green while the comparison stops matching,
+// and the reader would silently lose the recovery it decides on. A missing
+// document, for one, is how "Your edit is the only copy left" is offered.
+func TestSentinelsTheFrontendComparesForEquality(t *testing.T) {
+	exact := map[string]struct {
+		sentinel error
+		text     string
+		decides  string
+	}{
+		"missing":       {ErrMissing, "is no longer on disk", "the offer to write the edit back"},
+		"readOnly":      {ErrReadOnly, "is read-only", "the read-only note and its retry"},
+		"locked":        {ErrLocked, "is open in another program", "the locked note"},
+		"parentMissing": {ErrParentMissing, "parent folder is missing from the workspace", "which folder is named as missing"},
+		// Compared with startsWith, then the remainder is read as an optional
+		// detail after a colon - so the text up to that point is fixed too.
+		"conflict": {ErrConflict, "changed on disk since it was opened", "the conflict prompt"},
+	}
+
+	for name, term := range exact {
+		if term.sentinel.Error() != term.text {
+			t.Errorf("%s: sentinel reads %q but the classifier compares it with %q, which decides %s",
+				name, term.sentinel.Error(), term.text, term.decides)
+		}
+	}
+}
+
+// entryRefusal composes the whole message rather than carrying a sentinel, and the
+// classifier compares that composition the same way - it is what tells a missing
+// document apart from a missing parent folder.
+func TestGoneComponentRefusalIsComparedWhole(t *testing.T) {
+	const expected = `"sub" is no longer in this workspace`
+
+	if got := entryRefusal(os.ErrNotExist, "sub").Error(); got != expected {
+		t.Errorf("got %q, want %q - document-save-issue.ts compares this for equality", got, expected)
+	}
+}
