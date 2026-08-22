@@ -109,7 +109,6 @@ describe("applied mutation outcomes", () => {
 
   it.each([
     ["label", (view: Awaited<ReturnType<typeof showWorkspace>>) => view.result.current.setFinderLabel("/w", 2, rootIdentity), "SetFinderLabel"],
-    ["choose icon", (view: Awaited<ReturnType<typeof showWorkspace>>) => view.result.current.chooseFinderIcon("/w", rootIdentity), "ChooseFinderIcon"],
     ["reset icon", (view: Awaited<ReturnType<typeof showWorkspace>>) => view.result.current.resetFinderIcon("/w", rootIdentity), "ResetFinderIcon"],
   ] as const)("applies the Finder %s outcome and warning", async (_label, run, bindingName) => {
     const view = await showWorkspace()

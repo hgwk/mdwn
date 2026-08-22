@@ -26,15 +26,6 @@ int mdwnSetFinderLabel(const char *path, int label) {
     }
 }
 
-int mdwnSetFinderIcon(const char *folder, const char *imagePath) {
-    @autoreleasepool {
-        NSString *folderString = [NSString stringWithUTF8String:folder];
-        NSString *imageString = [NSString stringWithUTF8String:imagePath];
-        NSImage *image = [[NSImage alloc] initWithContentsOfFile:imageString];
-        if (image == nil) return 1;
-        return [[NSWorkspace sharedWorkspace] setIcon:image forFile:folderString options:0] ? 0 : 1;
-    }
-}
 
 // The system's own character palette, which is what a reader on this platform
 // already knows how to use. It inserts into whatever holds keyboard focus rather
@@ -134,17 +125,6 @@ func writeFolderEmojiIcon(folder, emoji string) error {
 	defer C.free(unsafe.Pointer(cEmoji))
 	if C.mdwnSetFolderEmojiIcon(cFolder, cEmoji) != 0 {
 		return errors.New("the system would not set the icon")
-	}
-	return nil
-}
-
-func writeFinderIcon(folder, imagePath string) error {
-	cFolder := C.CString(folder)
-	cImage := C.CString(imagePath)
-	defer C.free(unsafe.Pointer(cFolder))
-	defer C.free(unsafe.Pointer(cImage))
-	if C.mdwnSetFinderIcon(cFolder, cImage) != 0 {
-		return errors.New("could not update Finder icon")
 	}
 	return nil
 }

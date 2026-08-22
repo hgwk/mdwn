@@ -1,13 +1,12 @@
 import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from "react"
 
 import {
-  ChooseFinderIcon, CreateDocument, CreateFolder, DuplicateDocument, MoveEntry, SetFolderIcon,
+  CreateDocument, CreateFolder, DuplicateDocument, MoveEntry, SetFolderIcon,
   RenameEntry, ResetFinderIcon, SetFinderLabel,
 } from "../../wailsjs/go/main/App"
 import type { useDocumentSessions } from "@/hooks/use-document-sessions"
 import { requireApplied } from "@/lib/applied-outcome"
 import { requireEntryIdentity } from "@/lib/entry-identity"
-import { isPickerSelectionCancelled } from "@/lib/native-error-contract"
 import type { ReportOperationFailure } from "@/lib/operation-failure"
 import {
   isSameOrDescendant, pathName, pathSegments, relativePathSegments, remapPath,
@@ -224,20 +223,6 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
       })
     } catch (cause) { setOperationError(String(cause)) }
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
-  const chooseFinderIcon = useCallback(async (path: string, expectedIdentity: string) => {
-    try {
-      await runWorkspaceOperation(async () => {
-        const identity = requireEntryIdentity(expectedIdentity, "Finder icon change")
-        const outcome: EntryMutationResult = requireApplied(
-          await ChooseFinderIcon(path, identity), "Finder icon change",
-        )
-        setSnapshot(outcome.workspace)
-        setOperationError(outcome.warning ?? null, [outcome.path], {
-          retryWorkspace: Boolean(outcome.warning),
-        })
-      })
-    } catch (cause) { if (!isPickerSelectionCancelled(cause)) setOperationError(String(cause)) }
-  }, [runWorkspaceOperation, setOperationError, setSnapshot])
   const setFolderIcon = useCallback(async (path: string, icon: string, expectedIdentity: string) => {
     try {
       await runWorkspaceOperation(async () => {
@@ -272,6 +257,6 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
 
   return {
     createDocument, duplicateDocument, renameEntry, createFolder, moveEntry,
-    setFinderLabel, chooseFinderIcon, setFolderIcon, resetFinderIcon,
+    setFinderLabel, setFolderIcon, resetFinderIcon,
   }
 }

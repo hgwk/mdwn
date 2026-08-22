@@ -10,10 +10,6 @@ export function ActivateOpenedWorkspace(arg1, arg2) {
   return window['go']['main']['App']['ActivateOpenedWorkspace'](arg1, arg2);
 }
 
-export function ChooseFinderIcon(arg1, arg2) {
-  return window['go']['main']['App']['ChooseFinderIcon'](arg1, arg2);
-}
-
 export function ConsumeLaunchPath() {
   return window['go']['main']['App']['ConsumeLaunchPath']();
 }

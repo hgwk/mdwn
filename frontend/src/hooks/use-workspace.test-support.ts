@@ -17,7 +17,6 @@ export const bindings = {
   TrashEntry: vi.fn(),
   SetFinderLabel: vi.fn(),
   SetFolderIcon: vi.fn(),
-  ChooseFinderIcon: vi.fn(),
   ResetFinderIcon: vi.fn(),
   OpenFile: vi.fn(),
   ReadExternalFile: vi.fn(),

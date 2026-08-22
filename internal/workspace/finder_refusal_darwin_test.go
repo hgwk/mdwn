@@ -53,48 +53,18 @@ func TestSettingAnIconOnARefusingFolderNamesIt(t *testing.T) {
 	if err := os.Mkdir(folder, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	image := filepath.Join(root, "icon.png")
-	if err := os.WriteFile(image, []byte("not really a png"), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	identity := currentIdentity(t, service, folder)
 	if err := os.Chmod(folder, 0o500); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(folder, 0o755) })
 
-	_, err := service.SetFinderIcon(folder, image, identity)
+	_, err := service.SetFolderEmojiIcon(folder, "📓", identity)
 
 	if err == nil {
 		t.Fatal("expected a refusal")
 	}
 	if err.Error() != `"locked" cannot be given an icon` {
-		t.Fatalf("got %q", err.Error())
-	}
-}
-
-// A document is not a folder, and the reader is in this app rather than in Finder.
-func TestIconOnADocumentSaysFoldersWithoutNamingAnotherProgram(t *testing.T) {
-	root := resolvedTempDir(t)
-	service := NewService()
-	if _, err := service.Open(root); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(root, "note.md")
-	if err := os.WriteFile(path, []byte("# Note\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	identity := currentIdentity(t, service, path)
-
-	_, err := service.SetFinderIcon(path, path, identity)
-
-	if err == nil {
-		t.Fatal("expected a refusal")
-	}
-	if strings.Contains(err.Error(), "Finder") {
-		t.Fatalf("names another program: %q", err.Error())
-	}
-	if err.Error() != "an icon can be set only on a folder" {
 		t.Fatalf("got %q", err.Error())
 	}
 }

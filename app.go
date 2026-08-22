@@ -247,22 +247,6 @@ func (a *App) SetFolderIcon(path, icon, expectedIdentity string) (workspace.Entr
 	return a.workspace.SetFolderEmojiIcon(path, icon, expectedIdentity)
 }
 
-func (a *App) ChooseFinderIcon(path, expectedIdentity string) (workspace.EntryMutationResult, error) {
-	imagePath, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
-		Title:   "Choose Finder Folder Icon",
-		Filters: []runtime.FileFilter{{DisplayName: "Images", Pattern: "*.png;*.jpg;*.jpeg;*.tiff;*.icns"}},
-	})
-	if err != nil {
-		return workspace.EntryMutationResult{}, err
-	}
-	if imagePath == "" {
-		return workspace.EntryMutationResult{}, fmt.Errorf("icon %w", workspace.ErrSelectionCancelled)
-	}
-	a.workspaceMu.Lock()
-	defer a.workspaceMu.Unlock()
-	return a.workspace.SetFinderIcon(path, imagePath, expectedIdentity)
-}
-
 func (a *App) ResetFinderIcon(path, expectedIdentity string) (workspace.EntryMutationResult, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()

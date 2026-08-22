@@ -39,12 +39,6 @@ func writeFinderLabelHandle(file *os.File, label int) error {
 	return unix.Fsetxattr(int(file.Fd()), "com.apple.FinderInfo", finderInfo[:], 0)
 }
 
-func setFinderIconStable(s *Service, resolved string, expected inspectedEntry, imagePath string) error {
-	return mutateFinderPath(s, resolved, expected, func(path string) error {
-		return writeFinderIcon(path, imagePath)
-	})
-}
-
 func setFolderEmojiIconStable(s *Service, resolved string, expected inspectedEntry, emoji string) error {
 	return mutateFinderPath(s, resolved, expected, func(path string) error {
 		return writeFolderEmojiIcon(path, emoji)

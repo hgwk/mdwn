@@ -29,9 +29,15 @@ function show(doc: string, cursor = doc.length) {
 /** What the reader sees, with everything the live preview hides left out. */
 const shown = (editor: EditorView) => editor.contentDOM.textContent ?? ""
 
-/** The same, line by line, for anything about where a line begins. */
-const lines = (editor: EditorView) =>
-  [...editor.contentDOM.querySelectorAll(".cm-line")].map((line) => line.textContent ?? "")
+/** The same, line by line, for anything about where a line begins.
+ *
+ *  Found by what it holds rather than by index: how many lines the view has
+ *  rendered depends on measurement, which jsdom only pretends to do, and an index
+ *  into that list made these cases fail once in a full run and pass on their own. */
+const lineHolding = (editor: EditorView, fragment: string) =>
+  [...editor.contentDOM.querySelectorAll(".cm-line")]
+    .map((line) => line.textContent ?? "")
+    .find((text) => text.includes(fragment)) ?? "(no line holding it)"
 
 afterEach(() => {
   view?.destroy()
@@ -64,7 +70,7 @@ describe("the live preview", () => {
   it("leaves a heading flush with the text around it", () => {
     const editor = show("body\n\n## Two hashes\n\nelsewhere\n")
 
-    expect(lines(editor)[2]).toBe("Two hashes")
+    expect(lineHolding(editor, "Two hashes")).toBe("Two hashes")
   })
 
   /** A setext underline is a whole line of syntax. Hiding it left the row behind
@@ -73,8 +79,8 @@ describe("the live preview", () => {
   it("keeps a setext underline, which is a line of its own", () => {
     const editor = show("Setext heading\n==============\n\nelsewhere\n")
 
-    expect(lines(editor)[0]).toBe("Setext heading")
-    expect(lines(editor)[1]).toBe("==============")
+    expect(lineHolding(editor, "Setext heading")).toBe("Setext heading")
+    expect(lineHolding(editor, "==")).toBe("==============")
   })
 
   /** ...and the heading's weight belongs to the words, not to the underline. */
@@ -91,7 +97,7 @@ describe("the live preview", () => {
   it("leaves no trailing space where closing hashes were", () => {
     const editor = show("body\n\n# Closed heading #\n\nelsewhere\n")
 
-    expect(lines(editor)[2]).toBe("Closed heading")
+    expect(lineHolding(editor, "Closed heading")).toBe("Closed heading")
   })
 
   it("shows the hashes again on the line the caret is on", () => {

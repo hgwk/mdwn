@@ -10,10 +10,6 @@ func writeFinderLabel(string, int) error {
 	return errors.New("Finder colors are available only on macOS")
 }
 
-func writeFinderIcon(string, string) error {
-	return errors.New("Finder icons are available only on macOS")
-}
-
 // ShowCharacterPalette does nothing off macOS, where there is no such palette.
 func ShowCharacterPalette() {}
 

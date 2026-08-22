@@ -15,7 +15,6 @@ describe("native error contracts", () => {
 
   it("recognises only the two native picker cancellations", () => {
     expect(isPickerSelectionCancelled(new Error("folder selection cancelled"))).toBe(true)
-    expect(isPickerSelectionCancelled(new Error("icon selection cancelled"))).toBe(true)
     expect(isPickerSelectionCancelled(new Error('workspace folder is unavailable: "selection cancelled"'))).toBe(false)
     expect(isPickerSelectionCancelled(new Error("selection cancelled by the filesystem"))).toBe(false)
   })

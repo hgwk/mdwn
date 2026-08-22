@@ -6,8 +6,6 @@ export function ActivateOpenedFile(arg1:string,arg2:string,arg3:string):Promise<
 
 export function ActivateOpenedWorkspace(arg1:string,arg2:string):Promise<workspace.OpenedWorkspace>;
 
-export function ChooseFinderIcon(arg1:string,arg2:string):Promise<workspace.EntryMutationResult>;
-
 export function ConsumeLaunchPath():Promise<string>;
 
 export function CreateDocument(arg1:string,arg2:string):Promise<workspace.DocumentMutationResult>;
