@@ -32,6 +32,39 @@ describe("a link in the formatted preview", () => {
     expect(event.defaultPrevented).toBe(true)
   })
 
+  // A middle click on a link fires auxclick, and click never fires at all, so
+  // the guard above simply did not run for it - the one button that most people
+  // press when they mean "open this somewhere else" was the button that let the
+  // WebView follow the link in place.
+  it("opens in the browser on a middle click too, rather than following the link", async () => {
+    const view = render(<MarkdownEditor documentSession={1} content="[site](https://example.com)" onChange={() => {}} mode="formatted" />)
+    const anchor = await waitFor(() => {
+      const found = view.container.querySelector("a")
+      if (!found) throw new Error("no anchor yet")
+      return found
+    })
+
+    const event = new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 })
+    anchor.dispatchEvent(event)
+
+    expect(openExternally).toHaveBeenCalledWith("https://example.com/")
+    expect(event.defaultPrevented).toBe(true)
+  })
+
+  // The right button raises auxclick as well, and it belongs to the context menu.
+  it("leaves the right button to the context menu", async () => {
+    const view = render(<MarkdownEditor documentSession={1} content="[site](https://example.com)" onChange={() => {}} mode="formatted" />)
+    const anchor = await waitFor(() => {
+      const found = view.container.querySelector("a")
+      if (!found) throw new Error("no anchor yet")
+      return found
+    })
+
+    anchor.dispatchEvent(new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 2 }))
+
+    expect(openExternally).not.toHaveBeenCalled()
+  })
+
   it("refuses a scheme the operating system should never be handed", async () => {
     const view = render(<MarkdownEditor documentSession={1} content="placeholder" onChange={() => {}} mode="formatted" />)
     await waitFor(() => expect(view.container.textContent).toContain("placeholder"))

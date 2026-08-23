@@ -94,6 +94,14 @@ function openPreviewLink(event: React.MouseEvent<HTMLDivElement>) {
   if (openableSchemes.includes(url.protocol)) BrowserOpenURL(url.href)
 }
 
+/** A middle click fires auxclick and no click at all, so the guard above has to
+    be reached from both. The right button raises auxclick too and belongs to the
+    context menu, which is why only button 1 is taken. */
+function openPreviewLinkFromMiddleClick(event: React.MouseEvent<HTMLDivElement>) {
+  if (event.button !== 1) return
+  openPreviewLink(event)
+}
+
 /**
  * Formatted mode is intentionally read-only. Milkdown normalizes Markdown
  * when serializing, while CodeMirror keeps the literal file bytes. Editing is
@@ -229,6 +237,7 @@ function FormattedMarkdownPreview({ content, onEdit }: Pick<MarkdownEditorProps,
         inert={state === "preparing" ? true : undefined}
         className={cn("milkdown-editor min-h-0 overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring/50", state === "ready" ? "flex-1" : "h-0 overflow-hidden")}
         onClick={openPreviewLink}
+        onAuxClick={openPreviewLinkFromMiddleClick}
         // A double-click on a link would both follow it and start editing, so the
         // link handler above is left to its own click and this only fires where
         // there is nothing to follow.
