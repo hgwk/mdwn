@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState, useId } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import type { WorkspaceEntry } from "@/types"
 import { displayErrorMessage } from "@/lib/go-error-message"
+import { refusedField } from "@/lib/field-refusal"
 
 interface RenameEntryDialogProps {
   entry: WorkspaceEntry | null
@@ -15,6 +16,7 @@ interface RenameEntryDialogProps {
 export function RenameEntryDialog({ entry, onOpenChange, onRename }: RenameEntryDialogProps) {
   const [name, setName] = useState("")
   const [refusal, setRefusal] = useState<string | null>(null)
+  const refusalId = useId()
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const requestGeneration = useRef(0)
@@ -67,11 +69,11 @@ export function RenameEntryDialog({ entry, onOpenChange, onRename }: RenameEntry
             <DialogTitle>Rename {entry?.isDir ? "folder" : "document"}</DialogTitle>
             <DialogDescription>
               {refusal
-                ? <span role="alert" className="block min-w-0 break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>
+                ? <span id={refusalId} role="alert" className="block min-w-0 break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>
                 : "The item stays in its current folder."}
             </DialogDescription>
           </DialogHeader>
-          <Input className="my-5 min-w-0" name="entry-name" aria-label={entry?.isDir ? "Folder name" : "Document name"} autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} />
+          <Input {...refusedField(refusal, refusalId)} className="my-5 min-w-0" name="entry-name" aria-label={entry?.isDir ? "Folder name" : "Document name"} autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} />
           <DialogFooter>
             <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
             <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? "Renaming…" : "Rename"}</Button>

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState, useId } from "react"
 
 import { ShowCharacterPalette } from "../../wailsjs/go/main/App"
 import { Button } from "@/components/ui/button"
@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { lastGrapheme } from "@/lib/grapheme"
 import type { WorkspaceEntry } from "@/types"
 import { displayErrorMessage } from "@/lib/go-error-message"
+import { refusedField } from "@/lib/field-refusal"
 
 /** One character, chosen from the palette this platform already has.
  *
@@ -25,6 +26,7 @@ export function SetIconDialog({
 }) {
   const [icon, setIcon] = useState("")
   const [refusal, setRefusal] = useState<string | null>(null)
+  const refusalId = useId()
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const requestGeneration = useRef(0)
@@ -75,7 +77,7 @@ export function SetIconDialog({
             <DialogTitle>Set icon</DialogTitle>
             <DialogDescription>
               {refusal
-                ? <span role="alert" className="block min-w-0 break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>
+                ? <span id={refusalId} role="alert" className="block min-w-0 break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>
                 : <>The character becomes this folder's icon. Press <kbd className="font-sans">⌃⌘Space</kbd> for the palette.</>}
             </DialogDescription>
           </DialogHeader>

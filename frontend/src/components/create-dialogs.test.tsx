@@ -40,6 +40,33 @@ describe("the create dialogs", () => {
     expect(screen.queryByText(/already exists/i)).toBeNull()
   })
 
+  // The field that was refused has to say so, and the reason has to be reachable
+  // from it - the inline rename in the tree already does both. A live region
+  // announces once; a reader who moves away and comes back to the field, or who
+  // missed it, otherwise has no way to read the refusal again.
+  it("marks the refused field invalid and points it at the reason", async () => {
+    render(
+      <CreateDocumentDialog
+        open
+        workspacePath="/w"
+        onOpenChange={() => {}}
+        onCreate={() => Promise.reject(new Error('"taken.md" already exists'))}
+      />,
+    )
+
+    submit("taken.md", "Create")
+    const reason = await waitFor(() => screen.getByText(/already exists/i))
+    const field = screen.getByRole("textbox")
+
+    expect(field.getAttribute("aria-invalid")).toBe("true")
+    expect(field.getAttribute("aria-describedby")).toBe(reason.id)
+    expect(reason.id).toBeTruthy()
+
+    fireEvent.change(field, { target: { value: "fresh.md" } })
+    expect(field.getAttribute("aria-invalid")).toBeNull()
+    expect(field.getAttribute("aria-describedby")).toBeNull()
+  })
+
   it("says in the folder dialog why the name was refused", async () => {
     render(
       <CreateFolderDialog

@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState, useId } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { displayErrorMessage } from "@/lib/go-error-message"
+import { refusedField } from "@/lib/field-refusal"
 
 interface CreateFolderDialogProps {
   open: boolean
@@ -15,6 +16,7 @@ interface CreateFolderDialogProps {
 export function CreateFolderDialog({ open, parent, onOpenChange, onCreate }: CreateFolderDialogProps) {
   const [name, setName] = useState("")
   const [refusal, setRefusal] = useState<string | null>(null)
+  const refusalId = useId()
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const requestGeneration = useRef(0)
@@ -61,11 +63,11 @@ export function CreateFolderDialog({ open, parent, onOpenChange, onCreate }: Cre
             <DialogTitle>New folder</DialogTitle>
             <DialogDescription>
               {refusal
-                ? <span role="alert" className="block min-w-0 break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>
+                ? <span id={refusalId} role="alert" className="block min-w-0 break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>
                 : "Create an ordinary folder in this workspace."}
             </DialogDescription>
           </DialogHeader>
-          <Input className="my-5 min-w-0" name="folder-name" aria-label="Folder name" autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="Folder name" />
+          <Input {...refusedField(refusal, refusalId)} className="my-5 min-w-0" name="folder-name" aria-label="Folder name" autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="Folder name" />
           <DialogFooter>
             <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
             <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? "Creating…" : "Create"}</Button>
