@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { sidebarWidthRange } from "@/hooks/use-sidebar-width"
 import type { ThemeMode } from "@/lib/theme"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
 
@@ -135,8 +136,8 @@ export function WorkspaceSidebar({
         aria-label="Resize sidebar"
         aria-orientation="vertical"
         aria-valuenow={width}
-        aria-valuemin={196}
-        aria-valuemax={420}
+        aria-valuemin={sidebarWidthRange.minimum}
+        aria-valuemax={sidebarWidthRange.maximum}
         tabIndex={0}
         className="absolute inset-y-0 -end-0.5 z-20 w-1 cursor-col-resize bg-transparent transition-colors hover:bg-spine/50 focus-visible:bg-spine/70"
         onPointerDown={onResizeStart}
@@ -148,6 +149,17 @@ export function WorkspaceSidebar({
           if (event.key === "ArrowRight") {
             event.preventDefault()
             onResizeBy(12)
+          }
+          // Home and End are what the tab strip and the tree already answer, so
+          // the separator answers them too rather than being the one control
+          // that only creeps.
+          if (event.key === "Home") {
+            event.preventDefault()
+            onResizeBy(sidebarWidthRange.minimum - width)
+          }
+          if (event.key === "End") {
+            event.preventDefault()
+            onResizeBy(sidebarWidthRange.maximum - width)
           }
         }}
       />

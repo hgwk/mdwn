@@ -2,12 +2,14 @@ import type React from "react"
 import { useCallback, useState } from "react"
 
 const storageKey = "mdwn.sidebar-width"
-const minimumWidth = 196
-const maximumWidth = 420
+// The separator announces this range and jumps to its ends, so the numbers the
+// width is clamped to and the numbers a screen reader hears are one thing.
+export const sidebarWidthRange = { minimum: 196, maximum: 420 } as const
+
 const defaultWidth = 256
 
 function clamp(width: number) {
-  return Math.min(maximumWidth, Math.max(minimumWidth, width))
+  return Math.min(sidebarWidthRange.maximum, Math.max(sidebarWidthRange.minimum, width))
 }
 
 function initialWidth() {

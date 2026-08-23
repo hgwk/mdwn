@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
+import { sidebarWidthRange } from "@/hooks/use-sidebar-width"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
 
 const tree: WorkspaceEntry[] = [
@@ -55,6 +56,31 @@ function show(handlers: Partial<Parameters<typeof WorkspaceSidebar>[0]> = {}) {
     count - "which folder, how many documents" reads as one line. */
 describe("the workspace sidebar", () => {
   afterEach(cleanup)
+
+  // The tab strip and the tree both answer Home and End, so a reader who has
+  // learnt that in one place expects it in the other. The separator is the only
+  // control that used to stop at the arrow keys, which left the two extremes of
+  // the sidebar reachable by holding an arrow down and no other way.
+  it("moves the sidebar to each end of its range from Home and End", () => {
+    const widths: number[] = []
+    show({ width: 256, onResizeBy: (delta) => widths.push(256 + delta) })
+    const separator = screen.getByRole("separator", { name: "Resize sidebar" })
+
+    fireEvent.keyDown(separator, { key: "Home" })
+    fireEvent.keyDown(separator, { key: "End" })
+
+    expect(widths).toEqual([sidebarWidthRange.minimum, sidebarWidthRange.maximum])
+  })
+
+  // The value a screen reader announces has to be the range the width is really
+  // clamped to, so both come from one place.
+  it("announces the range the width is actually clamped to", () => {
+    show({ width: 256 })
+    const separator = screen.getByRole("separator", { name: "Resize sidebar" })
+
+    expect(separator.getAttribute("aria-valuemin")).toBe(String(sidebarWidthRange.minimum))
+    expect(separator.getAttribute("aria-valuemax")).toBe(String(sidebarWidthRange.maximum))
+  })
 
   it("calls the tree's own heading is the app's word for these, not \"Files\"", () => {
     show()
