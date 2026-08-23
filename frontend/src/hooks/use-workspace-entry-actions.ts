@@ -65,21 +65,21 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
     setActivePath((current) => current ? remapPath(current, result.oldPath, result.newPath, result.isDir) : null)
   }, [sessions.remapSessionPaths, setActivePath, setSnapshot])
 
+  // A refusal here is left to the dialog that asked for it, which shows it beside
+  // its field and announces it. Reporting it on the alert strip as well said one
+  // refusal twice and left it standing above the editor after the dialog was
+  // cancelled. Move keeps its report: a move can start from a drag, and a drag has
+  // no dialog to speak for it.
   const createDocument = useCallback(async (parent: string, name: string) => {
-    try {
-      await runWorkspaceOperation(async () => {
-        const result = requireApplied(await CreateDocument(parent, name), "Document creation")
-        setSnapshot(result.workspace)
-        sessions.replaceDocuments((current) => [...current, { ...result.document, dirty: false }])
-        setActivePath(result.document.path)
-        setOperationError(result.warning ?? null, [result.document.path], {
-          retryWorkspace: Boolean(result.warning),
-        })
+    await runWorkspaceOperation(async () => {
+      const result = requireApplied(await CreateDocument(parent, name), "Document creation")
+      setSnapshot(result.workspace)
+      sessions.replaceDocuments((current) => [...current, { ...result.document, dirty: false }])
+      setActivePath(result.document.path)
+      setOperationError(result.warning ?? null, [result.document.path], {
+        retryWorkspace: Boolean(result.warning),
       })
-    } catch (cause) {
-      setOperationError(displayErrorMessage(cause))
-      throw cause
-    }
+    })
   }, [runWorkspaceOperation, sessions.replaceDocuments, setActivePath, setOperationError, setSnapshot])
   const duplicateDocument = useCallback(async (path: string) => {
     try {
@@ -150,18 +150,13 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
     }
   }), [applyPathChange, runWorkspaceOperation, sessions.documentsRef, sessions.settleMatching, sessions.suspendAndWaitForSaves, setOperationError])
   const createFolder = useCallback(async (parent: string, name: string) => {
-    try {
-      await runWorkspaceOperation(async () => {
-        const result = requireApplied(await CreateFolder(parent, name), "Folder creation")
-        setSnapshot(result.workspace)
-        setOperationError(result.warning ?? null, [result.path], {
-          retryWorkspace: Boolean(result.warning),
-        })
+    await runWorkspaceOperation(async () => {
+      const result = requireApplied(await CreateFolder(parent, name), "Folder creation")
+      setSnapshot(result.workspace)
+      setOperationError(result.warning ?? null, [result.path], {
+        retryWorkspace: Boolean(result.warning),
       })
-    } catch (cause) {
-      setOperationError(displayErrorMessage(cause))
-      throw cause
-    }
+    })
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
   const moveEntry = useCallback(async (
     path: string, targetFolder: string, expectedIdentity: string, expectedTargetIdentity: string,
@@ -225,21 +220,16 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
     } catch (cause) { setOperationError(displayErrorMessage(cause)) }
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
   const setFolderIcon = useCallback(async (path: string, icon: string, expectedIdentity: string) => {
-    try {
-      await runWorkspaceOperation(async () => {
-        const identity = requireEntryIdentity(expectedIdentity, "icon change")
-        const outcome: EntryMutationResult = requireApplied(
-          await SetFolderIcon(path, icon, identity), "icon change",
-        )
-        setSnapshot(outcome.workspace)
-        setOperationError(outcome.warning ?? null, [outcome.path], {
-          retryWorkspace: Boolean(outcome.warning),
-        })
+    await runWorkspaceOperation(async () => {
+      const identity = requireEntryIdentity(expectedIdentity, "icon change")
+      const outcome: EntryMutationResult = requireApplied(
+        await SetFolderIcon(path, icon, identity), "icon change",
+      )
+      setSnapshot(outcome.workspace)
+      setOperationError(outcome.warning ?? null, [outcome.path], {
+        retryWorkspace: Boolean(outcome.warning),
       })
-    } catch (cause) {
-      setOperationError(displayErrorMessage(cause))
-      throw cause
-    }
+    })
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
   const resetFinderIcon = useCallback(async (path: string, expectedIdentity: string) => {
     try {

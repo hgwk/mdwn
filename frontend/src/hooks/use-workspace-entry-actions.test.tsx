@@ -148,15 +148,32 @@ describe("entry action serialization", () => {
     expect(refusal).toMatch(/requested move did not happen/i)
   })
 
-  it("rejects an icon failure so the inline dialog can keep its value", async () => {
+  /** These three are only ever asked for by their own dialog, which shows the
+      refusal beside the field and announces it. Saying it again on the alert strip
+      made one refusal two announcements of the same sentence, and left it standing
+      above the editor after the dialog was cancelled - measured in the running
+      app, "one.md" already exists was still there once the dialog had gone. Move
+      and rename are not in this list: a move can start from a drag, which has no
+      dialog to speak for it. */
+  it.each([
+    ["a new document", (view: Awaited<ReturnType<typeof showDocument>>) => {
+      bindings.CreateDocument.mockRejectedValue(new Error('"taken.md" already exists'))
+      return view.result.current.createDocument("/w", "taken.md")
+    }],
+    ["a new folder", (view: Awaited<ReturnType<typeof showDocument>>) => {
+      bindings.CreateFolder.mockRejectedValue(new Error('"drafts" cannot be created here'))
+      return view.result.current.createFolder("/w", "drafts")
+    }],
+    ["a folder icon", (view: Awaited<ReturnType<typeof showDocument>>) => {
+      bindings.SetFolderIcon.mockRejectedValue(new Error("the system refused the icon"))
+      return view.result.current.setFolderIcon("/w/folder", "\u{1F4D3}", "folder-id")
+    }],
+  ])("leaves a refused %s to the dialog that asked for it", async (_label, run) => {
     const view = await showDocument()
-    bindings.SetFolderIcon.mockRejectedValue(new Error("the system refused the icon"))
 
-    await act(async () => {
-      await expect(view.result.current.setFolderIcon("/w/folder", "📓", "folder-id"))
-        .rejects.toThrow(/refused/)
-    })
+    await act(async () => { await expect(run(view)).rejects.toThrow() })
 
-    expect(view.result.current.actionError).toMatch(/refused/)
+    expect(view.result.current.actionError).toBeNull()
+    expect(view.result.current.operationAlert).toBeNull()
   })
 })
