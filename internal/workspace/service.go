@@ -38,6 +38,18 @@ var ErrSelectionCancelled = errors.New("selection cancelled")
 // file. Refusing to open it is what keeps those bytes intact.
 var ErrNotUTF8 = errors.New("is not UTF-8 text, so MDWN cannot work with it without changing the file")
 
+// MaxDocumentBytes is the largest document MDWN will open. A document is read
+// whole into Go, re-encoded as a JSON string to cross the bridge, and then held
+// again by the editor, so the cost is several times the file. Measured: 32 MB
+// costs 160 MB of Go heap and 244ms, 128 MB costs 661 MB and 1.1s - before the
+// frontend takes its copy. 64 MB is the last size where MDWN keeps answering.
+const MaxDocumentBytes = 64 * 1024 * 1024
+
+// ErrTooLarge refuses a document MDWN cannot hold. Reading it anyway would take
+// the window down and lose every unsaved edit in the other open documents; the
+// refused file itself is never written, so its text stays exactly as it was.
+var ErrTooLarge = errors.New("is larger than MDWN can open")
+
 type Service struct {
 	root            string
 	rootReal        string

@@ -36,6 +36,10 @@ func (s *Service) Duplicate(path, expectedIdentity string) (DocumentMutationResu
 		_ = source.Close()
 		return DocumentMutationResult{}, unverifiedEntryRefusal(resolved)
 	}
+	if tooLarge := refuseIfTooLarge(source, base); tooLarge != nil {
+		_ = source.Close()
+		return DocumentMutationResult{}, tooLarge
+	}
 	content, readErr := io.ReadAll(source)
 	closeErr := source.Close()
 	if readErr != nil {

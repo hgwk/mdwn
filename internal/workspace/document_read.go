@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"unicode/utf8"
 )
@@ -82,6 +83,9 @@ func (s *Service) readResolvedDocument(
 	if identityErr != nil {
 		return Document{}, "", refuse(identityErr, base)
 	}
+	if err = refuseIfTooLarge(file, filepath.Base(resolved)); err != nil {
+		return Document{}, "", err
+	}
 	data, err := io.ReadAll(file)
 	if err != nil {
 		return Document{}, "", refuse(err, base)
@@ -95,4 +99,25 @@ func (s *Service) readResolvedDocument(
 		document.ReadOnly = documentIsReadOnly(directory, base, file, info) || directoryIsReadOnly(directory)
 	}
 	return document, inspected.identity, nil
+}
+
+// refuseIfTooLarge asks the open handle, not the path, so the size belongs to
+// the file being read and not to whatever the name pointed at a moment ago.
+func refuseIfTooLarge(file *os.File, name string) error {
+	info, err := file.Stat()
+	if err != nil {
+		// A handle that cannot be stat'd is reported by the caller's own
+		// vocabulary when the read fails; guessing "too large" here would name
+		// the wrong reason.
+		return nil
+	}
+	if info.Size() <= MaxDocumentBytes {
+		return nil
+	}
+	return fmt.Errorf("%q %w: it is %s and the limit is %s",
+		name, ErrTooLarge, megabytes(info.Size()), megabytes(MaxDocumentBytes))
+}
+
+func megabytes(size int64) string {
+	return fmt.Sprintf("%.0f MB", float64(size)/(1024*1024))
 }

@@ -86,6 +86,19 @@ describe("classifyDocumentSaveFailure", () => {
     })
   })
 
+  // A document refused for its size is not a save failure, and must not raise a
+  // recovery banner telling the reader their edit is the only copy left - there
+  // is no edit, because the document never opened.
+  it("does not mistake a too-large refusal for a recovery case", () => {
+    const refusal = new Error(
+      'Error: "huge.md" is larger than MDWN can open: it is 128 MB and the limit is 64 MB',
+    )
+    const issue = classifyDocumentSaveFailure("/work/notes/huge.md", refusal)
+    expect(issue.kind).toBe("generic")
+    expect(isRetryableDocumentSaveIssue(issue.kind)).toBe(false)
+    expect(issue.message).toContain("is larger than MDWN can open")
+  })
+
   it("does not treat an arbitrary sentence containing changed on disk as a conflict", () => {
     expect(classifyDocumentSaveFailure(path, "the disk label changed on disk 2").kind).toBe("generic")
   })
