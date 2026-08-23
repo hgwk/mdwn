@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { shortenName } from "@/lib/display-name"
 import type { TrashTarget, WorkspaceEntry } from "@/types"
+import { displayErrorMessage } from "@/lib/go-error-message"
 
 interface TrashEntryDialogProps {
   target: TrashTarget | null
@@ -60,7 +61,7 @@ export function TrashEntryDialog({ target, onOpenChange, onTrash, displayName, r
         if (requestGeneration.current === request) onOpenChange(false)
       })
       .catch((cause) => {
-        if (requestGeneration.current === request) setRefusal(String(cause).replace(/^Error:\s*/, ""))
+        if (requestGeneration.current === request) setRefusal(displayErrorMessage(cause))
       })
       .finally(() => {
         if (requestGeneration.current === request) {

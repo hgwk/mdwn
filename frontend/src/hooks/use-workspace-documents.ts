@@ -8,6 +8,7 @@ import { isOutsideActiveWorkspaceError } from "@/lib/native-error-contract"
 import { insertInOpenOrder } from "@/lib/open-order"
 import type { ReportOperationFailure } from "@/lib/operation-failure"
 import type { DocumentSession, WorkspaceSnapshot } from "@/types"
+import { displayErrorMessage } from "@/lib/go-error-message"
 
 type Sessions = ReturnType<typeof useDocumentSessions>
 type RunWorkspaceOperation = <T>(operation: () => Promise<T>) => Promise<T>
@@ -81,7 +82,7 @@ export function useWorkspaceDocuments(options: WorkspaceDocumentOptions) {
       setOperationError(null)
     } catch (cause) {
       if (workspaceGeneration.current !== generation) return
-      setOperationError(String(cause))
+      setOperationError(displayErrorMessage(cause))
       setActivePath((current) => current === path ? null : current)
     } finally {
       finishClickedRead(path, generation, succeeded)

@@ -13,6 +13,7 @@ import {
 } from "@/lib/remap-path"
 import { findWorkspaceEntry, workspaceEntries } from "@/lib/workspace-snapshot"
 import type { EntryMutationResult, RenameResult, WorkspaceSnapshot } from "@/types"
+import { displayErrorMessage } from "@/lib/go-error-message"
 
 type Sessions = ReturnType<typeof useDocumentSessions>
 type RunWorkspaceOperation = <T>(operation: () => Promise<T>) => Promise<T>
@@ -76,7 +77,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
         })
       })
     } catch (cause) {
-      setOperationError(String(cause))
+      setOperationError(displayErrorMessage(cause))
       throw cause
     }
   }, [runWorkspaceOperation, sessions.replaceDocuments, setActivePath, setOperationError, setSnapshot])
@@ -103,7 +104,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
         })
       })
     } catch (cause) {
-      setOperationError(String(cause))
+      setOperationError(displayErrorMessage(cause))
     }
   }, [runWorkspaceOperation, sessions.replaceDocuments, sessions.settleMatching, setActivePath, setOperationError, setSnapshot])
   const renameEntry = useCallback(async (path: string, name: string, expectedIdentity: string) => runWorkspaceOperation(async () => {
@@ -140,7 +141,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
       })
       return result
     } catch (cause) {
-      setOperationError(combineWarnings(appliedWarning, String(cause)), relatedPaths, {
+      setOperationError(combineWarnings(appliedWarning, displayErrorMessage(cause)), relatedPaths, {
         retryWorkspace: Boolean(appliedWarning),
       })
       throw cause
@@ -158,7 +159,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
         })
       })
     } catch (cause) {
-      setOperationError(String(cause))
+      setOperationError(displayErrorMessage(cause))
       throw cause
     }
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
@@ -201,7 +202,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
       })
       return result
     } catch (cause) {
-      setOperationError(combineWarnings(appliedWarning, String(cause)), relatedPaths, {
+      setOperationError(combineWarnings(appliedWarning, displayErrorMessage(cause)), relatedPaths, {
         retryWorkspace: Boolean(appliedWarning),
       })
       throw cause
@@ -221,7 +222,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
           retryWorkspace: Boolean(outcome.warning),
         })
       })
-    } catch (cause) { setOperationError(String(cause)) }
+    } catch (cause) { setOperationError(displayErrorMessage(cause)) }
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
   const setFolderIcon = useCallback(async (path: string, icon: string, expectedIdentity: string) => {
     try {
@@ -236,7 +237,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
         })
       })
     } catch (cause) {
-      setOperationError(String(cause))
+      setOperationError(displayErrorMessage(cause))
       throw cause
     }
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
@@ -252,7 +253,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
           retryWorkspace: Boolean(outcome.warning),
         })
       })
-    } catch (cause) { setOperationError(String(cause)) }
+    } catch (cause) { setOperationError(displayErrorMessage(cause)) }
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
 
   return {

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { moveEntryTargets } from "@/lib/move-entry-targets"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
+import { displayErrorMessage } from "@/lib/go-error-message"
 
 interface MoveEntryDialogProps {
   entry: WorkspaceEntry | null
@@ -60,7 +61,7 @@ export function MoveEntryDialog({ entry, snapshot, onOpenChange, onMove }: MoveE
       if (requestGeneration.current === request) onOpenChange(false)
     } catch (cause) {
       if (requestGeneration.current === request) {
-        setRefusal(String(cause).replace(/^Error:\s*/, ""))
+        setRefusal(displayErrorMessage(cause))
       }
     } finally {
       if (requestGeneration.current === request) {

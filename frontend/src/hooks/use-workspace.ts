@@ -18,6 +18,7 @@ import {
 import { isSameOrDescendant, pathName, relativePathSegments } from "@/lib/remap-path"
 import { findWorkspaceEntry, patchWorkspaceEntryIdentity, workspaceEntries } from "@/lib/workspace-snapshot"
 import type { TrashTarget, WorkspaceEntry, WorkspaceSnapshot } from "@/types"
+import { displayErrorMessage } from "@/lib/go-error-message"
 export type { Conflict } from "@/hooks/use-document-sessions"
 export type { UnsavedAction } from "@/hooks/use-unsaved-guard"
 const recentWorkspaceKey = "mdwn.recent-workspace"
@@ -72,7 +73,7 @@ export function useWorkspace() {
         : "Wait for the current action to finish before continuing.")
     }
     else if (cause instanceof GuardedSaveFailure) setOperationError(cause.message, cause.relatedPaths)
-    else if (!(cause instanceof ActionCancelled)) setOperationError(String(cause))
+    else if (!(cause instanceof ActionCancelled)) setOperationError(displayErrorMessage(cause))
   }, [setOperationError, unsavedAction])
   const applySnapshot = useCallback((next: WorkspaceSnapshot) => {
     activateSnapshot(next)
@@ -110,7 +111,7 @@ export function useWorkspace() {
     } else {
       setRecentRetryReady(true)
     }
-    setOperationError(String(cause))
+    setOperationError(displayErrorMessage(cause))
   }, [setOperationError])
   useEffect(() => {
     if (!recentWorkspace || snapshotRef.current) return
@@ -163,7 +164,7 @@ export function useWorkspace() {
         && workspaceGeneration.current === workspaceAtStart
         && snapshotRef.current?.path === originalSnapshot.path
       if (current) {
-        setOperationError(String(cause))
+        setOperationError(displayErrorMessage(cause))
       }
       return null
     }
@@ -232,7 +233,7 @@ export function useWorkspace() {
       setSnapshot(refreshed)
       setOperationError(null)
     } catch (cause) {
-      setOperationFailure({ ...failure, retryDetail: String(cause) })
+      setOperationFailure({ ...failure, retryDetail: displayErrorMessage(cause) })
     } finally {
       operationRetrying.current = false
       setOperationRetryBusy(false)

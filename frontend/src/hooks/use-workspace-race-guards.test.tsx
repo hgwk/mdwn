@@ -19,6 +19,22 @@ describe("reopening the remembered workspace", () => {
     expect(view.result.current.snapshot).toBeNull()
   })
 
+  // Every refusal dialog in the app strips the JavaScript type name off the
+  // front of a rejection before showing it. The banner did not, so a reader who
+  // unplugged the drive their notes live on was told "Error: workspace folder is
+  // unavailable" - the one surface that still leaked how the message travelled.
+  it("shows the refusal as a sentence rather than a JavaScript rejection", async () => {
+    localStorage.setItem("mdwn.recent-workspace", "/Volumes/notes")
+    bindings.ReopenWorkspace.mockRejectedValue(
+      new Error('workspace folder is unavailable: "notes"'),
+    )
+
+    const view = renderHook(() => useWorkspace())
+    await waitFor(() => expect(view.result.current.error).toMatch(/unavailable/i))
+
+    expect(view.result.current.error).toBe('workspace folder is unavailable: "notes"')
+  })
+
   it("does not read non-folder wording out of an unavailable workspace name", async () => {
     localStorage.setItem("mdwn.recent-workspace", "/Volumes/is not a folder")
     bindings.ReopenWorkspace.mockRejectedValue(new Error('workspace folder is unavailable: "is not a folder"'))

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import type { WorkspaceEntry } from "@/types"
+import { displayErrorMessage } from "@/lib/go-error-message"
 
 interface RenameEntryDialogProps {
   entry: WorkspaceEntry | null
@@ -49,7 +50,7 @@ export function RenameEntryDialog({ entry, onOpenChange, onRename }: RenameEntry
       // The workspace banner also carries this, but it sits behind this modal's
       // dimmed overlay: submitting used to leave the dialog open saying nothing,
       // so pressing Rename again looked like it did nothing at all.
-      setRefusal(String(cause).replace(/^Error:\s*/, ""))
+      setRefusal(displayErrorMessage(cause))
     } finally {
       if (requestGeneration.current === request) {
         submittingRef.current = false

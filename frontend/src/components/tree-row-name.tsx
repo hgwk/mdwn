@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react"
+import { displayErrorMessage } from "@/lib/go-error-message"
 
 /** Renaming in place, where the name already is.
  *
@@ -51,7 +52,7 @@ export function TreeRowName({
     try {
       await onCommit(next)
     } catch (cause) {
-      setRefusal(String(cause).replace(/^Error:\s*/, ""))
+      setRefusal(displayErrorMessage(cause))
     } finally {
       submitting.current = false
       setPending(false)

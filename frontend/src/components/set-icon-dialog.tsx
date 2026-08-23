@@ -6,6 +6,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input"
 import { lastGrapheme } from "@/lib/grapheme"
 import type { WorkspaceEntry } from "@/types"
+import { displayErrorMessage } from "@/lib/go-error-message"
 
 /** One character, chosen from the palette this platform already has.
  *
@@ -51,7 +52,7 @@ export function SetIconDialog({
       if (requestGeneration.current === request) onOpenChange(false)
     } catch (cause) {
       if (requestGeneration.current === request) {
-        setRefusal(String(cause).replace(/^Error:\s*/, ""))
+        setRefusal(displayErrorMessage(cause))
       }
     } finally {
       if (requestGeneration.current === request) {

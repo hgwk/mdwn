@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { displayErrorMessage } from "@/lib/go-error-message"
 
 interface CreateFolderDialogProps {
   open: boolean
@@ -44,7 +45,7 @@ export function CreateFolderDialog({ open, parent, onOpenChange, onCreate }: Cre
       if (requestGeneration.current !== request) return
       // The workspace banner also carries this, but it sits behind this modal's
       // dimmed overlay: submitting used to leave the dialog open saying nothing.
-      setRefusal(String(cause).replace(/^Error:\s*/, ""))
+      setRefusal(displayErrorMessage(cause))
     } finally {
       if (requestGeneration.current === request) {
         submittingRef.current = false
