@@ -251,6 +251,7 @@ export function App() {
               content={activeDocument.content}
               mode={editorMode.mode}
               readOnly={workspace.resolvingUnsaved}
+              cannotSave={activeDocument?.readOnly ?? false}
               onChange={(content) => workspace.updateDocument(activeDocument.path, content)}
             />
           ) : (

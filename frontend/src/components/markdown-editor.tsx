@@ -27,6 +27,7 @@ interface MarkdownEditorProps {
   onChange: (content: string) => void
   mode: EditorMode
   readOnly?: boolean
+  cannotSave?: boolean
 }
 
 // The measured 2.8MB fixture held WebKit's main thread for several seconds.
@@ -42,8 +43,8 @@ function formattedPreviewIsTooLarge(content: string) {
     || new Blob([content]).size > MAX_FORMATTED_PREVIEW_BYTES
 }
 
-export function MarkdownEditor({ documentSession, onEdit, content, onChange, mode, readOnly = false }: MarkdownEditorProps) {
-  if (mode === "source") return <SourceMarkdownEditor documentSession={documentSession} content={content} onChange={onChange} readOnly={readOnly} />
+export function MarkdownEditor({ documentSession, onEdit, content, onChange, mode, readOnly = false, cannotSave = false }: MarkdownEditorProps) {
+  if (mode === "source") return <SourceMarkdownEditor documentSession={documentSession} content={content} onChange={onChange} readOnly={readOnly} cannotSave={cannotSave} />
   if (formattedPreviewIsTooLarge(content)) {
     return (
       <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">

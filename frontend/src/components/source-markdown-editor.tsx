@@ -22,9 +22,13 @@ interface SourceMarkdownEditorProps {
   content: string
   onChange: (content: string) => void
   readOnly?: boolean
+  /** The file or its folder is read-only, so the text can be typed into but not
+      written back. Kept apart from readOnly, which locks the surface while a
+      guarded action settles. */
+  cannotSave?: boolean
 }
 
-export function SourceMarkdownEditor({ documentSession, content, onChange, readOnly = false }: SourceMarkdownEditorProps) {
+export function SourceMarkdownEditor({ documentSession, content, onChange, readOnly = false, cannotSave = false }: SourceMarkdownEditorProps) {
   const host = useRef<HTMLDivElement>(null)
   const hintId = useId()
   const view = useRef<EditorView | null>(null)
@@ -219,7 +223,14 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
           even when it is display:none, while an sr-only one is also in the
           reading order - so this sentence was announced twice, once as the
           editor's description and once as loose text above it in the panel. */}
-      <span id={hintId} hidden>Press Escape to leave the editor.</span>
+      {/* The alert strip says this too, in a role=status region, which announces
+          once and not again when focus arrives here - and arriving is when it
+          matters, because the next thing a reader does is type. It comes before
+          the way out for the same reason. */}
+      <span id={hintId} hidden>
+        {cannotSave ? "This document cannot be saved: it or its folder is read-only. " : ""}
+        Press Escape to leave the editor.
+      </span>
       <div ref={host} className="min-h-0 flex-1 overflow-hidden" />
     </>
   )
