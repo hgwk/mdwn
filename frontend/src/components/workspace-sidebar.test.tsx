@@ -134,6 +134,42 @@ describe("the workspace sidebar", () => {
   // set. They were plain menu items: the colour was applied to the row's text and
   // the menu that assigns it said nothing about which one was on, so the only way
   // to read the current colour was to look at the row and know the palette.
+  /** Favorites explains itself when empty and the Documents section did not, so a
+      folder MDWN can list nothing from looked the same as a broken app: a blank
+      area under a heading, with only "· 0 documents" in small text at the bottom
+      to go on. Symbolic links are the case that stings - they are deliberately
+      neither displayed nor followed, so a reader whose note is a link into
+      Dropbox sees no row and is told nothing anywhere. */
+  it("says why the Documents section is empty", () => {
+    show({ snapshot: { ...snapshot, tree: [] } as unknown as WorkspaceSnapshot })
+
+    const message = screen.getByText(/\.md or \.markdown/i)
+    expect(message.textContent).toContain("does not follow symbolic links")
+  })
+
+  // The empty tree is still where a drop lands, so the message goes beside it
+  // rather than instead of it.
+  it("keeps the tree as a drop target while it is empty", () => {
+    const onMove = vi.fn(async () => {})
+    show({ snapshot: { ...snapshot, tree: [] } as unknown as WorkspaceSnapshot, onMove })
+
+    fireEvent.drop(screen.getByRole("tree", { name: "Workspace documents" }), {
+      dataTransfer: {
+        getData: (type: string) => type === "application/x-mdwn-path"
+          ? "/elsewhere/readme.md"
+          : type === "application/x-mdwn-identity" ? "readme-id" : "",
+      },
+    })
+
+    expect(onMove).toHaveBeenCalledWith("/elsewhere/readme.md", "/w", "readme-id", "workspace-id")
+  })
+
+  it("says nothing of the sort once there is something to list", () => {
+    show()
+
+    expect(screen.queryByText(/does not follow symbolic links/i)).toBeNull()
+  })
+
   it("says which colour is already assigned", async () => {
     const coloured = [
       { name: "readme.md", path: "/w/readme.md", isDir: false, label: 4, identity: "readme-id" } as WorkspaceEntry,

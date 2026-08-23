@@ -101,6 +101,17 @@ export function WorkspaceSidebar({
         >
           Documents
         </SectionLabel>
+        {/* Favorites explains itself when empty; this section did not, so a folder
+            MDWN can list nothing from looked like a broken app. The second
+            sentence is the only place a reader can learn why a note that is a
+            symbolic link has no row - they are deliberately neither displayed nor
+            followed. Beside the tree rather than instead of it, because the empty
+            tree is still where a drop lands. */}
+        {snapshot.tree.length === 0 && (
+          <p className="px-4 pb-4 leading-5 text-muted-foreground">
+            No .md or .markdown documents here. MDWN does not follow symbolic links.
+          </p>
+        )}
         <FileTree entries={snapshot.tree} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onRenameTo={onRenameTo} onTrash={onTrash} onMoveRequest={onMoveRequest} onMove={onMove} onSetLabel={onSetLabel} onSetIconRequest={onSetIconRequest} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} rootDropPath={snapshot.path} rootDropIdentity={snapshot.identity ?? ""} ariaLabel="Workspace documents" grow />
       </div>
       <Separator />
