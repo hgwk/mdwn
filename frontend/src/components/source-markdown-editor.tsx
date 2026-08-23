@@ -10,6 +10,7 @@ import { useEffect, useId, useRef } from "react"
 
 import { recallEditorPosition, rememberEditorPosition } from "@/lib/editor-position"
 import { livePreview } from "@/editor/live-preview"
+import { searchPhrases } from "@/editor/search-phrases"
 import { sourceTheme } from "@/editor/source-theme"
 import { leaveEditor } from "@/lib/editor-escape"
 import { scrollSnapshotOf, topVisibleOffset } from "@/lib/editor-viewport"
@@ -70,6 +71,7 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
           // is open: closeSearchPanel declines when there is no panel, and the
           // next binding runs.
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab, { key: "Escape", run: leaveEditor }]),
+          searchPhrases(),
           EditorState.tabSize.of(2),
           lineSeparator.current.of(EditorState.lineSeparator.of(lineSeparatorOf(content))),
           interaction.current.of([
