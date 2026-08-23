@@ -103,7 +103,17 @@ func (s *Service) Move(
 	if entry.inspected.isDir {
 		relative, relErr := filepath.Rel(entry.resolved, target)
 		if relErr == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-			return RenameResult{}, errors.New("a folder cannot be moved into itself")
+			// Two different mistakes, and the reader made one of them. Dropping a
+			// folder on a subfolder of itself is by far the likelier, and saying
+			// "into itself" for it describes something they did not do. Both name
+			// their ends, like every other refusal here.
+			name := filepath.Base(entry.resolved)
+			if relative == "." {
+				return RenameResult{}, fmt.Errorf("%q cannot be moved into itself", name)
+			}
+			return RenameResult{}, fmt.Errorf(
+				"%q cannot be moved into %q, which is inside it", name, filepath.Base(target),
+			)
 		}
 	}
 	destination := filepath.Join(target, filepath.Base(entry.resolved))
