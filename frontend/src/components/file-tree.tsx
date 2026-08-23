@@ -2,6 +2,7 @@ import { ChevronRight, FileText, Folder, Star } from "lucide-react"
 import { memo, useEffect, useRef, useState } from "react"
 
 import { EntryContextMenu } from "@/components/tree-row-menu"
+import { returnFocusToRenamedRow, useFocusRowAfterRenaming, useTreeTabStop } from "@/components/tree-row-focus"
 import { TreeRowName } from "@/components/tree-row-name"
 import type { RowActions } from "@/components/tree-row-actions"
 import { finderLabelColor } from "@/lib/finder-label"
@@ -68,24 +69,7 @@ export function FileTree(props: FileTreeProps) {
     trashSupported: props.trashSupported,
     trashDisplayName: props.trashDisplayName,
   }
-  // The arrow keys move the tab stop by writing tabIndex onto the rows, which
-  // React is not told about, so React makes no change to the row it still
-  // believes carries it. When that row goes - trashed, moved, renamed away - the
-  // tree is left with no tab stop at all and Tab skips the whole sidebar. This
-  // puts the invariant back after every render: exactly one row can be reached
-  // by Tab, and it is the one React chose unless a surviving row already holds it.
-  const treeRef = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const container = treeRef.current
-    if (!container) return
-    // One selector that stops at the first hit, so a five thousand row tree is
-    // not walked on every render just to learn that nothing is wrong.
-    if (container.querySelector('[data-tree-row][tabindex="0"]')) return
-    // Only here, where there is a stop to put back, is the list worth building.
-    const rows = [...container.querySelectorAll<HTMLElement>("[data-tree-row]")]
-    const chosen = rows.find((row) => row.dataset.treeRowPath === tabbablePath) ?? rows[0]
-    if (chosen) chosen.tabIndex = 0
-  })
+  const treeRef = useTreeTabStop(tabbablePath)
 
   const content = entries.map((entry) => entry.isDir
     /* Keyed on the folder rather than on where it currently sits. Whether a
@@ -212,11 +196,12 @@ function onFileKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
 function FileRow({ entry, active, favorite, tabbable, depth, ...actions }: RowActions & { entry: WorkspaceEntry; active: boolean; favorite: boolean; tabbable: boolean; depth: number }) {
   const color = finderLabelColor(entry.label)
   const [renaming, setRenaming] = useState(false)
+  const row = useFocusRowAfterRenaming(renaming)
   return (
     <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
-      <div className={cn(rowBase, active && "bg-sidebar-accent")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)}>
+      <div ref={row} className={cn(rowBase, active && "bg-sidebar-accent")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)}>
         {(active || entry.label > 0) && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: entry.label > 0 ? color : "var(--spine)" }} />}
-        {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row data-tree-row-path={entry.path} tabIndex={tabbable ? 0 : -1} onKeyDown={onFileKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: 16 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
+        {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbable ? 0 : -1} onKeyDown={onFileKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: 16 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
           <FileText className={cn("size-3 shrink-0", entry.label === 0 && (active ? "text-spine" : "text-muted-foreground"))} />
           <span className="truncate" title={entry.name}>{entry.name.replace(/\.(md|markdown)$/i, "")}</span>
           {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}
@@ -235,6 +220,7 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
   const favorite = favoritePaths.has(entry.path)
   const color = finderLabelColor(entry.label)
   const ownsHiddenTabStop = !open && Boolean(tabbablePath) && containsPath(entry.children ?? [], tabbablePath!)
+  const row = useFocusRowAfterRenaming(renaming)
   // This tree says where the reader is, and a collapsed folder took that away:
   // measured in the app after moving a document into one, the footer read
   // "projects › alpha › root.md" and the tab read "root" while the tree drew no
@@ -266,9 +252,9 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
   return (
     <div>
       <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
-        <div className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
+        <div ref={row} className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
           {entry.label > 0 && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: color }} />}
-          {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
+          {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
             <ChevronRight className={cn("size-3 shrink-0 transition-transform duration-150", open && "rotate-90")} />
             <Folder className={cn("size-3 shrink-0", entry.label === 0 && "text-muted-foreground")} />
             <span className="truncate" title={entry.name}>{entry.name}</span>

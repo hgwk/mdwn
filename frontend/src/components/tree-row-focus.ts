@@ -1,0 +1,64 @@
+import { useEffect, useRef } from "react"
+
+/**
+ * Renaming in place replaces the row with a field, so when the field goes the
+ * element that had focus no longer exists and the browser drops focus to the
+ * body. Measured in the running app: after Enter and after Escape the active
+ * element was <body>, so renaming a document by keyboard left the reader nowhere
+ * and Tab started again from the top of the window.
+ *
+ * Cancelling keeps the same row, so that row can put focus back itself. A commit
+ * cannot: the row is keyed on its path, so the new name destroys it and builds a
+ * different component that never saw the rename. The identity is a device and
+ * inode, which a rename does not change, so it is what survives to name the row
+ * to return to - handed to the tree, which is still mounted, as a one-shot.
+ */
+let pendingIdentity: string | null = null
+
+export function returnFocusToRenamedRow(identity: string) {
+  if (identity) pendingIdentity = identity
+}
+
+/** Focus goes back only when nothing else has taken it, so a reader who clicked
+    elsewhere while the field was open keeps where they went. */
+function focusDroppedToBody() {
+  return document.activeElement === document.body
+}
+
+export function useFocusRowAfterRenaming(renaming: boolean) {
+  const container = useRef<HTMLDivElement>(null)
+  const was = useRef(false)
+  useEffect(() => {
+    if (was.current && !renaming && focusDroppedToBody()) {
+      container.current?.querySelector<HTMLElement>("[data-tree-row]")?.focus()
+    }
+    was.current = renaming
+  }, [renaming])
+  return container
+}
+
+/**
+ * The arrow keys write tabIndex onto the rows without telling React, so when the
+ * row holding the stop goes - trashed, moved, renamed away - React sees nothing
+ * to change and Tab skips the whole sidebar. This keeps the invariant: one
+ * reachable row, the one React chose unless a survivor already has it.
+ */
+export function useTreeTabStop(tabbablePath: string | undefined) {
+  const tree = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const container = tree.current
+    if (!container) return
+    const renamed = pendingIdentity
+    pendingIdentity = null
+    if (renamed && focusDroppedToBody()) {
+      container.querySelector<HTMLElement>(`[data-tree-row-identity="${renamed}"]`)?.focus()
+    }
+    // One selector that stops at the first hit, so a five thousand row tree is
+    // not walked on every render just to learn that nothing is wrong.
+    if (container.querySelector('[data-tree-row][tabindex="0"]')) return
+    const rows = [...container.querySelectorAll<HTMLElement>("[data-tree-row]")]
+    const chosen = rows.find((row) => row.dataset.treeRowPath === tabbablePath) ?? rows[0]
+    if (chosen) chosen.tabIndex = 0
+  })
+  return tree
+}
