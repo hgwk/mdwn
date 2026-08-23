@@ -1,6 +1,6 @@
 import type React from "react"
 
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { finderLabels } from "@/lib/finder-label"
 import type { WorkspaceEntry } from "@/types"
 import type { RowActions } from "@/components/tree-row-actions"
@@ -16,7 +16,12 @@ export function EntryContextMenu({ entry, favorite, children, ...actions }: RowA
         <ContextMenuSub>
           <ContextMenuSubTrigger>Assign Color</ContextMenuSubTrigger>
           <ContextMenuSubContent>
-            {finderLabels.map((label) => <ContextMenuItem key={label.value} onClick={() => actions.onSetLabel(entry.path, label.value, entry.identity ?? "")}><span className="size-2.5 border" style={{ background: label.color }} />{label.name}</ContextMenuItem>)}
+            {/* One colour at a time, so the choices are a radio set and the one
+                already assigned says so. As plain items the menu that sets the
+                colour was the one place that would not tell you what it was. */}
+            <ContextMenuRadioGroup value={String(entry.label)} onValueChange={(value) => actions.onSetLabel(entry.path, Number(value), entry.identity ?? "")}>
+              {finderLabels.map((label) => <ContextMenuRadioItem key={label.value} value={String(label.value)}><span className="size-2.5 border" style={{ background: label.color }} />{label.name}</ContextMenuRadioItem>)}
+            </ContextMenuRadioGroup>
           </ContextMenuSubContent>
         </ContextMenuSub>
         {entry.isDir && (

@@ -130,6 +130,26 @@ describe("the workspace sidebar", () => {
     )
   })
 
+  // A file carries one Finder colour, so the eight choices are a single-choice
+  // set. They were plain menu items: the colour was applied to the row's text and
+  // the menu that assigns it said nothing about which one was on, so the only way
+  // to read the current colour was to look at the row and know the palette.
+  it("says which colour is already assigned", async () => {
+    const coloured = [
+      { name: "readme.md", path: "/w/readme.md", isDir: false, label: 4, identity: "readme-id" } as WorkspaceEntry,
+    ]
+    show({ snapshot: { ...snapshot, tree: coloured } as WorkspaceSnapshot })
+    const row = screen.getByText("readme").closest<HTMLElement>("[draggable='true']")!
+
+    fireEvent.contextMenu(row)
+    fireEvent.click(await screen.findByText("Assign Color"))
+
+    const checked = await screen.findByRole("menuitemradio", { checked: true })
+    expect(checked.textContent).toContain("Blue")
+    const options = screen.getAllByRole("menuitemradio").map((item) => item.textContent)
+    expect(options).toEqual(["None", "Gray", "Green", "Purple", "Blue", "Yellow", "Red", "Orange"])
+  })
+
   it("opens the keyboard-accessible Move dialog route from the context menu", async () => {
     const onMoveRequest = vi.fn()
     show({ onMoveRequest })
