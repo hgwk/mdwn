@@ -48,3 +48,12 @@
    blocks here, in the muted ink, so it sits in the page as a placeholder and the
    alt text inside it is the label. */
 .milkdown-editor .ProseMirror img[data-image-missing] { display: block; box-sizing: border-box; width: 100%; min-height: 3.5rem; padding: 1rem; border: 1px solid var(--border); color: var(--muted-foreground); font-size: 0.85rem; }
+
+/* MergeView lays itself out at the full height of the taller document and leaves
+   the scrolling to its container. Given none, 10275px of comparison sat inside a
+   634px box - measured in the running app on two two-hundred paragraph documents
+   - with everything past the first screen clipped away and no way to reach it.
+   Bounded here so its own overflow scrolls, one scroller for both columns, which
+   is what keeps the two sides on the same line. */
+.mdwn-comparison .cm-mergeView { height: 100%; }
+.mdwn-comparison .cm-mergeView:focus-visible { outline: 1px solid var(--ring); outline-offset: -1px; }

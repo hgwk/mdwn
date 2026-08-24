@@ -54,6 +54,22 @@ describe("comparing two documents", () => {
     expect(root.querySelectorAll("button").length).toBe(0)
   })
 
+  /** MergeView lays itself out at the full height of the taller document and
+      expects its container to be the scroller. Measured in the running app on two
+      two-hundred paragraph documents: 10275px of comparison inside a 634px box
+      that was overflow-hidden, so everything past the first screen was clipped
+      away - no scrollbar, no key that reached it, nothing saying there was more.
+      The scroller has to be bounded, and it has to be focusable for the same
+      reason the formatted preview is: a reader without a pointer needs the arrow
+      and page keys, and a div full of text does not get them. */
+  it("gives the comparison a scroller a reader without a pointer can reach", () => {
+    const root = compare("left\n", "right\n")
+    const scroller = root.querySelector(".cm-mergeView")
+
+    expect(scroller?.getAttribute("tabindex")).toBe("0")
+    expect(scroller?.getAttribute("aria-label")).toBe("Comparison of left.md and right.md")
+  })
+
   it("names each side, so two scrollers are not two anonymous ones", () => {
     const root = compare("left\n", "right\n")
 

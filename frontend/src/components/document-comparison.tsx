@@ -41,6 +41,8 @@ export function DocumentComparison({ left, right, onClose }: DocumentComparisonP
       </header>
       <div
         ref={host}
+        // The merge view is as tall as the taller document; this is what gives it
+        // a height to be bounded by, and its own overflow does the scrolling.
         className="mdwn-comparison min-h-0 flex-1 overflow-hidden"
         // Escape is how every other surface here is left, and the panes are
         // read-only so nothing in them wants the key.
