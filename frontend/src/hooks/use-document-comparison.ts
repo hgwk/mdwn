@@ -7,15 +7,20 @@ import type { DocumentSession } from "@/types"
 /**
  * Which two open documents are being compared.
  *
- * The other document is held by path rather than by index: a tab closing or a
- * rename would move an index onto a different file, and comparing the wrong two
- * documents is worse than comparing none. If the path leaves the open set the
- * comparison ends, which is also what happens when the reader switches to a
- * document that is not part of it - the pane draws two named documents, and it
- * should not be showing a pair the tab strip no longer agrees with.
+ * A pair the reader chose, held by path rather than by index: a tab closing would
+ * move an index onto a different file, and comparing the wrong two documents is
+ * worse than comparing none.
+ *
+ * It ends when either document leaves the open set, and when the reader moves off
+ * the one they were comparing from. It used to re-aim at whatever became active
+ * instead, which is wrong for every way the active document changes without
+ * anyone asking to compare - pressing Cmd+N while comparing alpha with beta made
+ * the pane read "Comparing brand-new with beta", an empty column against a
+ * document, measured in the running app. The pane names two documents and must
+ * not show a pair the tab strip no longer agrees with.
  */
 export function useDocumentComparison(documents: DocumentSession[], activePath: string | null) {
-  const [otherPath, setOtherPath] = useState<string | null>(null)
+  const [pair, setPair] = useState<{ left: string; right: string } | null>(null)
   const [picking, setPicking] = useState(false)
 
   const labels = useMemo(() => tabLabels(documents), [documents])
@@ -31,15 +36,17 @@ export function useDocumentComparison(documents: DocumentSession[], activePath: 
     [activePath, documents, labelFor],
   )
 
-  const other = documents.find((document) => document.path === otherPath) ?? null
-  const active = documents.find((document) => document.path === activePath) ?? null
-  const comparing = Boolean(active && other && active.path !== other.path)
+  const sideFor = (path: string | undefined) =>
+    path ? documents.find((document) => document.path === path) ?? null : null
+  const left = sideFor(pair?.left)
+  const right = sideFor(pair?.right)
+  const showing = Boolean(pair && left && right && activePath === pair?.left)
 
   useLayoutEffect(() => {
-    if (!otherPath) return
-    const stillOpen = documents.some((document) => document.path === otherPath)
-    if (!stillOpen || otherPath === activePath) setOtherPath(null)
-  }, [activePath, documents, otherPath])
+    if (!pair) return
+    const open = (path: string) => documents.some((document) => document.path === path)
+    if (!open(pair.left) || !open(pair.right) || activePath !== pair.left) setPair(null)
+  }, [activePath, documents, pair])
 
   return {
     picking,
@@ -47,12 +54,14 @@ export function useDocumentComparison(documents: DocumentSession[], activePath: 
     setPicking,
     candidates,
     activeLabel: activePath ? labelFor(activePath) : "",
-    compareWith: (path: string) => setOtherPath(path),
-    stopComparing: () => setOtherPath(null),
-    comparison: comparing && active && other
+    compareWith: (path: string) => {
+      if (activePath) setPair({ left: activePath, right: path })
+    },
+    stopComparing: () => setPair(null),
+    comparison: showing && left && right
       ? {
-        left: { label: labelFor(active.path), content: active.content },
-        right: { label: labelFor(other.path), content: other.content },
+        left: { label: labelFor(left.path), content: left.content },
+        right: { label: labelFor(right.path), content: right.content },
       }
       : null,
   }

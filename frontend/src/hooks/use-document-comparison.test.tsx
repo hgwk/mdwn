@@ -75,18 +75,36 @@ describe("which two documents are being compared", () => {
     expect(view.result.current.comparison).toBeNull()
   })
 
-  it("follows the reader to a different document, keeping the other side", () => {
+  /** A comparison is the pair the reader chose, so it ends when they move off it
+      rather than re-aiming at whatever is now in front. It used to follow the
+      active document, and creating a document is a way the active document
+      changes without anyone asking to compare: pressing Cmd+N while comparing
+      alpha with beta turned the pane into "Comparing brand-new with beta", an
+      empty column against a document, measured in the running app. */
+  it("ends when the reader moves to a third document", () => {
     const view = renderHook(
       ({ activePath }: { activePath: string }) => useDocumentComparison(three, activePath),
       { initialProps: { activePath: "/w/alpha.md" } },
     )
     act(() => view.result.current.compareWith("/w/beta.md"))
+    expect(view.result.current.comparison).not.toBeNull()
 
     view.rerender({ activePath: "/w/notes/beta.md" })
 
-    expect(view.result.current.comparison).toEqual({
-      left: { label: "notes/beta", content: "c\n" },
-      right: { label: "w/beta", content: "b\n" },
-    })
+    expect(view.result.current.comparison).toBeNull()
+  })
+
+  it("ends when a newly created document becomes the active one", () => {
+    const created = { ...session("/w/brand-new.md", ""), name: "brand-new.md" }
+    const view = renderHook(
+      ({ documents, activePath }: { documents: DocumentSession[]; activePath: string }) =>
+        useDocumentComparison(documents, activePath),
+      { initialProps: { documents: three, activePath: "/w/alpha.md" } },
+    )
+    act(() => view.result.current.compareWith("/w/beta.md"))
+
+    view.rerender({ documents: [...three, created], activePath: "/w/brand-new.md" })
+
+    expect(view.result.current.comparison).toBeNull()
   })
 })
