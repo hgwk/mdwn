@@ -1,0 +1,80 @@
+import { useEffect } from "react"
+
+import { EventsOn } from "../../wailsjs/runtime/runtime"
+import { aModalIsOpen, type ModalSources } from "@/lib/modal-state"
+import { isMac } from "@/lib/platform"
+import { commandForKey } from "@/lib/shortcuts"
+
+export interface AppCommandHandlers {
+  resolvingUnsaved: boolean
+  modals: ModalSources
+  onNewDocument: () => void
+  onNewFolder: () => void
+  onOpenFolder: () => void
+  onSave: () => void
+  onDuplicate: () => void
+  onCloseTab: () => void
+  onToggleSidebar: () => void
+  onToggleSource: () => void
+}
+
+/**
+ * The window's commands, from the native menu and from the keyboard.
+ *
+ * Six chords in lib/shortcuts.json are also accelerators on the native menu
+ * (menu.go), which reaches this through the mdwn:command event. That is not a
+ * double-fire: NSApplication offers a key-down to the main menu first, and only
+ * forwards it down the responder chain when no item claims it, so the webview
+ * never sees Cmd+S while the menu owns it. Toggle sidebar and toggle source have
+ * no menu item, which is why they arrive only through the key listener.
+ *
+ * So those six are the path used when no menu owns the key - another platform,
+ * or a menu that failed to build. Kept for that reason rather than deleted,
+ * because neither the fallback nor its removal can be observed from the running
+ * app: the native window takes no scripted keys without accessibility
+ * permission, and the browser tab wails dev serves has no menu at all.
+ */
+export function useAppCommands(handlers: AppCommandHandlers) {
+  useEffect(() => {
+    const run = (command: string) => {
+      if (!commandIsAvailable(handlers)) return
+      const act = commands(handlers)[command]
+      act?.()
+    }
+    const unsubscribe = EventsOn("mdwn:command", run)
+    const listener = (event: KeyboardEvent) => {
+      const command = commandForKey(event, isMac)
+      if (!command) return
+      event.preventDefault()
+      run(command)
+    }
+    window.addEventListener("keydown", listener)
+    return () => {
+      unsubscribe()
+      window.removeEventListener("keydown", listener)
+    }
+  })
+}
+
+/**
+ * A sheet owns the key window's commands. Without this, Cmd+W closed the
+ * document behind an open dialog - the dialog stayed and the tab went, and Cmd+W
+ * is what a Mac reader presses to dismiss a dialog. Asked here rather than in the
+ * key listener so the native menu's accelerators stand down with it.
+ */
+export function commandIsAvailable(handlers: AppCommandHandlers): boolean {
+  return !handlers.resolvingUnsaved && !aModalIsOpen(handlers.modals)
+}
+
+export function commands(handlers: AppCommandHandlers): Record<string, () => void> {
+  return {
+    "new-document": handlers.onNewDocument,
+    "new-folder": handlers.onNewFolder,
+    "open-folder": handlers.onOpenFolder,
+    save: handlers.onSave,
+    "duplicate-document": handlers.onDuplicate,
+    "close-tab": handlers.onCloseTab,
+    "toggle-sidebar": handlers.onToggleSidebar,
+    "toggle-source": handlers.onToggleSource,
+  }
+}

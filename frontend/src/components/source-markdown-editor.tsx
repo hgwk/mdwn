@@ -1,17 +1,16 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands"
 import { markdown } from "@codemirror/lang-markdown"
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
+import { syntaxHighlighting } from "@codemirror/language"
 import { searchKeymap } from "@codemirror/search"
 import { Compartment, EditorState, type StateEffect } from "@codemirror/state"
 import { EditorView, highlightSpecialChars, keymap } from "@codemirror/view"
 import { GFM } from "@lezer/markdown"
-import { tags } from "@lezer/highlight"
 import { useEffect, useId, useRef } from "react"
 
 import { recallEditorPosition, rememberEditorPosition } from "@/lib/editor-position"
 import { livePreview } from "@/editor/live-preview"
 import { searchPhrases } from "@/editor/search-phrases"
-import { sourceTheme } from "@/editor/source-theme"
+import { inkHighlightStyle, sourceTheme } from "@/editor/source-theme"
 import { leaveEditor } from "@/lib/editor-escape"
 import { scrollSnapshotOf, topVisibleOffset } from "@/lib/editor-viewport"
 
@@ -262,17 +261,3 @@ function lineSeparatorOf(content: string): string {
   if (content.includes("\r")) return "\r"
   return "\n"
 }
-
-/** CodeMirror's stock palette is full of blues and purples. The workspace is
-    monotone, so Markdown punctuation recedes and only links carry weight. */
-const inkHighlightStyle = HighlightStyle.define([
-  { tag: tags.processingInstruction, color: "color-mix(in oklch, var(--muted-foreground) 72%, transparent)" },
-  { tag: tags.contentSeparator, color: "var(--muted-foreground)" },
-  { tag: tags.meta, color: "var(--muted-foreground)" },
-  { tag: tags.url, color: "var(--muted-foreground)" },
-  { tag: tags.link, color: "var(--foreground)", textDecoration: "underline", textUnderlineOffset: "3px" },
-  { tag: tags.heading, fontWeight: "650" },
-  { tag: tags.strong, fontWeight: "650" },
-  { tag: tags.emphasis, fontStyle: "italic" },
-  { tag: tags.strikethrough, textDecoration: "line-through" },
-])

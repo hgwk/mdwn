@@ -1,4 +1,4 @@
-import { Glasses, PenLine } from "lucide-react"
+import { Columns2, Glasses, PenLine } from "lucide-react"
 
 import { DocumentPath } from "@/components/document-path"
 import { SaveIndicator } from "@/components/save-indicator"
@@ -17,9 +17,13 @@ interface DocumentFooterProps {
   mode: EditorMode
   saveState: string
   onToggleMode: () => Promise<void>
+  comparable: boolean
+  onCompare: () => void
 }
 
-export function DocumentFooter({ workspacePath, documentPath, mode, saveState, onToggleMode }: DocumentFooterProps) {
+export function DocumentFooter(
+  { workspacePath, documentPath, mode, saveState, onToggleMode, comparable, onCompare }: DocumentFooterProps,
+) {
   const showPreview = mode === "source"
   const viewLabel = showPreview
     ? "Markdown source view. Show formatted preview"
@@ -51,6 +55,27 @@ export function DocumentFooter({ workspacePath, documentPath, mode, saveState, o
             </TooltipTrigger>
             <TooltipContent side="top">{showPreview ? "Formatted preview" : "Markdown source"} · {toggleSourceKeys}</TooltipContent>
           </Tooltip>
+          {/* Beside the view toggle because both answer the same question - how
+              am I looking at this - and hidden rather than disabled when there is
+              nothing to compare with, so it never invites a press that refuses. */}
+          {comparable && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="px-2"
+                    aria-label="Compare with another open document"
+                    onClick={onCompare}
+                  />
+                }
+              >
+                <Columns2 className="text-muted-foreground" />
+              </TooltipTrigger>
+              <TooltipContent side="top">Compare documents</TooltipContent>
+            </Tooltip>
+          )}
           <SaveIndicator state={saveState} />
         </div>
       </footer>

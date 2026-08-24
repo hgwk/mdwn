@@ -18,6 +18,8 @@ describe("DocumentFooter view switch", () => {
         mode={mode}
         saveState="Saved"
         onToggleMode={async () => {}}
+        comparable={false}
+        onCompare={() => {}}
       />,
     )
 

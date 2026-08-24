@@ -26,6 +26,7 @@ export interface ModalSources {
   settingIcon: WorkspaceEntry | null
   trashing: TrashTarget | null
   unsavedPrompt: UnsavedAction | null
+  choosingComparison: boolean
 }
 
 export function aModalIsOpen(sources: ModalSources): boolean {

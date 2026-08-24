@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react"
 import { ConsumeLaunchPath } from "../wailsjs/go/main/App"
 import { EventsOn, WindowToggleMaximise } from "../wailsjs/runtime/runtime"
 
+import { ComparisonDialog } from "@/components/comparison-dialog"
+import { DocumentComparison } from "@/components/document-comparison"
 import { DocumentFooter } from "@/components/document-footer"
 import { EmptyDocumentPanel } from "@/components/empty-document-panel"
 import { EmptyWorkspace } from "@/components/empty-workspace"
@@ -20,6 +22,8 @@ import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 import { Wordmark } from "@/components/wordmark"
 import { useTheme } from "@/hooks/use-theme"
 import { useFavorites } from "@/hooks/use-favorites"
+import { useAppCommands } from "@/hooks/use-app-commands"
+import { useDocumentComparison } from "@/hooks/use-document-comparison"
 import { useEditorMode } from "@/hooks/use-editor-mode"
 import { useFavoriteEntryActions } from "@/hooks/use-favorite-entry-actions"
 import { useMarkdownLinks } from "@/hooks/use-markdown-links"
@@ -31,8 +35,6 @@ import { useSidebarWidth } from "@/hooks/use-sidebar-width"
 import { useWorkspace } from "@/hooks/use-workspace"
 import { useTrashSupport } from "@/hooks/use-trash-support"
 import { isMac, trafficLightInset } from "@/lib/platform"
-import { aModalIsOpen } from "@/lib/modal-state"
-import { commandForKey } from "@/lib/shortcuts"
 
 export function App() {
   const workspace = useWorkspace()
@@ -40,6 +42,7 @@ export function App() {
   const { mode, cycleTheme } = useTheme()
   const favorites = useFavorites(workspace.snapshot?.path ?? null, workspace.snapshot?.identity ?? "")
   const editorMode = useEditorMode()
+  const comparison = useDocumentComparison(workspace.documents, workspace.activePath)
   const commandGuideVisible = useCommandGuide()
   const sidebar = useSidebarWidth()
   const [sidebarOpen, setSidebarOpen] = useState(true)
@@ -92,83 +95,27 @@ export function App() {
     }
   }, [workspace.openFile, workspace.quitApplication])
 
-  useEffect(() => {
-    const runCommand = (command: string) => {
-      if (workspace.resolvingUnsaved) return
-      // A sheet owns the key window's commands. Without this, Cmd+W closed the
-      // document behind an open dialog - the dialog stayed and the tab went, and
-      // Cmd+W is what a Mac reader presses to dismiss a dialog. Guarded here
-      // rather than in the listener so the native menu's accelerators, which
-      // arrive as mdwn:command, stand down with it.
-      if (aModalIsOpen({
-        creatingDocument: createOpen,
-        creatingFolder: createFolderOpen,
-        renaming: renamingEntry,
-        moving: movingEntry,
-        settingIcon: iconEntry,
-        trashing: trashTarget.target,
-        unsavedPrompt: workspace.unsavedAction,
-      })) return
-      switch (command) {
-        case "new-document":
-          setCreateOpen(true)
-          break
-        case "new-folder":
-          setCreateFolderOpen(true)
-          break
-        case "open-folder":
-          void workspace.openWorkspace()
-          break
-        case "save":
-          if (activeDocument) void workspace.saveDocument(activeDocument.path)
-          break
-        case "duplicate-document":
-          if (activeDocument) void workspace.duplicateDocument(activeDocument.path)
-          break
-        case "close-tab":
-          if (activeDocument) workspace.closeDocument(activeDocument.path)
-          break
-        case "toggle-sidebar":
-          setSidebarOpen((current) => !current)
-          break
-        case "toggle-source":
-          void toggleEditorMode()
-          break
-      }
-    }
-    const unsubscribe = EventsOn("mdwn:command", runCommand)
-    // Six chords in lib/shortcuts.json are also accelerators on the native
-    // menu (menu.go), which reaches runCommand through the mdwn:command event.
-    // That is not a double-fire: NSApplication offers a key-down to the main
-    // menu first, and only forwards it down the responder chain when no item
-    // claims it, so the webview never sees Cmd+S while the menu owns it. Toggle
-    // sidebar and toggle source have no menu item, which is why they arrive only
-    // through this listener.
-    //
-    // So those six are the path used when no menu owns the key - another
-    // platform, or a menu that failed to build. Kept for that reason rather
-    // than deleted, because neither the fallback nor its removal can be
-    // observed from here: the native window takes no scripted keys without
-    // accessibility permission, and the browser tab wails dev serves has no
-    // menu at all.
-    const listener = (event: KeyboardEvent) => {
-      const command = commandForKey(event, isMac)
-      if (!command) return
-      event.preventDefault()
-      runCommand(command)
-    }
-    window.addEventListener("keydown", listener)
-    return () => {
-      unsubscribe()
-      window.removeEventListener("keydown", listener)
-    }
-    // The dialog states are read by the guard above, so they belong here rather
-    // than relying on workspace being a fresh object every render to keep the
-    // closure current.
-  }, [
-    activeDocument, toggleEditorMode, workspace,
-    createOpen, createFolderOpen, renamingEntry, movingEntry, iconEntry, trashTarget.target,
-  ])
+  useAppCommands({
+    resolvingUnsaved: workspace.resolvingUnsaved,
+    modals: {
+      creatingDocument: createOpen,
+      creatingFolder: createFolderOpen,
+      renaming: renamingEntry,
+      moving: movingEntry,
+      settingIcon: iconEntry,
+      trashing: trashTarget.target,
+      unsavedPrompt: workspace.unsavedAction,
+      choosingComparison: comparison.picking,
+    },
+    onNewDocument: () => setCreateOpen(true),
+    onNewFolder: () => setCreateFolderOpen(true),
+    onOpenFolder: () => void workspace.openWorkspace(),
+    onSave: () => { if (activeDocument) void workspace.saveDocument(activeDocument.path) },
+    onDuplicate: () => { if (activeDocument) void workspace.duplicateDocument(activeDocument.path) },
+    onCloseTab: () => { if (activeDocument) workspace.closeDocument(activeDocument.path) },
+    onToggleSidebar: () => setSidebarOpen((current) => !current),
+    onToggleSource: () => void toggleEditorMode(),
+  })
 
   if (!workspace.snapshot) {
     return <EmptyWorkspace busy={workspace.busy} error={workspace.error} recentName={workspace.recentWorkspaceName} onOpen={workspace.openWorkspace} onRetryRecent={workspace.retryRecentWorkspace} />
@@ -264,7 +211,13 @@ export function App() {
               history and line separator must not reach another - and a rename is
               not a different document. Keyed on the path it was: the reader was
               thrown from line 143 to line 1, undo history with it. */}
-          {activeDocument ? (
+          {comparison.comparison ? (
+            <DocumentComparison
+              left={comparison.comparison.left}
+              right={comparison.comparison.right}
+              onClose={comparison.stopComparing}
+            />
+          ) : activeDocument ? (
             <MarkdownEditor
               key={documentSession ?? activeDocument.path}
               documentSession={documentSession}
@@ -285,10 +238,20 @@ export function App() {
               mode={editorMode.mode}
               saveState={workspace.saveStateForPath(activeDocument.path)}
               onToggleMode={toggleEditorMode}
+              comparable={comparison.candidates.length > 0}
+              onCompare={comparison.openPicker}
             />
           )}
         </section>
       </div>
+
+      <ComparisonDialog
+        open={comparison.picking}
+        activeLabel={comparison.activeLabel}
+        candidates={comparison.candidates}
+        onOpenChange={comparison.setPicking}
+        onCompare={comparison.compareWith}
+      />
 
       <WorkspaceDialogs
         snapshot={workspace.snapshot}

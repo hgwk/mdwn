@@ -1,3 +1,5 @@
+import { tags } from "@lezer/highlight"
+import { HighlightStyle } from "@codemirror/language"
 import { EditorView } from "@codemirror/view"
 
 export const sourceTheme = EditorView.theme({
@@ -52,3 +54,17 @@ export const sourceTheme = EditorView.theme({
   ".cm-searchMatch": { backgroundColor: "color-mix(in oklch, var(--foreground) 14%, transparent)", outline: "none" },
   ".cm-searchMatch-selected": { backgroundColor: "color-mix(in oklch, var(--foreground) 28%, transparent)" },
 })
+
+/** CodeMirror's stock palette is full of blues and purples. The workspace is
+    monotone, so Markdown punctuation recedes and only links carry weight. */
+export const inkHighlightStyle = HighlightStyle.define([
+  { tag: tags.processingInstruction, color: "color-mix(in oklch, var(--muted-foreground) 72%, transparent)" },
+  { tag: tags.contentSeparator, color: "var(--muted-foreground)" },
+  { tag: tags.meta, color: "var(--muted-foreground)" },
+  { tag: tags.url, color: "var(--muted-foreground)" },
+  { tag: tags.link, color: "var(--foreground)", textDecoration: "underline", textUnderlineOffset: "3px" },
+  { tag: tags.heading, fontWeight: "650" },
+  { tag: tags.strong, fontWeight: "650" },
+  { tag: tags.emphasis, fontStyle: "italic" },
+  { tag: tags.strikethrough, textDecoration: "line-through" },
+])
