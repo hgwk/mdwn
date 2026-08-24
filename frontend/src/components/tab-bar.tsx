@@ -97,10 +97,23 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
   // leave the reader in the editor, which is why it asked for the document.
   const restoreFocus = useRef(false)
 
+  // A selection can also change without a key press - duplicating a document
+  // opens the copy - and focus stayed on the tab it was on, which no longer
+  // carries the tab stop. Tab left the strip, and an arrow stepped from a tab the
+  // reader was no longer looking at, switching the document away from the one
+  // they had just made. Followed only when focus is already on one of these tabs,
+  // so opening from the tree still leaves the reader in the editor.
+  const focusIsOnAnotherTab = () => {
+    const focused = window.document.activeElement
+    if (!(focused instanceof HTMLButtonElement) || focused === activeTab.current) return false
+    return [...tabs.current.values()].includes(focused)
+  }
+
   useEffect(() => {
+    const follow = focusIsOnAnotherTab()
     const frame = requestAnimationFrame(() => {
       activeTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
-      if (restoreFocus.current) {
+      if (restoreFocus.current || follow) {
         restoreFocus.current = false
         activeTab.current?.focus()
       }

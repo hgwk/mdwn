@@ -181,6 +181,49 @@ describe("TabBar", () => {
       mount, so focus left the tablist and every press after the first went to
       the editor instead. Reproduced in the running app - three ArrowRights, one
       tab moved. The tab strip has to take its focus back once layout settles. */
+  /** Duplicating from the tab strip opens the copy and makes it the active tab, and
+      focus stayed on the tab it was on - now tabIndex -1, so Tab left the strip and
+      ArrowRight stepped from a tab the reader was no longer looking at, switching
+      the document away from the copy they had just made. Measured in the running
+      app: selected "anchor copy", focus on "anchor", ArrowRight landed on
+      "unclosed". */
+  it("follows a selection that changes under the focused tab", () => {
+    const frames = installAnimationFrameMock()
+    installScrollMock()
+    const view = render(
+      <TabBar documents={documents.slice(0, 3)} activePath="/w/alpha.md" onActivate={() => {}} onClose={() => {}} />,
+    )
+    screen.getAllByRole("tab")[0].focus()
+
+    view.rerender(
+      <TabBar documents={documents.slice(0, 3)} activePath="/w/charlie.md" onActivate={() => {}} onClose={() => {}} />,
+    )
+    frames.request.mock.calls.forEach((_call, index) => frames.run(index + 1))
+
+    expect(document.activeElement).toBe(screen.getAllByRole("tab")[2])
+  })
+
+  // Opening a document from the tree should leave the reader in the editor, which
+  // is why they asked for it. Only focus already in the strip is followed.
+  it("leaves focus alone when it is not on a tab", () => {
+    const frames = installAnimationFrameMock()
+    installScrollMock()
+    const elsewhere = document.createElement("button")
+    document.body.appendChild(elsewhere)
+    const view = render(
+      <TabBar documents={documents.slice(0, 3)} activePath="/w/alpha.md" onActivate={() => {}} onClose={() => {}} />,
+    )
+    elsewhere.focus()
+
+    view.rerender(
+      <TabBar documents={documents.slice(0, 3)} activePath="/w/charlie.md" onActivate={() => {}} onClose={() => {}} />,
+    )
+    frames.request.mock.calls.forEach((_call, index) => frames.run(index + 1))
+
+    expect(document.activeElement).toBe(elsewhere)
+    elsewhere.remove()
+  })
+
   it("keeps focus on the tab it moved to, even when something else takes it first", () => {
     const frames = installAnimationFrameMock()
     installScrollMock()
