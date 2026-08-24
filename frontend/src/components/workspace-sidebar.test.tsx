@@ -20,6 +20,15 @@ const tree: WorkspaceEntry[] = [
 
 const snapshot = { name: "ws", path: "/w", tree, identity: "workspace-id" } as WorkspaceSnapshot
 
+/** The sidebar's footer sits inside the sidebar's own <aside>, and a <footer>
+    with a sectioning ancestor has no contentinfo role in a browser - only
+    testing-library resolves it as one, so getByRole("contentinfo") passed here
+    for a reason the app does not share. Read in the running app: the element is
+    there and the role is not. These tests read the element. */
+function summary(container: HTMLElement) {
+  return container.querySelector("footer")?.textContent ?? ""
+}
+
 function show(handlers: Partial<Parameters<typeof WorkspaceSidebar>[0]> = {}) {
   const props = {
     snapshot,
@@ -103,11 +112,10 @@ describe("the workspace sidebar", () => {
 
   it("names the workspace beside the count and opens another from there", () => {
     const onOpenWorkspace = vi.fn()
-    show({ onOpenWorkspace })
+    const view = show({ onOpenWorkspace })
 
-    const footer = screen.getByRole("contentinfo")
-    expect(footer.textContent).toContain("ws")
-    expect(footer.textContent).toContain("2 documents")
+    expect(summary(view.container)).toContain("ws")
+    expect(summary(view.container)).toContain("2 documents")
 
     fireEvent.click(screen.getByRole("button", { name: "Open a different folder" }))
     expect(onOpenWorkspace).toHaveBeenCalledTimes(1)
@@ -154,15 +162,15 @@ describe("the workspace sidebar", () => {
     [2, "2 symbolic links skipped"],
     [1, "1 symbolic link skipped"],
   ])("accounts for %i links the scan passed over", (skippedLinks, expected) => {
-    show({ snapshot: { ...snapshot, skippedLinks } as unknown as WorkspaceSnapshot })
+    const view = show({ snapshot: { ...snapshot, skippedLinks } as unknown as WorkspaceSnapshot })
 
-    expect(screen.getByRole("contentinfo").textContent).toContain(expected)
+    expect(summary(view.container)).toContain(expected)
   })
 
   it("says nothing about links when the scan passed none over", () => {
-    show()
+    const view = show()
 
-    expect(screen.getByRole("contentinfo").textContent).not.toMatch(/skipped/i)
+    expect(summary(view.container)).not.toMatch(/skipped/i)
   })
 
   // The empty tree is still where a drop lands, so the message goes beside it
