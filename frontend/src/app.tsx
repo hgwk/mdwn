@@ -31,6 +31,7 @@ import { useSidebarWidth } from "@/hooks/use-sidebar-width"
 import { useWorkspace } from "@/hooks/use-workspace"
 import { useTrashSupport } from "@/hooks/use-trash-support"
 import { isMac, trafficLightInset } from "@/lib/platform"
+import { aModalIsOpen } from "@/lib/modal-state"
 import { commandForKey } from "@/lib/shortcuts"
 
 export function App() {
@@ -94,6 +95,20 @@ export function App() {
   useEffect(() => {
     const runCommand = (command: string) => {
       if (workspace.resolvingUnsaved) return
+      // A sheet owns the key window's commands. Without this, Cmd+W closed the
+      // document behind an open dialog - the dialog stayed and the tab went, and
+      // Cmd+W is what a Mac reader presses to dismiss a dialog. Guarded here
+      // rather than in the listener so the native menu's accelerators, which
+      // arrive as mdwn:command, stand down with it.
+      if (aModalIsOpen({
+        creatingDocument: createOpen,
+        creatingFolder: createFolderOpen,
+        renaming: renamingEntry,
+        moving: movingEntry,
+        settingIcon: iconEntry,
+        trashing: trashTarget.target,
+        unsavedPrompt: workspace.unsavedAction,
+      })) return
       switch (command) {
         case "new-document":
           setCreateOpen(true)
@@ -147,7 +162,13 @@ export function App() {
       unsubscribe()
       window.removeEventListener("keydown", listener)
     }
-  }, [activeDocument, toggleEditorMode, workspace])
+    // The dialog states are read by the guard above, so they belong here rather
+    // than relying on workspace being a fresh object every render to keep the
+    // closure current.
+  }, [
+    activeDocument, toggleEditorMode, workspace,
+    createOpen, createFolderOpen, renamingEntry, movingEntry, iconEntry, trashTarget.target,
+  ])
 
   if (!workspace.snapshot) {
     return <EmptyWorkspace busy={workspace.busy} error={workspace.error} recentName={workspace.recentWorkspaceName} onOpen={workspace.openWorkspace} onRetryRecent={workspace.retryRecentWorkspace} />
