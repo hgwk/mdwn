@@ -91,7 +91,12 @@ export function TreeRowName({
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
     />
-    {refusal && <span id={refusalId} role="alert" className="sr-only">{refusal}</span>}
+    {/* No role: the workspace alert strip carries the same sentence and this row
+        is not inside a modal, so the strip is in front of the reader and does the
+        announcing. Both being alerts meant a screen reader said the refusal and
+        then said it again. This element is what the field points at, so a reader
+        who moves away and comes back can still read the reason. */}
+    {refusal && <span id={refusalId} className="sr-only">{refusal}</span>}
     </>
   )
 }
