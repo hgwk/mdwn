@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react"
 
 import { BrowserOpenURL } from "../../wailsjs/runtime/runtime"
 import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
+import { recallPreviewPosition, rememberPreviewPosition } from "@/lib/preview-position"
 import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
 import type { EditorMode } from "@/hooks/use-editor-mode"
 import { cn } from "@/lib/utils"
@@ -52,7 +53,7 @@ export function MarkdownEditor({ documentSession, onEdit, content, onChange, mod
       </div>
     )
   }
-  return <FormattedMarkdownPreview content={content} onEdit={onEdit} />
+  return <FormattedMarkdownPreview content={content} onEdit={onEdit} documentSession={documentSession} />
 }
 
 /** A WebView follows an anchor in place, so a link inside a document used to
@@ -108,12 +109,58 @@ function openPreviewLinkFromMiddleClick(event: React.MouseEvent<HTMLDivElement>)
  * when serializing, while CodeMirror keeps the literal file bytes. Editing is
  * therefore confined to source mode and this component only mirrors content.
  */
-function FormattedMarkdownPreview({ content, onEdit }: Pick<MarkdownEditorProps, "content" | "onEdit">) {
+function FormattedMarkdownPreview(
+  { content, onEdit, documentSession }: Pick<MarkdownEditorProps, "content" | "onEdit" | "documentSession">,
+) {
   const host = useRef<HTMLDivElement>(null)
   const previewRef = useRef<MarkdownPreview | null>(null)
   const latestContentRef = useRef(content)
   latestContentRef.current = content
   const [state, setState] = useState<"preparing" | "ready" | "failed">("preparing")
+
+  // The source pane remembers where the reader was and this did not: measured in
+  // the running app on a three hundred paragraph document, the source came back
+  // at scrollTop 4020 every time and this came back at 0, eleven thousand pixels
+  // above where they had got to. A block rather than a pixel, for the reason
+  // written in editor-position.ts: the pane may have been resized between the two
+  // visits, and then the same pixel is a different place.
+  const blocks = () => [...(host.current?.querySelectorAll<HTMLElement>(".ProseMirror > *") ?? [])]
+
+  const recordPlace = () => {
+    const pane = host.current
+    // No session means nothing to key a place on - a preview rendered outside a
+    // tab, as the tests do - so there is nothing to remember either.
+    if (!pane || state !== "ready" || documentSession === undefined) return
+    const found = blocks()
+    if (!found.length) return
+    const top = pane.getBoundingClientRect().top
+    const first = found.findIndex((block) => block.getBoundingClientRect().bottom > top)
+    rememberPreviewPosition(documentSession, {
+      blockIndex: first < 0 ? found.length - 1 : first,
+      blockCount: found.length,
+    })
+  }
+
+  const restorePlace = () => {
+    if (documentSession === undefined) return
+    const found = blocks()
+    const index = recallPreviewPosition(documentSession, found.length)
+    if (index === null) return
+    found[index]?.scrollIntoView({ block: "start" })
+  }
+
+  // Not in the build, where setState("ready") has only been asked for: the pane
+  // is h-0 until that lands, so scrolling it then moves nothing. Once ready is
+  // committed the pane has its height, and a frame after that it has been laid
+  // out.
+  useEffect(() => {
+    if (state !== "ready") return
+    const frame = requestAnimationFrame(restorePlace)
+    return () => cancelAnimationFrame(frame)
+    // Restoring belongs to the moment this preview became ready, which happens
+    // once per built instance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state])
 
   useEffect(() => {
     if (!host.current) return
@@ -237,6 +284,7 @@ function FormattedMarkdownPreview({ content, onEdit }: Pick<MarkdownEditorProps,
         aria-hidden={state === "preparing" ? true : undefined}
         inert={state === "preparing" ? true : undefined}
         className={cn("milkdown-editor min-h-0 overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring/50", state === "ready" ? "flex-1" : "h-0 overflow-hidden")}
+        onScroll={recordPlace}
         onClick={openPreviewLink}
         onAuxClick={openPreviewLinkFromMiddleClick}
         // A double-click on a link would both follow it and start editing, so the
