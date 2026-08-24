@@ -3,7 +3,7 @@ import { markdown } from "@codemirror/lang-markdown"
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
 import { searchKeymap } from "@codemirror/search"
 import { Compartment, EditorState, type StateEffect } from "@codemirror/state"
-import { EditorView, keymap } from "@codemirror/view"
+import { EditorView, highlightSpecialChars, keymap } from "@codemirror/view"
 import { GFM } from "@lezer/markdown"
 import { tags } from "@lezer/highlight"
 import { useEffect, useId, useRef } from "react"
@@ -75,6 +75,14 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
           // is open: closeSearchPanel declines when there is no panel, and the
           // next binding runs.
           keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab, { key: "Escape", run: leaveEditor }]),
+          // A file written on two platforms holds both endings: the dominant one
+          // is the separator and the other stays a character inside a line, which
+          // keeps the bytes the reader's. The browser draws that newline as an
+          // ordinary space, so it was a byte nobody could see in a document whose
+          // promise is that every byte stays as typed - and selecting across it
+          // dropped it. Zero-width spaces and a stray BOM come out of hiding with
+          // it, which a Markdown writer wants to see for the same reason.
+          highlightSpecialChars(),
           searchPhrases(),
           EditorState.tabSize.of(2),
           lineSeparator.current.of(EditorState.lineSeparator.of(lineSeparatorOf(content))),
