@@ -15,6 +15,11 @@ type Snapshot struct {
 	Path     string  `json:"path"`
 	Tree     []Entry `json:"tree"`
 	Identity string  `json:"identity,omitempty"`
+	// SkippedLinks counts the symbolic links the scan passed over anywhere in
+	// this workspace. They are deliberately neither displayed nor followed, and
+	// without a count nothing could tell the reader that a file they can see in
+	// Finder is missing here on purpose.
+	SkippedLinks int `json:"skippedLinks,omitempty"`
 }
 
 type OpenedWorkspace struct {

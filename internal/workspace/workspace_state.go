@@ -86,7 +86,7 @@ func (s *Service) snapshot() (Snapshot, error) {
 		return Snapshot{}, workspaceRefusal(err, s.root)
 	}
 	defer directory.Close()
-	tree, scanErr := scanStableWorkspace(
+	tree, skippedLinks, scanErr := scanStableWorkspace(
 		s.root, s.rootReal, s.rootInfo, s.rootIdentity, directory,
 	)
 	if err := s.validateWorkspaceRoot(); err != nil {
@@ -95,7 +95,10 @@ func (s *Service) snapshot() (Snapshot, error) {
 	if scanErr != nil {
 		return Snapshot{}, workspaceScanRefusal(scanErr, s.root)
 	}
-	snapshot := Snapshot{Name: filepath.Base(s.root), Path: s.root, Tree: tree, Identity: s.rootIdentity}
+	snapshot := Snapshot{
+		Name: filepath.Base(s.root), Path: s.root, Tree: tree,
+		Identity: s.rootIdentity, SkippedLinks: skippedLinks,
+	}
 	s.rememberSnapshot(snapshot)
 	return snapshot, nil
 }

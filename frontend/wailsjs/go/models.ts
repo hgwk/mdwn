@@ -47,6 +47,7 @@ export namespace workspace {
 	    path: string;
 	    tree: Entry[];
 	    identity?: string;
+	    skippedLinks?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Snapshot(source);
@@ -58,6 +59,7 @@ export namespace workspace {
 	        this.path = source["path"];
 	        this.tree = this.convertValues(source["tree"], Entry);
 	        this.identity = source["identity"];
+	        this.skippedLinks = source["skippedLinks"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -33,7 +33,8 @@ func TestStableRootHandleCannotScanAReplacementPath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tree, err := scanStableDirectory(root, ".", directory)
+	skipped := 0
+	tree, err := scanStableDirectory(root, ".", directory, &skipped)
 	if err != nil {
 		t.Fatal(err)
 	}

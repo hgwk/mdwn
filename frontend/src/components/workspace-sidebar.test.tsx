@@ -143,8 +143,26 @@ describe("the workspace sidebar", () => {
   it("says why the Documents section is empty", () => {
     show({ snapshot: { ...snapshot, tree: [] } as unknown as WorkspaceSnapshot })
 
-    const message = screen.getByText(/\.md or \.markdown/i)
-    expect(message.textContent).toContain("does not follow symbolic links")
+    expect(screen.getByText(/no \.md or \.markdown documents here/i)).toBeTruthy()
+  })
+
+  /** The scan passes symbolic links over on purpose and now says how many, so the
+      footer that already counts documents accounts for them in the same breath.
+      A sentence that mentioned links unconditionally told that to everyone,
+      including the readers who have none. */
+  it.each([
+    [2, "2 symbolic links skipped"],
+    [1, "1 symbolic link skipped"],
+  ])("accounts for %i links the scan passed over", (skippedLinks, expected) => {
+    show({ snapshot: { ...snapshot, skippedLinks } as unknown as WorkspaceSnapshot })
+
+    expect(screen.getByRole("contentinfo").textContent).toContain(expected)
+  })
+
+  it("says nothing about links when the scan passed none over", () => {
+    show()
+
+    expect(screen.getByRole("contentinfo").textContent).not.toMatch(/skipped/i)
   })
 
   // The empty tree is still where a drop lands, so the message goes beside it
@@ -162,12 +180,6 @@ describe("the workspace sidebar", () => {
     })
 
     expect(onMove).toHaveBeenCalledWith("/elsewhere/readme.md", "/w", "readme-id", "workspace-id")
-  })
-
-  it("says nothing of the sort once there is something to list", () => {
-    show()
-
-    expect(screen.queryByText(/does not follow symbolic links/i)).toBeNull()
   })
 
   it("says which colour is already assigned", async () => {

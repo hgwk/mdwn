@@ -13,10 +13,21 @@ var errScanChanged = errors.New("workspace changed while it was being scanned")
 func scanStableWorkspace(
 	root, realRoot string, expectedInfo os.FileInfo, expectedIdentity string,
 	initial *saveDirectory,
-) ([]Entry, error) {
-	return scanStableWorkspaceWith(
-		root, realRoot, expectedInfo, expectedIdentity, initial, scanStableDirectory,
+) ([]Entry, int, error) {
+	skipped := 0
+	tree, err := scanStableWorkspaceWith(
+		root, realRoot, expectedInfo, expectedIdentity, initial,
+		func(scanRoot, relative string, directory *saveDirectory) ([]Entry, error) {
+			// Only ever called for the top of an attempt; the recursion below
+			// happens inside scanStableDirectory. A retry rescans everything, so
+			// this is where the tally starts over rather than doubling.
+			if relative == "." {
+				skipped = 0
+			}
+			return scanStableDirectory(scanRoot, relative, directory, &skipped)
+		},
 	)
+	return tree, skipped, err
 }
 
 func scanStableWorkspaceWith(
@@ -55,7 +66,9 @@ func scanStableWorkspaceWith(
 	return nil, fmt.Errorf("workspace changed repeatedly while refreshing: %w", errScanChanged)
 }
 
-func scanStableDirectory(root, relative string, directory *saveDirectory) ([]Entry, error) {
+func scanStableDirectory(
+	root, relative string, directory *saveDirectory, skipped *int,
+) ([]Entry, error) {
 	items, err := directory.file.ReadDir(-1)
 	if err != nil {
 		return nil, err
@@ -66,6 +79,7 @@ func scanStableDirectory(root, relative string, directory *saveDirectory) ([]Ent
 			continue
 		}
 		if unsupportedScanType(item.Type()) {
+			*skipped++
 			continue
 		}
 		inspected, inspectErr := inspectEntryIdentity(directory, item.Name())
@@ -75,6 +89,7 @@ func scanStableDirectory(root, relative string, directory *saveDirectory) ([]Ent
 				return nil, errScanChanged
 			}
 			if errors.Is(inspectErr, errSymbolicLinksUnsupported) {
+				*skipped++
 				continue
 			}
 			if !errors.Is(inspectErr, os.ErrPermission) && !isTransientIdentityError(inspectErr) {
@@ -105,7 +120,7 @@ func scanStableDirectory(root, relative string, directory *saveDirectory) ([]Ent
 				if validChild {
 					entry.Label = finderLabelFromFile(child.file)
 					var childErr error
-					entry.Children, childErr = scanStableDirectory(root, entryRelative, child)
+					entry.Children, childErr = scanStableDirectory(root, entryRelative, child, skipped)
 					if childErr != nil && !errors.Is(childErr, os.ErrPermission) {
 						_ = child.Close()
 						return nil, childErr
