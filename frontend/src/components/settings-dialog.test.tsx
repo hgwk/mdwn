@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { SettingsDialog } from "@/components/settings-dialog"
+import { toggleVariants } from "@/components/ui/toggle"
 
 function show(overrides: Partial<Parameters<typeof SettingsDialog>[0]> = {}) {
   const props = {
@@ -83,4 +84,26 @@ describe("the settings page", () => {
     expect(screen.getByText(/Symbolic links are neither shown nor followed/)).toBeTruthy()
     expect(screen.getByText(/larger than 64 MB/)).toBeTruthy()
   })
+})
+
+/** The rows are a toggle group wearing radio semantics, and the group brings its
+    own aria-pressed along. A radio is checked or not; pressed is what a
+    formatting toolbar's buttons are, and an element claiming both leaves a
+    reader who cannot see the outline to reconcile two answers to one question. */
+it("still shows the chosen one once pressed is gone", () => {
+  show({ themeMode: "dark" })
+  const dark = screen.getAllByRole("radio").find((r) => r.textContent === "Dark")!
+
+  // The attribute Base UI marks the chosen item with, and the rule that paints it.
+  expect(dark.hasAttribute("data-pressed")).toBe(true)
+  expect(toggleVariants()).toContain("data-pressed:bg-muted")
+})
+
+it("says checked without also saying pressed", () => {
+  show({ themeMode: "dark", comfort: "soft", editorMode: "formatted" })
+
+  for (const radio of screen.getAllByRole("radio")) {
+    expect(radio.getAttribute("aria-checked")).toBeTruthy()
+    expect(radio.hasAttribute("aria-pressed")).toBe(false)
+  }
 })

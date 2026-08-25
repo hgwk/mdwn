@@ -50,6 +50,7 @@ export function SettingsChoice<T extends string>(
             value={option.value}
             role="radio"
             aria-checked={value === option.value}
+            aria-pressed={undefined}
             className="flex-col items-start gap-0 px-3 py-1.5 text-xs"
           >
             <span>{option.label}</span>
