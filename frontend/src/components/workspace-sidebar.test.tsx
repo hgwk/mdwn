@@ -227,4 +227,21 @@ describe("the workspace sidebar", () => {
 
     expect(screen.getByRole("complementary", { name: "Workspace" })).toBeTruthy()
   })
+
+  /** Measured in the running app with the sidebar dragged to its narrowest, 196px:
+      the counts refused to shrink or wrap, so they ran to 212px - sixteen past the
+      sidebar's edge and straight across the theme toggle sitting at 159 to 187 -
+      and were cut off with no ellipsis to say so, while the folder name beside
+      them was squeezed to nothing. Neither may leave the footer. */
+  it("keeps the counts inside the footer when the sidebar is at its narrowest", () => {
+    show()
+
+    const counts = screen.getByText(/documents/, { selector: "span" })
+    expect(counts.className).toContain("truncate")
+    expect(counts.className).toContain("min-w-0")
+    expect(counts.className).not.toContain("shrink-0")
+    expect(counts.className).not.toContain("whitespace-nowrap")
+    // Faster than the folder name beside it, so the name is what survives.
+    expect(counts.className).toContain("shrink-[4]")
+  })
 })

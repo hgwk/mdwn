@@ -136,7 +136,16 @@ export function WorkspaceSidebar({
             </TooltipTrigger>
             <TooltipContent side="top">Open a different folder</TooltipContent>
           </Tooltip>
-          <span className="shrink-0 whitespace-nowrap text-muted-foreground">
+          {/* Allowed to give way. It used to refuse to shrink or wrap at all,
+              which at the narrowest sidebar - 196px - ran it sixteen pixels past
+              the edge and straight across the theme toggle, cut off with no
+              ellipsis to say so. Protecting it that way is what pushed it out:
+              the block holding it could not shrink either, so it had nowhere to
+              go but over the control beside it. Both parts of the line shorten
+              now, and say so with an ellipsis - the counts faster, so the folder
+              name stays readable. The name is the part that says where you are,
+              and this line is the only place in the window that carries it. */}
+          <span className="min-w-0 shrink-[4] truncate text-muted-foreground">
             · {total} {total === 1 ? "document" : "documents"}
             {/* The scan passes symbolic links over on purpose - neither displayed
                 nor followed - and said nothing about it, so a note a reader can
