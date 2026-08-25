@@ -1,0 +1,153 @@
+import { useEffect, useRef } from "react"
+import { XIcon } from "lucide-react"
+
+import { PaneResizeHandle } from "@/components/pane-resize-handle"
+import { SettingsChoice } from "@/components/settings-choice"
+import { Button } from "@/components/ui/button"
+import { usePaneWidth } from "@/hooks/use-pane-width"
+import type { EditorMode } from "@/hooks/use-editor-mode"
+import type { Comfort, ThemeMode } from "@/lib/theme"
+
+interface SettingsPanelProps {
+  onClose: () => void
+  themeMode: ThemeMode
+  onThemeMode: (mode: ThemeMode) => void
+  comfort: Comfort
+  onComfort: (comfort: Comfort) => void
+  editorMode: EditorMode
+  onEditorMode: (mode: EditorMode) => void
+}
+
+const widthRange = { minimum: 232, maximum: 420 } as const
+
+/**
+ * The three things MDWN remembers about how it looks, and the three it will not
+ * do, in a panel beside the document rather than a dialog over it.
+ *
+ * Every setting here changes how text looks, and a dialog covers the one thing
+ * the reader is judging the change by. Against the edge of the window the
+ * document stays in view, so picking a contrast is a matter of looking at the
+ * page rather than of choosing and then finding out.
+ *
+ * Not a dialog also means it takes no commands away: with the settings up, every
+ * shortcut still means what it means. That is why it is not listed among the
+ * things `aModalIsOpen` counts.
+ *
+ * It yields when there is not room for it rather than holding its width: at the
+ * smallest window MDWN allows and a sidebar dragged to its widest, the two panes
+ * asked for 840px of 760 and this one ran off the edge with its close button,
+ * leaving a reader with a mouse no way out of a panel they could only half see.
+ * The floor it stops at is below what the widest sidebar can leave it, so it can
+ * always be read whole.
+ *
+ * Kept apart from the theme rather than folded into that list, because the
+ * strongest finding on reading comfort is that a screen should sit near the
+ * brightness of the room, which following the system already does. One list would
+ * make the reader choose between softer and matching the room.
+ */
+export function SettingsPanel(props: SettingsPanelProps) {
+  const pane = usePaneWidth({
+    storageKey: "mdwn.settings-width",
+    range: widthRange,
+    defaultWidth: 288,
+    edge: "end",
+  })
+  const panel = useRef<HTMLElement>(null)
+
+  // Opened from the menu bar, so the reader's focus is wherever they left it and
+  // the only way in would otherwise be to tab past the whole tree. Handed back on
+  // the way out, because a panel that closes and leaves the focus nowhere puts
+  // the reader at the top of the window.
+  useEffect(() => {
+    const returnTo = document.activeElement
+    panel.current?.focus()
+    return () => {
+      if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus()
+    }
+  }, [])
+
+  return (
+    <aside
+      ref={panel}
+      aria-label="Settings"
+      tabIndex={-1}
+      style={{ width: pane.width }}
+      className="mdwn-settings relative flex min-w-[232px] flex-col border-s bg-sidebar font-sans text-sidebar-foreground outline-none"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return
+        event.stopPropagation()
+        props.onClose()
+      }}
+    >
+      <header className="flex items-center justify-between gap-2 border-b px-3 py-2">
+        <h2 className="text-xs font-medium">Settings</h2>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Close settings"
+          onClick={props.onClose}
+        >
+          <XIcon />
+        </Button>
+      </header>
+
+      <div className="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto px-3 py-4">
+        <p className="text-[11px] leading-5 text-muted-foreground">
+          What MDWN remembers between sessions. Every shortcut it answers is on the menu bar, beside the command it runs.
+        </p>
+
+        <SettingsChoice
+          label="Theme"
+          hint="Following the system keeps the window near the brightness of the room, which is the largest thing you can do for reading comfort."
+          value={props.themeMode}
+          onChange={props.onThemeMode}
+          options={[
+            { value: "system", label: "Follow the system" },
+            { value: "light", label: "Light" },
+            { value: "dark", label: "Dark" },
+          ]}
+        />
+        <SettingsChoice
+          label="Contrast"
+          hint="Softer eases the glare of text against its background, on either theme. Both settings stay well inside what is legible."
+          value={props.comfort}
+          onChange={props.onComfort}
+          options={[
+            { value: "normal", label: "Normal", detail: "16.4:1 light · 14.2:1 dark" },
+            { value: "soft", label: "Softer", detail: "12.6:1 light · 10.6:1 dark" },
+          ]}
+        />
+        <SettingsChoice
+          label="Documents open in"
+          hint="The footer switches the document in front of you; this is where the next one starts."
+          value={props.editorMode}
+          onChange={props.onEditorMode}
+          options={[
+            { value: "source", label: "Markdown source" },
+            { value: "formatted", label: "Formatted preview" },
+          ]}
+        />
+
+        {/* Said once, here, rather than only when a reader runs into it. */}
+        <section className="grid gap-2">
+          <h3 className="text-xs font-medium">What MDWN leaves alone</h3>
+          <ul className="grid gap-1 text-[11px] leading-5 text-muted-foreground">
+            <li>Symbolic links are neither shown nor followed. The footer counts the ones it passed over.</li>
+            <li>A document larger than 64 MB is not opened, and the formatted view stops at 512 KB.</li>
+            <li>Files that are not UTF-8 text are refused rather than rewritten.</li>
+          </ul>
+        </section>
+      </div>
+
+      <PaneResizeHandle
+        label="Resize settings"
+        edge="end"
+        width={pane.width}
+        range={widthRange}
+        onPointerDown={pane.beginResize}
+        onResizeBy={pane.adjust}
+      />
+    </aside>
+  )
+}

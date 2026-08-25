@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import { SettingsPanel } from "@/components/settings-panel"
+import { toggleVariants } from "@/components/ui/toggle"
+
+function show(overrides: Partial<Parameters<typeof SettingsPanel>[0]> = {}) {
+  const props = {
+    onClose: () => {},
+    themeMode: "system" as const,
+    onThemeMode: () => {},
+    comfort: "normal" as const,
+    onComfort: () => {},
+    editorMode: "source" as const,
+    onEditorMode: () => {},
+    ...overrides,
+  }
+  return render(<SettingsPanel {...props} />)
+}
+
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
+
+/** Beside the document rather than over it. Every setting here changes how text
+    looks, and a dialog covers the one thing the reader is judging the change by. */
+describe("the settings panel", () => {
+  it("offers each remembered choice as a named group", () => {
+    show()
+
+    for (const name of ["Theme", "Contrast", "Documents open in"]) {
+      expect(screen.getByRole("radiogroup", { name })).toBeTruthy()
+    }
+  })
+
+  it("shows which one is on", () => {
+    show({ themeMode: "dark", comfort: "soft", editorMode: "formatted" })
+
+    for (const name of [/^Dark/, /^Softer/, /^Formatted preview/]) {
+      expect(screen.getByRole("radio", { name, checked: true })).toBeTruthy()
+    }
+  })
+
+  it.each([
+    ["Theme", /^Light$/, "onThemeMode", "light"],
+    ["Contrast", /^Softer/, "onComfort", "soft"],
+    ["Documents open in", /^Formatted preview$/, "onEditorMode", "formatted"],
+  ])("hands back the %s the reader chose", (_group, label, handler, value) => {
+    const spy = vi.fn()
+    show({ [handler]: spy })
+
+    fireEvent.click(screen.getByRole("radio", { name: label }))
+
+    expect(spy).toHaveBeenCalledWith(value)
+  })
+
+  /** Following the system keeps the window near the brightness of the room,
+      which is the largest single thing a reader can do for comfort. */
+  it("says what following the system is for", () => {
+    show()
+
+    expect(screen.getByText(/brightness of the room/i)).toBeTruthy()
+  })
+
+  it("points at the menu bar rather than repeating it", () => {
+    show()
+
+    expect(screen.getByText(/Every shortcut it answers is on the menu bar/)).toBeTruthy()
+    expect(screen.queryByText("Toggle sidebar")).toBeNull()
+  })
+
+  // Said once, here, rather than only when a reader runs into it.
+  it("says what MDWN will not do", () => {
+    show()
+
+    expect(screen.getByText(/Symbolic links are neither shown nor followed/)).toBeTruthy()
+    expect(screen.getByText(/larger than 64 MB/)).toBeTruthy()
+  })
+
+  it("names itself as a region of the window", () => {
+    show()
+
+    expect(screen.getByRole("complementary", { name: "Settings" })).toBeTruthy()
+  })
+
+  /** Not a dialog, so nothing dismisses it for the reader. Both ways out are the
+      ones a Mac reader already reaches for. */
+  it("closes on its button", () => {
+    const onClose = vi.fn()
+    show({ onClose })
+
+    fireEvent.click(screen.getByRole("button", { name: /close settings/i }))
+
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it("closes on Escape from inside it", () => {
+    const onClose = vi.fn()
+    show({ onClose })
+
+    fireEvent.keyDown(screen.getByRole("complementary", { name: "Settings" }), { key: "Escape" })
+
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  /** Opened from the menu bar, so the reader's focus is wherever they left it -
+      in the document, most likely. Without this the only way in is to tab past
+      the whole tree. */
+  it("takes the focus when it opens", () => {
+    show()
+
+    expect(document.activeElement).toBe(screen.getByRole("complementary", { name: "Settings" }))
+  })
+
+  it("gives the focus back to whatever had it when it closes", () => {
+    const outside = document.createElement("button")
+    document.body.append(outside)
+    outside.focus()
+
+    const view = show()
+    expect(document.activeElement).not.toBe(outside)
+    view.unmount()
+
+    expect(document.activeElement).toBe(outside)
+    outside.remove()
+  })
+
+  it("carries its own remembered width, not the sidebar's", () => {
+    localStorage.setItem("mdwn.sidebar-width", "400")
+    show()
+
+    expect(screen.getByRole("complementary", { name: "Settings" }).style.width).not.toBe("400px")
+  })
+
+  /** Measured in the running app: at the smallest window MDWN allows and a
+      sidebar dragged to its widest, the two panes wanted 840px of 760 and the
+      panel ran off the edge - its close button with it, leaving a reader with a
+      mouse no way out of a panel they could only half see. It yields instead,
+      down to a floor it can still be read at: the widest the sidebar can get
+      leaves 340, and the floor is under that. */
+  it("gives way rather than running off the edge of a narrow window", () => {
+    show()
+    const panel = screen.getByRole("complementary", { name: "Settings" })
+
+    expect(panel.className).not.toContain("shrink-0")
+    expect(panel.className).toContain("min-w-[232px]")
+  })
+
+  it("still paints the chosen option from the attribute it carries", () => {
+    show({ themeMode: "dark" })
+    const dark = screen.getAllByRole("radio").find((r) => r.textContent === "Dark")!
+
+    expect(dark.hasAttribute("data-pressed")).toBe(true)
+    expect(toggleVariants()).toContain("data-pressed:bg-muted")
+  })
+})

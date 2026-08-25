@@ -5,7 +5,7 @@ import { ConsumeLaunchPath } from "../wailsjs/go/main/App"
 import { EventsOn, WindowToggleMaximise } from "../wailsjs/runtime/runtime"
 
 import { ComparisonDialog } from "@/components/comparison-dialog"
-import { SettingsDialog } from "@/components/settings-dialog"
+import { SettingsPanel } from "@/components/settings-panel"
 import { DocumentComparison } from "@/components/document-comparison"
 import { DocumentFooter } from "@/components/document-footer"
 import { EmptyDocumentPanel } from "@/components/empty-document-panel"
@@ -108,7 +108,6 @@ export function App() {
       trashing: trashTarget.target,
       unsavedPrompt: workspace.unsavedAction,
       choosingComparison: comparison.picking,
-      viewingSettings: settingsOpen,
     },
     onNewDocument: () => setCreateOpen(true),
     onNewFolder: () => setCreateFolderOpen(true),
@@ -247,18 +246,19 @@ export function App() {
             />
           )}
         </section>
-      </div>
 
-      <SettingsDialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        themeMode={mode}
-        onThemeMode={setThemeMode}
-        comfort={comfort}
-        onComfort={setComfort}
-        editorMode={editorMode.mode}
-        onEditorMode={editorMode.setMode}
-      />
+        {settingsOpen && (
+          <SettingsPanel
+            onClose={() => setSettingsOpen(false)}
+            themeMode={mode}
+            onThemeMode={setThemeMode}
+            comfort={comfort}
+            onComfort={setComfort}
+            editorMode={editorMode.mode}
+            onEditorMode={editorMode.setMode}
+          />
+        )}
+      </div>
 
       <ComparisonDialog
         open={comparison.picking}

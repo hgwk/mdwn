@@ -16,7 +16,6 @@ const noModals = {
   trashing: null,
   unsavedPrompt: null,
   choosingComparison: false,
-  viewingSettings: false,
 }
 
 const handlers = (overrides = {}) => ({
@@ -44,7 +43,7 @@ describe("whether the window is taking commands", () => {
     expect(commandIsAvailable(handlers())).toBe(true)
   })
 
-  it.each(["creatingDocument", "choosingComparison", "viewingSettings"] as const)(
+  it.each(["creatingDocument", "choosingComparison"] as const)(
     "is not, while %s",
     (source) => {
       expect(commandIsAvailable(handlers({ modals: { ...noModals, [source]: true } }))).toBe(false)
@@ -56,7 +55,7 @@ describe("whether the window is taking commands", () => {
   })
 
   it("is reported back, so the guide can say the same thing the guard does", () => {
-    const open = renderHook(() => useAppCommands(handlers({ modals: { ...noModals, viewingSettings: true } })))
+    const open = renderHook(() => useAppCommands(handlers({ modals: { ...noModals, creatingFolder: true } })))
     const clear = renderHook(() => useAppCommands(handlers()))
 
     expect(open.result.current.available).toBe(false)

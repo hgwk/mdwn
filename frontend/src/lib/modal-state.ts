@@ -13,6 +13,11 @@ import type { TrashTarget, WorkspaceEntry } from "@/types"
  * On macOS a sheet owns the key window's commands. This is the one place that
  * decides what counts as such a sheet here, named source by source so a dialog
  * added without being listed shows up as a gap rather than as silence.
+ *
+ * The settings panel is deliberately not among them. It sits beside the document
+ * instead of over it, takes nothing away from the reader's view and so should
+ * take nothing away from their commands either - closing a tab with the settings
+ * up is not the accident that closing one behind a dialog was.
  */
 // Each source is typed as the thing it actually holds rather than unknown,
 // because the first wiring of this passed the whole useTrashTarget hook - an
@@ -27,7 +32,6 @@ export interface ModalSources {
   trashing: TrashTarget | null
   unsavedPrompt: UnsavedAction | null
   choosingComparison: boolean
-  viewingSettings: boolean
 }
 
 export function aModalIsOpen(sources: ModalSources): boolean {

@@ -14,7 +14,6 @@ const nothingOpen: ModalSources = {
   trashing: null,
   unsavedPrompt: null,
   choosingComparison: false,
-  viewingSettings: false,
 }
 
 /** Window shortcuts used to fire past an open dialog - with New document up,
@@ -36,7 +35,6 @@ describe("whether a modal is in front of the reader", () => {
     trashing: { ...nothingOpen, trashing: { entry, identity: "note-id" } as unknown as TrashTarget },
     unsavedPrompt: { ...nothingOpen, unsavedPrompt: { title: "t", description: "d", documentNames: [] } },
     choosingComparison: { ...nothingOpen, choosingComparison: true },
-    viewingSettings: { ...nothingOpen, viewingSettings: true },
   }
 
   // Every source listed has to count on its own - a dialog added to the interface
