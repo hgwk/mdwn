@@ -82,7 +82,7 @@ export function WorkspaceSidebar({
   }, [favoritePaths, snapshot.tree])
 
   return (
-    <aside className="mdwn-sidebar relative flex shrink-0 flex-col border-e bg-sidebar font-sans text-sidebar-foreground" style={{ width }}>
+    <aside aria-label="Workspace" className="mdwn-sidebar relative flex shrink-0 flex-col border-e bg-sidebar font-sans text-sidebar-foreground" style={{ width }}>
       <div className="flex min-h-0 flex-1 flex-col">
         <SectionLabel>Favorites</SectionLabel>
         {favorites.length > 0 ? (

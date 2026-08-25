@@ -48,6 +48,8 @@ export function App() {
   const sidebar = useSidebarWidth()
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // Asking for settings a second time is asking to be back in the panel.
+  const [settingsFocusNonce, setSettingsFocusNonce] = useState(0)
   const {
     createOpen, setCreateOpen, createFolderOpen, setCreateFolderOpen,
     renamingEntry, setRenamingEntry, movingEntry, setMovingEntry, iconEntry, setIconEntry,
@@ -117,7 +119,10 @@ export function App() {
     onCloseTab: () => { if (activeDocument) workspace.closeDocument(activeDocument.path) },
     onToggleSidebar: () => setSidebarOpen((current) => !current),
     onToggleSource: () => void toggleEditorMode(),
-    onOpenSettings: () => setSettingsOpen(true),
+    onOpenSettings: () => {
+      setSettingsOpen(true)
+      setSettingsFocusNonce((count) => count + 1)
+    },
   })
 
   if (!workspace.snapshot) {
@@ -249,6 +254,7 @@ export function App() {
 
         {settingsOpen && (
           <SettingsPanel
+            focusNonce={settingsFocusNonce}
             onClose={() => setSettingsOpen(false)}
             themeMode={mode}
             onThemeMode={setThemeMode}

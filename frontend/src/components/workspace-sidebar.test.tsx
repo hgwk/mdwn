@@ -218,4 +218,13 @@ describe("the workspace sidebar", () => {
       path: "/w/notes", identity: "notes-id",
     }))
   })
+
+  /** There are two complementary regions in the window now that settings has a
+      panel of its own, and a landmark list that reads "complementary" beside
+      "Settings, complementary" leaves the reader to guess which is which. */
+  it("names itself as a region of the window", () => {
+    show()
+
+    expect(screen.getByRole("complementary", { name: "Workspace" })).toBeTruthy()
+  })
 })

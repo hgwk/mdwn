@@ -9,6 +9,10 @@ import type { EditorMode } from "@/hooks/use-editor-mode"
 import type { Comfort, ThemeMode } from "@/lib/theme"
 
 interface SettingsPanelProps {
+  /** Bumped every time the reader asks for settings. The panel takes the focus
+      again when it changes, so Cmd-comma on an already open panel brings them
+      back to it the way it brings a settings window forward on a Mac. */
+  focusNonce: number
   onClose: () => void
   themeMode: ThemeMode
   onThemeMode: (mode: ThemeMode) => void
@@ -54,17 +58,22 @@ export function SettingsPanel(props: SettingsPanelProps) {
   })
   const panel = useRef<HTMLElement>(null)
 
-  // Opened from the menu bar, so the reader's focus is wherever they left it and
-  // the only way in would otherwise be to tab past the whole tree. Handed back on
-  // the way out, because a panel that closes and leaves the focus nowhere puts
-  // the reader at the top of the window.
+  // Handed back on the way out, because a panel that closes and leaves the focus
+  // nowhere puts the reader at the top of the window. Remembered once, on the way
+  // in, so asking for settings again later still returns them to where they were
+  // before any of it.
   useEffect(() => {
     const returnTo = document.activeElement
-    panel.current?.focus()
     return () => {
       if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus()
     }
   }, [])
+
+  // Opened from the menu bar, so the reader's focus is wherever they left it and
+  // the only way in would otherwise be to tab past the whole tree and document.
+  useEffect(() => {
+    panel.current?.focus()
+  }, [props.focusNonce])
 
   return (
     <aside

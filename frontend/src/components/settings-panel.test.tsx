@@ -7,6 +7,7 @@ import { toggleVariants } from "@/components/ui/toggle"
 
 function show(overrides: Partial<Parameters<typeof SettingsPanel>[0]> = {}) {
   const props = {
+    focusNonce: 1,
     onClose: () => {},
     themeMode: "system" as const,
     onThemeMode: () => {},
@@ -125,6 +126,28 @@ describe("the settings panel", () => {
 
     expect(document.activeElement).toBe(outside)
     outside.remove()
+  })
+
+  /** Settings is on the menu bar, so a reader whose focus has wandered back to
+      the document reaches for Cmd-comma again - which on a Mac brings the
+      settings window forward. Measured in the running app: with the panel
+      already open it did nothing at all, leaving the only way back in a tab
+      past the whole tree and the document. */
+  it("takes the focus again when it is asked for a second time", () => {
+    const view = show({ focusNonce: 1 })
+    const panel = screen.getByRole("complementary", { name: "Settings" })
+    screen.getAllByRole("radio")[0].blur()
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    expect(document.activeElement).not.toBe(panel)
+
+    view.rerender(<SettingsPanel
+      focusNonce={2} onClose={() => {}}
+      themeMode="system" onThemeMode={() => {}}
+      comfort="normal" onComfort={() => {}}
+      editorMode="source" onEditorMode={() => {}}
+    />)
+
+    expect(document.activeElement).toBe(panel)
   })
 
   it("carries its own remembered width, not the sidebar's", () => {
