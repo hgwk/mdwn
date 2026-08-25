@@ -197,11 +197,16 @@ function onRowKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
   if (moveRowFocus(event.currentTarget, event.key)) event.preventDefault()
 }
 
-function onFileKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+function onFileKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, opens: boolean) {
   // Enter and Space open the document, and a reader who opened it by keyboard
   // wants to be in it - which the arriving editor otherwise refuses, because it
   // will not take the focus off whatever holds it.
-  if (event.key === "Enter" || event.key === " ") focusEditorAfterOpeningFromRow()
+  //
+  // Not for the row already in front of them: no editor is built, so nothing
+  // consumes the word given here and it waits for whichever pane mounts next -
+  // a view switch, minutes later - and lets that one take the focus off the
+  // control that asked for it. Said only when a document is actually opening.
+  if (opens && (event.key === "Enter" || event.key === " ")) focusEditorAfterOpeningFromRow()
   if (event.key === "ArrowLeft" && moveTreeLevel(event.currentTarget, "parent")) {
     event.preventDefault()
     return
@@ -217,7 +222,7 @@ function FileRow({ entry, active, favorite, tabbable, depth, ...actions }: RowAc
     <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
       <div ref={row} className={cn(rowBase, active && "bg-sidebar-accent")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)}>
         {(active || entry.label > 0) && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: entry.label > 0 ? color : "var(--spine)" }} />}
-        {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbable ? 0 : -1} onKeyDown={onFileKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: nameOffset(depth), color: entry.label > 0 ? color : undefined }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
+        {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbable ? 0 : -1} onKeyDown={(event) => onFileKeyDown(event, !active)} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: nameOffset(depth), color: entry.label > 0 ? color : undefined }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
           <span className="truncate" title={entry.name}>{entry.name.replace(/\.(md|markdown)$/i, "")}</span>
           {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}
         </button>}
