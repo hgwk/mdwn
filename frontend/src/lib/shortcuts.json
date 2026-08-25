@@ -4,6 +4,7 @@
     "label": "New document",
     "key": "n",
     "shift": false,
+    "nativeMenu": "File",
     "nativeMenuLabel": "New Document",
     "nativeMenuGroup": 1
   },
@@ -12,6 +13,7 @@
     "label": "New folder",
     "key": "n",
     "shift": true,
+    "nativeMenu": "File",
     "nativeMenuLabel": "New Folder",
     "nativeMenuGroup": 1
   },
@@ -20,6 +22,7 @@
     "label": "Open folder",
     "key": "o",
     "shift": false,
+    "nativeMenu": "File",
     "nativeMenuLabel": "Open Folder…",
     "nativeMenuGroup": 1
   },
@@ -28,6 +31,7 @@
     "label": "Save",
     "key": "s",
     "shift": false,
+    "nativeMenu": "File",
     "nativeMenuLabel": "Save",
     "nativeMenuGroup": 2
   },
@@ -36,6 +40,7 @@
     "label": "Duplicate",
     "key": "d",
     "shift": true,
+    "nativeMenu": "File",
     "nativeMenuLabel": "Duplicate Document",
     "nativeMenuGroup": 2
   },
@@ -44,6 +49,7 @@
     "label": "Close tab",
     "key": "w",
     "shift": false,
+    "nativeMenu": "File",
     "nativeMenuLabel": "Close Tab",
     "nativeMenuGroup": 3
   },
@@ -52,22 +58,25 @@
     "label": "Toggle source",
     "key": "m",
     "shift": true,
+    "nativeMenu": "View",
     "nativeMenuLabel": "Toggle Markdown Source",
-    "nativeMenuGroup": 5
+    "nativeMenuGroup": 1
   },
   {
     "command": "toggle-sidebar",
     "label": "Toggle sidebar",
     "key": "\\",
     "shift": false,
+    "nativeMenu": "View",
     "nativeMenuLabel": "Toggle Sidebar",
-    "nativeMenuGroup": 5
+    "nativeMenuGroup": 1
   },
   {
     "command": "open-settings",
     "label": "Settings",
     "key": ",",
     "shift": false,
+    "nativeMenu": "File",
     "nativeMenuLabel": "Settings…",
     "nativeMenuGroup": 4
   }

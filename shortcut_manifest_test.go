@@ -59,6 +59,34 @@ func TestManifestRefusesAnIncompleteCommand(t *testing.T) {
 }
 
 // A menu item with no label would be an empty row in the File menu.
+// The menu the entry names is what puts it on the menu bar. An entry naming one
+// that is not built would be dropped without a word - present in the manifest, on
+// no menu, and reachable only by a reader who already knows the chord.
+func TestManifestRefusesAMenuThatIsNotBuilt(t *testing.T) {
+	manifest := []byte(`[{"command":"open-settings","label":"Settings","key":",",
+		"nativeMenu":"Preferences","nativeMenuLabel":"Settings…","nativeMenuGroup":1}]`)
+
+	_, err := loadShortcutDefinitions(manifest)
+
+	if err == nil {
+		t.Fatal("expected a manifest naming an unbuilt menu to be refused")
+	}
+	if !strings.Contains(err.Error(), "Preferences") {
+		t.Fatalf("the refusal does not name the menu: %v", err)
+	}
+}
+
+// A label without a menu to put it on is the same gap from the other side.
+func TestManifestRefusesAMenuLabelWithNoMenu(t *testing.T) {
+	manifest := []byte(`[{"command":"save","label":"Save","key":"s","nativeMenuLabel":"Save","nativeMenuGroup":1}]`)
+
+	_, err := loadShortcutDefinitions(manifest)
+
+	if err == nil {
+		t.Fatal("expected a menu label with no menu to be refused")
+	}
+}
+
 func TestManifestRefusesAMenuCommandWithoutALabel(t *testing.T) {
 	_, err := loadShortcutDefinitions([]byte(`[
 		{"command":"save","label":"Save","key":"s","shift":false,"nativeMenuGroup":2}

@@ -13,6 +13,7 @@ type shortcutDefinition struct {
 	Label           string `json:"label"`
 	Key             string `json:"key"`
 	Shift           bool   `json:"shift"`
+	NativeMenu      string `json:"nativeMenu"`
 	NativeMenuLabel string `json:"nativeMenuLabel"`
 	NativeMenuGroup int    `json:"nativeMenuGroup"`
 }
@@ -37,6 +38,10 @@ func mustLoadShortcutDefinitions() []shortcutDefinition {
 // a command with nothing to trigger it, two commands claiming one name, a menu row
 // with no label, or two commands claiming one key, where the second is simply
 // unreachable and the File menu shows the same shortcut twice.
+// The menus applicationMenu builds. Named here so the manifest is checked against
+// them when it loads rather than silently losing an entry at menu-build time.
+var nativeMenus = map[string]struct{}{"File": {}, "View": {}}
+
 func loadShortcutDefinitions(manifest []byte) ([]shortcutDefinition, error) {
 	var definitions []shortcutDefinition
 	if err := json.Unmarshal(manifest, &definitions); err != nil {
@@ -62,8 +67,21 @@ func loadShortcutDefinitions(manifest []byte) ([]shortcutDefinition, error) {
 			)
 		}
 		combinations[combination] = definition.Command
-		if definition.NativeMenuGroup > 0 && definition.NativeMenuLabel == "" {
+		// The three menu fields travel together. Any one of them alone is an
+		// entry that looks like it is on the menu bar and is not.
+		if (definition.NativeMenu != "" || definition.NativeMenuGroup > 0) && definition.NativeMenuLabel == "" {
 			return nil, fmt.Errorf("native shortcut %q has no menu label", definition.Command)
+		}
+		// A label with no menu, or a menu nobody builds, is an entry that is in
+		// the manifest and on no menu bar - reachable only by a reader who
+		// already knows the chord, which is the thing menus exist to avoid.
+		if definition.NativeMenuLabel != "" {
+			if _, built := nativeMenus[definition.NativeMenu]; !built {
+				return nil, fmt.Errorf(
+					"shortcut %q names menu %q, which is not one the app builds",
+					definition.Command, definition.NativeMenu,
+				)
+			}
 		}
 	}
 	return definitions, nil

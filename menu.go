@@ -12,28 +12,27 @@ import (
 // role with no way to add to it, so it sits at the end of File where Cmd+, still
 // reaches it from anywhere.
 //
-// Groups below 5 are File; 5 and above are View. A shortcut with no group at all
-// would be one the menu bar cannot show, and there are none.
-const viewMenuGroup = 5
-
+// The manifest names the menu. It was read off the group number for a moment -
+// five and above meant View - which made one number carry two meanings, so a File
+// command given the next free group would have quietly landed in View. The group
+// now only says where the separators go, within whichever menu the entry names.
 func applicationMenu(app *App) *menu.Menu {
 	application := menu.NewMenuFromItems(menu.AppMenu())
-	file := application.AddSubmenu("File")
-	view := application.AddSubmenu("View")
-	lastGroup := 0
+	submenus := map[string]*menu.Menu{}
+	for _, title := range []string{"File", "View"} {
+		submenus[title] = application.AddSubmenu(title)
+	}
+	lastGroup := map[string]int{}
 	for _, shortcut := range shortcutDefinitions {
-		if shortcut.NativeMenuGroup == 0 {
+		into, known := submenus[shortcut.NativeMenu]
+		if !known {
 			continue
 		}
-		into := file
-		if shortcut.NativeMenuGroup >= viewMenuGroup {
-			into = view
-		}
-		if lastGroup > 0 && shortcut.NativeMenuGroup != lastGroup && into == file {
-			file.AddSeparator()
+		if previous, seen := lastGroup[shortcut.NativeMenu]; seen && previous != shortcut.NativeMenuGroup {
+			into.AddSeparator()
 		}
 		into.AddText(shortcut.NativeMenuLabel, nativeShortcutAccelerator(shortcut), emitCommand(app, shortcut.Command))
-		lastGroup = shortcut.NativeMenuGroup
+		lastGroup[shortcut.NativeMenu] = shortcut.NativeMenuGroup
 	}
 	application.Append(menu.EditMenu())
 	application.Append(menu.WindowMenu())
