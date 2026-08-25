@@ -27,6 +27,7 @@ export interface ModalSources {
   trashing: TrashTarget | null
   unsavedPrompt: UnsavedAction | null
   choosingComparison: boolean
+  viewingSettings: boolean
 }
 
 export function aModalIsOpen(sources: ModalSources): boolean {
