@@ -4,32 +4,42 @@ import { describe, expect, it } from "vitest"
 
 const css = readFileSync(fileURLToPath(new URL("../styles/theme.css", import.meta.url)), "utf8")
 
-/** oklch to sRGB, enough of it to answer a contrast question. */
-function srgb(oklch: string): [number, number, number] {
-  const [L, C, H] = oklch.match(/oklch\(([^)]+)\)/)![1].trim().split(/\s+/).map(Number)
+/** oklch to linear sRGB, enough of it to answer a contrast question. */
+function linear(colour: string): [number, number, number] {
+  const [L, C, H] = colour.match(/oklch\(([^)]+)\)/)![1].trim().split(/\s+/).map(Number)
   const h = (H * Math.PI) / 180
   const [a, b] = [C * Math.cos(h), C * Math.sin(h)]
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
-  const lin = [
+  return [
     4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
     -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
     -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ]
-  return lin.map((v) => Math.max(0, Math.min(1, v))) as [number, number, number]
+  ].map((v) => Math.max(0, Math.min(1, v))) as [number, number, number]
 }
 
-function luminance(colour: string) {
-  const [r, g, b] = srgb(colour)
-  const channel = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)
-  const [R, G, B] = [channel(r), channel(g), channel(b)].map((v) =>
-    v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+const encode = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)
+const decode = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+
+/** A translucent colour over what it sits on. The browser composites in encoded
+    sRGB, not in the linear values the conversion above produces, and blending in
+    the wrong space put this 0.7 out - 2.47 against the 3.16 the running app
+    measures. */
+function over(colour: string, ground: string, alpha: number): [number, number, number] {
+  const top = linear(colour).map(encode)
+  const bottom = linear(ground).map(encode)
+  return top.map((v, i) => decode(v * alpha + bottom[i] * (1 - alpha))) as [number, number, number]
+}
+
+function luminance(rgb: [number, number, number]) {
+  const [R, G, B] = rgb
   return 0.2126 * R + 0.7152 * G + 0.0722 * B
 }
 
-function contrast(a: string, b: string) {
-  const [x, y] = [luminance(a), luminance(b)]
+function contrast(a: string | [number, number, number], b: string | [number, number, number]) {
+  const value = (c: typeof a) => luminance(typeof c === "string" ? linear(c) : c)
+  const [x, y] = [value(a), value(b)]
   const [hi, lo] = x > y ? [x, y] : [y, x]
   return (hi + 0.05) / (lo + 0.05)
 }
@@ -78,6 +88,19 @@ describe("what every palette combination is legible at", () => {
       if (!on) continue
       expect(contrast(on, muted), `${surface}`).toBeGreaterThan(4.5)
     }
+  })
+
+  /** The faintest ink the app draws: Markdown punctuation, deliberately receded so
+      the prose reads, at 72% of the muted foreground over the background. Faint is
+      the point and 4.5:1 is not the bar for it, but it is syntax a reader is
+      editing and it has to stay above the 3:1 floor. Measured in the running app
+      at 3.16 light and 3.54 dark, and the softer palettes do not move it. Checked
+      here because it is derived rather than declared, so lowering a token would
+      take it down with nothing else noticing. */
+  it.each(themes)("keeps Markdown punctuation above the floor in %s", (selector) => {
+    const t = tokens(selector)
+    const punctuation = over(t.get("--muted-foreground")!, t.get("--background")!, 0.72)
+    expect(contrast(t.get("--background")!, punctuation)).toBeGreaterThan(3)
   })
 
   // Neither end: pure black on white measures 21:1 and tires the eye, and the
