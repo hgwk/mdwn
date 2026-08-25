@@ -1,7 +1,7 @@
-import { useRef } from "react"
 import { Columns2, Glasses, PenLine } from "lucide-react"
 
 import { DocumentPath } from "@/components/document-path"
+import { useFocusKeeping } from "@/hooks/use-focus-keeping"
 import { SaveIndicator } from "@/components/save-indicator"
 import { Button } from "@/components/ui/button"
 import { Toggle } from "@/components/ui/toggle"
@@ -27,21 +27,8 @@ export function DocumentFooter(
   { workspacePath, documentPath, mode, saveState, onToggleMode, comparable, onCompare }: DocumentFooterProps,
 ) {
   const showingPreview = mode === "formatted"
-  const viewSwitch = useRef<HTMLButtonElement>(null)
+  const viewSwitch = useFocusKeeping<HTMLButtonElement>()
 
-  /** The view that arrives takes the focus as it mounts, and this control is what
-      the reader was on: measured in the running app, Space switched to the source
-      and the editor pulled the focus over, so a second Space - pressed to switch
-      back - typed a space into the document. Handed back afterwards, and only to
-      a control that had it, so a press with the mouse leaves the reader where
-      they were.
-      */
-  const switchView = async () => {
-    const control = viewSwitch.current
-    const held = control !== null && document.activeElement === control
-    await onToggleMode()
-    if (held && control.isConnected && document.activeElement !== control) control.focus()
-  }
   return (
     <>
       <Separator />
@@ -66,10 +53,10 @@ export function DocumentFooter(
                   variant="default"
                   size="sm"
                   className="gap-1.5 px-2"
-                  ref={viewSwitch}
+                  ref={viewSwitch.control}
                   aria-label="Formatted preview"
                   pressed={showingPreview}
-                  onPressedChange={() => void switchView()}
+                  onPressedChange={() => void viewSwitch.keepingFocus(onToggleMode)}
                 />
               }
             >

@@ -18,6 +18,11 @@ interface DocumentComparisonProps {
  * paragraph. Neither side can be edited, so nothing is lost by the editor
  * standing aside while this is up.
  */
+/** Done closes rather than toggles, so the editor arriving with the focus is
+    where the reader wanted to be: they closed the comparison to get back to the
+    document. That is why this control does not hold on to its focus the way the
+    footer's view switch has to - there is no second press of the same key to
+    protect, and holding on is impossible anyway, since closing removes it. */
 export function DocumentComparison({ left, right, onClose }: DocumentComparisonProps) {
   const host = useRef<HTMLDivElement>(null)
 

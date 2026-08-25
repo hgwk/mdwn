@@ -7,6 +7,8 @@ import { EditorView, highlightSpecialChars, keymap } from "@codemirror/view"
 import { GFM } from "@lezer/markdown"
 import { useEffect, useId, useRef } from "react"
 
+import { readerAskedToBeInTheDocument } from "@/components/tree-row-focus"
+
 import { recallEditorPosition, rememberEditorPosition } from "@/lib/editor-position"
 import { livePreview } from "@/editor/live-preview"
 import { searchPhrases } from "@/editor/search-phrases"
@@ -105,7 +107,13 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
       }),
     })
     view.current = editor
-    editor.focus()
+    // Only when nothing else holds it. The pane that arrives taking the focus is
+    // right when a document was opened and wrong when a control did the opening:
+    // measured in the running app on the footer's view switch and on the
+    // comparison's Done, the focus came here and the next press of the same key
+    // typed a space into a file the reader had not chosen to edit. The formatted
+    // preview beside this has always asked first.
+    if (document.activeElement === document.body || readerAskedToBeInTheDocument()) editor.focus()
     // A remembered offset is clamped against the document as CodeMirror measured
     // it, not against content.length: a CRLF file is shorter inside the editor
     // than the string it was built from, and an out-of-range selection throws.

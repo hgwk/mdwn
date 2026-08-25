@@ -50,4 +50,5 @@ describe("the comparison pane", () => {
 
     expect(onClose).toHaveBeenCalledTimes(1)
   })
+
 })

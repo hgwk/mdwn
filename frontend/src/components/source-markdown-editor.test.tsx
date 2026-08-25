@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { EditorState } from "@codemirror/state"
 import { EditorView } from "@codemirror/view"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
@@ -85,6 +85,32 @@ describe("the source editor", () => {
     editor.dispatch({ changes: { from: editor.state.doc.length, insert: "tail" } })
 
     expect(onChange).toHaveBeenLastCalledWith("one\r\ntwo\nthree\rtail")
+  })
+
+  /** The pane that arrives takes the focus, which is right when nothing holds it
+      and wrong when something does. Measured in the running app twice: the focus
+      was on the footer's view switch, and on the comparison's Done, and both
+      times this editor pulled it into the document - so the next press of the
+      same key typed a space into a file the reader had not chosen to edit. The
+      formatted preview beside it has always asked first. */
+  it("does not take the focus from something that already has it", async () => {
+    const holder = document.createElement("button")
+    document.body.append(holder)
+    holder.focus()
+
+    render(<SourceMarkdownEditor documentSession={1} content="# Heading" onChange={() => {}} />)
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Markdown source" })).toBeTruthy())
+
+    expect(document.activeElement).toBe(holder)
+    holder.remove()
+  })
+
+  // And still takes it when nothing does, which is what opening a document means.
+  it("takes the focus when nothing else holds it", async () => {
+    render(<SourceMarkdownEditor documentSession={1} content="# Heading" onChange={() => {}} />)
+
+    const editor = await waitFor(() => screen.getByRole("textbox", { name: "Markdown source" }))
+    expect(document.activeElement).toBe(editor)
   })
 })
 

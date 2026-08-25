@@ -19,6 +19,28 @@ export function returnFocusToRenamedRow(identity: string) {
   if (identity) pendingIdentity = identity
 }
 
+/**
+ * Opening a document from a row, by keyboard, means wanting to be in it.
+ *
+ * The pane that arrives takes the focus only when nothing else holds it, because
+ * a control that swaps the pane - the view switch, the comparison's Done - must
+ * keep its own focus or the next press of the same key types into the document.
+ * That rule also stops the editor taking the focus off a row the reader pressed
+ * Enter on, which is the one case where they did ask to be moved. Said once here,
+ * as a one-shot, the same way a rename hands the focus back.
+ */
+let openingFromRow = false
+
+export function focusEditorAfterOpeningFromRow() {
+  openingFromRow = true
+}
+
+export function readerAskedToBeInTheDocument() {
+  const asked = openingFromRow
+  openingFromRow = false
+  return asked
+}
+
 /** Focus goes back only when nothing else has taken it, so a reader who clicked
     elsewhere while the field was open keeps where they went. */
 function focusDroppedToBody() {

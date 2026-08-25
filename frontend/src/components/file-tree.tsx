@@ -2,7 +2,7 @@ import { ChevronDown, Star } from "lucide-react"
 import { memo, useEffect, useRef, useState } from "react"
 
 import { EntryContextMenu } from "@/components/tree-row-menu"
-import { returnFocusToRenamedRow, useFocusRowAfterRenaming, useTreeTabStop } from "@/components/tree-row-focus"
+import { focusEditorAfterOpeningFromRow, returnFocusToRenamedRow, useFocusRowAfterRenaming, useTreeTabStop } from "@/components/tree-row-focus"
 import { TreeRowIcon } from "@/components/tree-row-icon"
 import { TreeRowName } from "@/components/tree-row-name"
 import type { RowActions } from "@/components/tree-row-actions"
@@ -198,6 +198,10 @@ function onRowKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
 }
 
 function onFileKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+  // Enter and Space open the document, and a reader who opened it by keyboard
+  // wants to be in it - which the arriving editor otherwise refuses, because it
+  // will not take the focus off whatever holds it.
+  if (event.key === "Enter" || event.key === " ") focusEditorAfterOpeningFromRow()
   if (event.key === "ArrowLeft" && moveTreeLevel(event.currentTarget, "parent")) {
     event.preventDefault()
     return
