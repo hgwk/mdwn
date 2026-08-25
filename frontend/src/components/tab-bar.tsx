@@ -37,6 +37,14 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
   // leave the reader in the editor, which is why it asked for the document.
   const restoreFocus = useRef(false)
 
+  // Where a tab was when the keyboard closed it. Closing removes the element the
+  // focus was on, and the browser drops it to the body: measured in the running
+  // app, two tabs were left and neither had it, so a reader closing several in a
+  // row tabbed in from the top of the window between each one. The tree answers
+  // this for a row that goes while it has the focus, and the tab that takes the
+  // closed one's place is the same answer here.
+  const closedIndex = useRef<number | null>(null)
+
   // A selection can also change without a key press - duplicating a document
   // opens the copy - and focus stayed on the tab it was on, which no longer
   // carries the tab stop. Tab left the strip, and an arrow stepped from a tab the
@@ -51,14 +59,28 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
 
   useEffect(() => {
     const follow = focusIsOnAnotherTab()
+    // Read before the frame, because by then the focus may have been given to
+    // whatever the closed document's editor was replaced by.
+    const orphaned = closedIndex.current
+    closedIndex.current = null
+    const droppedToBody = window.document.activeElement === window.document.body
     const frame = requestAnimationFrame(() => {
       activeTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
+      if (orphaned !== null && droppedToBody) {
+        const heir = documents[Math.min(orphaned, documents.length - 1)]
+        const tab = heir ? tabs.current.get(heir.path) : undefined
+        if (tab) {
+          tab.focus()
+          return
+        }
+      }
       if (restoreFocus.current || follow) {
         restoreFocus.current = false
         activeTab.current?.focus()
       }
     })
     return () => cancelAnimationFrame(frame)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePath, documents.length])
 
   const activateFromKeyboard = (index: number) => {
@@ -77,6 +99,7 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
       const document = documents[index]
       if (!document) return
       event.preventDefault()
+      closedIndex.current = index
       onClose(document.path)
       return
     }

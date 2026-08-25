@@ -301,4 +301,72 @@ describe("TabBar", () => {
     fireEvent.keyDown(tab, { key: "Backspace" })
     expect(onClose).toHaveBeenCalledTimes(2)
   })
+
+
 })
+/** Measured in the running app: focus was on a tab, Delete closed it, and the
+    active element was <body>. Two tabs were left and neither had the focus, so a
+    reader closing several in a row had to tab in from the top of the window
+    between each. The tree already answers this for a row that goes while it has
+    the focus; the strip did not. */
+describe("a tab closed from the keyboard", () => {
+  afterEach(cleanup)
+
+  it("hands the focus to the tab that took its place", () => {
+    installScrollMock()
+    const frames = installAnimationFrameMock()
+    const view = render(
+      <TabBar documents={documents.slice(0, 3)} activePath="/w/charlie.md" onActivate={() => {}} onClose={() => {}} />,
+    )
+    const first = screen.getAllByRole("tab")[0]
+    first.focus()
+
+    fireEvent.keyDown(first, { key: "Delete" })
+    view.rerender(
+      <TabBar documents={documents.slice(1, 3)} activePath="/w/charlie.md" onActivate={() => {}} onClose={() => {}} />,
+    )
+    frames.run(frames.request.mock.results.at(-1)!.value)
+
+    expect(screen.getAllByRole("tab")[0]).toBe(document.activeElement)
+  })
+
+  it("hands it to the last tab when the last one went", () => {
+    installScrollMock()
+    const frames = installAnimationFrameMock()
+    const view = render(
+      <TabBar documents={documents.slice(0, 3)} activePath="/w/alpha.md" onActivate={() => {}} onClose={() => {}} />,
+    )
+    const tabs = screen.getAllByRole("tab")
+    tabs[2].focus()
+
+    fireEvent.keyDown(tabs[2], { key: "Delete" })
+    view.rerender(
+      <TabBar documents={documents.slice(0, 2)} activePath="/w/alpha.md" onActivate={() => {}} onClose={() => {}} />,
+    )
+    frames.run(frames.request.mock.results.at(-1)!.value)
+
+    expect(document.activeElement).toBe(screen.getAllByRole("tab")[1])
+  })
+
+  /** Only when the close came from the keyboard and the focus actually dropped.
+      Closing with the mouse leaves the reader wherever they were. */
+  it("leaves the focus alone when a tab goes without a key press", () => {
+    installScrollMock()
+    const frames = installAnimationFrameMock()
+    const outside = window.document.createElement("input")
+    window.document.body.append(outside)
+    const view = render(
+      <TabBar documents={documents.slice(0, 3)} activePath="/w/alpha.md" onActivate={() => {}} onClose={() => {}} />,
+    )
+    outside.focus()
+
+    view.rerender(
+      <TabBar documents={documents.slice(0, 2)} activePath="/w/alpha.md" onActivate={() => {}} onClose={() => {}} />,
+    )
+    frames.run(frames.request.mock.results.at(-1)!.value)
+
+    expect(document.activeElement).toBe(outside)
+    outside.remove()
+  })
+})
+
