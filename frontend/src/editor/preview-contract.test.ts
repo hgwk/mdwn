@@ -139,6 +139,17 @@ describe("what a reader gets from the preview", () => {
     expect(doc.getAttribute("aria-readonly")).toBe("true")
     expect(doc.getAttribute("contenteditable")).toBe("false")
   })
+
+  /** And does not name itself. The scroller that holds it is the focusable thing
+      a reader lands on and it carries the name "Formatted Markdown preview";
+      measured in the running app, the document inside carried the same one, so
+      moving into the preview announced it twice. The role says what this is. */
+  it("leaves the naming to the scroller that holds it", async () => {
+    const doc = await preview("# Heading\n")
+
+    expect(doc.getAttribute("aria-label")).toBeNull()
+    expect(doc.getAttribute("aria-labelledby")).toBeNull()
+  })
 })
 
 /** Where the current renderer's answers live. The stylesheet reads these, so

@@ -133,13 +133,15 @@ function languageClass(className?: string): string | undefined {
   return named?.[0]
 }
 
+/** Named by the scroller that holds it, not by itself: that is the focusable
+    element a reader lands on, and it already says "Formatted Markdown preview".
+    Both saying it meant moving into the preview announced it twice. */
 function PreviewDocument({ source }: { source: string }) {
   return (
     <div
       className="mdwn-preview"
       role="document"
       aria-readonly="true"
-      aria-label="Formatted Markdown preview"
       contentEditable={false}
     >
       <Streamdown className="mdwn-preview-blocks" {...quiet} components={plain} remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins}>
