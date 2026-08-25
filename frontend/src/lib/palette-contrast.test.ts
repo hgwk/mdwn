@@ -122,6 +122,30 @@ describe("what every palette combination is legible at", () => {
     expect(contrast(t.get("--background")!, punctuation)).toBeGreaterThan(3)
   })
 
+  /** The colours the softer palettes do not restate. They set twenty-one tokens
+      over a changed background and leave the rest where the normal palette put
+      them, which is right for the Finder label colours - those stand for what
+      macOS shows - and needs checking for anything the reader has to read or
+      find. Measured across the four: refusal text 5.33, 5.00, 5.44 and 4.93,
+      which is above the floor for text but close enough in the dark softer
+      palette to be worth holding; the focus ring 7.31 down to 6.55, well past
+      what a control needs; links 16.39 down to 10.61. */
+  it.each(themes)("keeps a refusal readable in %s", (selector) => {
+    const t = tokens(selector)
+    expect(contrast(t.get("--background")!, t.get("--destructive")!)).toBeGreaterThan(4.5)
+  })
+
+  it.each(themes)("keeps the focus ring findable in %s", (selector) => {
+    const t = tokens(selector)
+    // 3:1 is what a control needs rather than the 4.5 a word does.
+    expect(contrast(t.get("--background")!, t.get("--ring")!)).toBeGreaterThan(3)
+  })
+
+  it.each(themes)("keeps a link readable in %s", (selector) => {
+    const t = tokens(selector)
+    expect(contrast(t.get("--background")!, t.get("--link")!)).toBeGreaterThan(4.5)
+  })
+
   /** A border is a quiet line on the page, so it belongs nearer the background
       than the text. Measured in the running app in the dark softer palette, it
       was oklch(0.89 0.008 85) - lighter than the body text and warm-hued, because
