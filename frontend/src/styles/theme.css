@@ -76,7 +76,13 @@
    code block, the alert strip - to 4.44:1 light and 3.92:1 dark, under the 4.5:1
    WCAG asks. These two values put it back at 5.24 and 4.69, which is where normal
    has it. */
-.comfort-soft {
+/* Scoped away from the dark root rather than trusting the block below to take
+   every token back. It did not take three - border, input and sidebar-border -
+   so the light theme's lines leaked into the dark one and were drawn brighter
+   than the words: measured in the running app at oklch(0.89 0.008 85) against a
+   0.245 page, with a warm hue that belongs to the light palette. Written this
+   way, a token added here cannot reach the dark theme at all. */
+:root:not(.dark).comfort-soft {
   --background: oklch(0.972 0.006 85); --foreground: oklch(0.30 0.014 258);
   --card: oklch(0.972 0.006 85); --card-foreground: oklch(0.30 0.014 258);
   --popover: oklch(0.978 0.005 85); --popover-foreground: oklch(0.30 0.014 258);
