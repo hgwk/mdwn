@@ -3,7 +3,8 @@ import { useState, useEffect, useRef } from "react"
 import { BrowserOpenURL } from "../../wailsjs/runtime/runtime"
 import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
 import { recallPreviewPosition, rememberPreviewPosition } from "@/lib/preview-position"
-import { PREVIEW_BLOCK_SELECTOR, createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
+import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
+import { PREVIEW_BLOCK_SELECTOR, PREVIEW_PANE_CLASS } from "@/editor/preview-markup"
 import type { EditorMode } from "@/hooks/use-editor-mode"
 import { cn } from "@/lib/utils"
 import { annotatePreviewAccessibility } from "@/lib/preview-accessibility"
@@ -19,7 +20,7 @@ import {
 interface MarkdownEditorProps {
   documentSession: number | undefined
   /** Reading turns into writing on a double-click, which is what a reader does to
-      text they want to change. The preview is read-only on purpose - Milkdown
+      text they want to change. The preview is read-only on purpose - a renderer
       normalises Markdown when it serialises - so the way to edit is to leave it,
       and that should not require finding a control in the footer first. */
   onEdit?: () => void
@@ -165,7 +166,7 @@ function FormattedMarkdownPreview(
     if (!host.current) return
     let disposed = false
 
-    // Milkdown still owns the main thread while an allowed document is parsed.
+    // The renderer still owns the main thread while an allowed document is parsed.
     // React can run this effect inside the same frame budget as the commit, so
     // two frames hand the compositor one paint first: one schedules the second,
     // and the second starts the build only after the status has been drawn.
@@ -261,7 +262,7 @@ function FormattedMarkdownPreview(
 
   // The size gate refuses the measured multi-second case, but allowed documents
   // still parse synchronously. Keep the status painted while that shorter work
-  // runs. The host stays mounted underneath because Milkdown needs a root.
+  // runs. The host stays mounted underneath because the renderer needs a root.
   return (
     <div
       aria-busy={state === "preparing" ? true : undefined}
@@ -282,7 +283,7 @@ function FormattedMarkdownPreview(
         aria-label="Formatted Markdown preview"
         aria-hidden={state === "preparing" ? true : undefined}
         inert={state === "preparing" ? true : undefined}
-        className={cn("milkdown-editor min-h-0 overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring/50", state === "ready" ? "flex-1" : "h-0 overflow-hidden")}
+        className={cn(PREVIEW_PANE_CLASS, "min-h-0 overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring/50", state === "ready" ? "flex-1" : "h-0 overflow-hidden")}
         onScroll={recordPlace}
         onClick={openPreviewLink}
         onAuxClick={openPreviewLinkFromMiddleClick}

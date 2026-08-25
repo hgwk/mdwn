@@ -6,7 +6,7 @@ import * as createEditor from "@/editor/create-editor"
 import { MarkdownEditor } from "@/components/markdown-editor"
 
 /** This file carries MDWN's product boundary: the bytes on disk are the source
-    of truth, so the formatted view must never be able to write. Milkdown's
+    of truth, so the formatted view must never be able to write. the renderer's
     serializer normalizes valid Markdown - list markers, hard breaks, reference
     links - so the guard is that the preview cannot emit a change at all, and is
     not editable. A round-trip assertion cannot guard this: the preview keeps its

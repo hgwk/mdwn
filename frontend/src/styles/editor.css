@@ -1,59 +1,59 @@
-/* Milkdown renders the read-only preview; CodeMirror remains the sole editor. */
-.milkdown-editor .mdwn-preview { min-height: 100%; }
+/* The formatted preview is read-only; CodeMirror remains the sole editor. */
+.mdwn-preview-pane .mdwn-preview { min-height: 100%; }
 /* The renderer wraps its output in a div carrying its own vertical rhythm. The
    margins below are this document's, so that one is asked to stand aside. */
-.milkdown-editor .mdwn-preview > div { margin: 0; }
-.milkdown-editor .mdwn-preview > div > * { margin-block: revert-layer; }
-.milkdown-editor .mdwn-preview { box-sizing: border-box; width: min(100%, 46rem); min-height: 100%; margin: 0 auto; padding: 72px 56px clamp(140px, 42vh, 520px); color: var(--foreground); font-family: var(--font-sans); font-size: 1rem; line-height: 1.75; caret-color: var(--foreground); outline: none; }
-.milkdown-editor .mdwn-preview ::selection { background: color-mix(in oklch, var(--foreground) 16%, transparent); }
-.milkdown-editor .mdwn-preview h1, .milkdown-editor .mdwn-preview h2, .milkdown-editor .mdwn-preview h3, .milkdown-editor .mdwn-preview h4, .milkdown-editor .mdwn-preview h5, .milkdown-editor .mdwn-preview h6 { font-weight: 650; letter-spacing: -0.02em; }
-.milkdown-editor .mdwn-preview h1 { margin: 2rem 0 0.4rem; font-size: 1.95rem; line-height: 1.25; }
-.milkdown-editor .mdwn-preview h2 { margin: 1.75rem 0 0.3rem; font-size: 1.45rem; line-height: 1.35; }
-.milkdown-editor .mdwn-preview h3 { margin: 1.4rem 0 0.25rem; font-size: 1.18rem; line-height: 1.45; }
-.milkdown-editor .mdwn-preview h4, .milkdown-editor .mdwn-preview h5, .milkdown-editor .mdwn-preview h6 { margin: 1.1rem 0 0.2rem; font-size: 1rem; }
-.milkdown-editor .mdwn-preview p { margin: 0.65rem 0; }
-.milkdown-editor .mdwn-preview ul, .milkdown-editor .mdwn-preview ol { margin: 0.65rem 0; padding-left: 1.5rem; }
-.milkdown-editor .mdwn-preview li > p { margin: 0; }
+.mdwn-preview-pane .mdwn-preview > div { margin: 0; }
+.mdwn-preview-pane .mdwn-preview > div > * { margin-block: revert-layer; }
+.mdwn-preview-pane .mdwn-preview { box-sizing: border-box; width: min(100%, 46rem); min-height: 100%; margin: 0 auto; padding: 72px 56px clamp(140px, 42vh, 520px); color: var(--foreground); font-family: var(--font-sans); font-size: 1rem; line-height: 1.75; caret-color: var(--foreground); outline: none; }
+.mdwn-preview-pane .mdwn-preview ::selection { background: color-mix(in oklch, var(--foreground) 16%, transparent); }
+.mdwn-preview-pane .mdwn-preview h1, .mdwn-preview-pane .mdwn-preview h2, .mdwn-preview-pane .mdwn-preview h3, .mdwn-preview-pane .mdwn-preview h4, .mdwn-preview-pane .mdwn-preview h5, .mdwn-preview-pane .mdwn-preview h6 { font-weight: 650; letter-spacing: -0.02em; }
+.mdwn-preview-pane .mdwn-preview h1 { margin: 2rem 0 0.4rem; font-size: 1.95rem; line-height: 1.25; }
+.mdwn-preview-pane .mdwn-preview h2 { margin: 1.75rem 0 0.3rem; font-size: 1.45rem; line-height: 1.35; }
+.mdwn-preview-pane .mdwn-preview h3 { margin: 1.4rem 0 0.25rem; font-size: 1.18rem; line-height: 1.45; }
+.mdwn-preview-pane .mdwn-preview h4, .mdwn-preview-pane .mdwn-preview h5, .mdwn-preview-pane .mdwn-preview h6 { margin: 1.1rem 0 0.2rem; font-size: 1rem; }
+.mdwn-preview-pane .mdwn-preview p { margin: 0.65rem 0; }
+.mdwn-preview-pane .mdwn-preview ul, .mdwn-preview-pane .mdwn-preview ol { margin: 0.65rem 0; padding-left: 1.5rem; }
+.mdwn-preview-pane .mdwn-preview li > p { margin: 0; }
 /* Tailwind's preflight sets list-style: none, so a list drew no bullets at all
    and read as a run of bare paragraphs. The renderer emits real ul and ol now, so
    the markers are the browser's own and only need asking for - the previous one
    handed over a label to draw in a gutter of our own, and both together would
    give every item two. */
-.milkdown-editor .mdwn-preview ul { list-style: disc; }
-.milkdown-editor .mdwn-preview ol { list-style: decimal; }
-.milkdown-editor .mdwn-preview li::marker { color: var(--muted-foreground); }
+.mdwn-preview-pane .mdwn-preview ul { list-style: disc; }
+.mdwn-preview-pane .mdwn-preview ol { list-style: decimal; }
+.mdwn-preview-pane .mdwn-preview li::marker { color: var(--muted-foreground); }
 /* A task item's own marker would sit beside its checkbox and say nothing. */
-.milkdown-editor .mdwn-preview li:has(> input[type="checkbox"]) { list-style: none; }
+.mdwn-preview-pane .mdwn-preview li:has(> input[type="checkbox"]) { list-style: none; }
 /* A task is a real disabled checkbox now, which the platform draws in its own
    accent blue - the one saturated thing in a monotone window. Squared off and put
    back into the two inks this interface has, empty or filled, which is what the
    previous renderer's attribute was being drawn as. */
 /* Lined up with where a bullet or a number would end, so a list that mixes tasks
    and plain items keeps one gutter. */
-.milkdown-editor .mdwn-preview input[type="checkbox"] { appearance: none; box-sizing: border-box; width: 0.75em; height: 0.75em; margin: 0 0.45em 0 -1.2em; border: 1px solid var(--muted-foreground); border-radius: 0; vertical-align: baseline; }
-.milkdown-editor .mdwn-preview input[type="checkbox"]:checked { border-color: var(--foreground); background: var(--foreground); }
-.milkdown-editor .mdwn-preview blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 2px solid var(--border); color: var(--muted-foreground); }
-.milkdown-editor .mdwn-preview a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
-.milkdown-editor .mdwn-preview code { padding: 0.15em 0.35em; background: var(--muted); font-family: var(--font-mono); font-size: 0.875em; }
-.milkdown-editor .mdwn-preview pre { overflow-x: auto; padding: 1rem; background: var(--muted); font-family: var(--font-mono); font-size: 0.875rem; }
-.milkdown-editor .mdwn-preview pre code { padding: 0; background: transparent; }
+.mdwn-preview-pane .mdwn-preview input[type="checkbox"] { appearance: none; box-sizing: border-box; width: 0.75em; height: 0.75em; margin: 0 0.45em 0 -1.2em; border: 1px solid var(--muted-foreground); border-radius: 0; vertical-align: baseline; }
+.mdwn-preview-pane .mdwn-preview input[type="checkbox"]:checked { border-color: var(--foreground); background: var(--foreground); }
+.mdwn-preview-pane .mdwn-preview blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 2px solid var(--border); color: var(--muted-foreground); }
+.mdwn-preview-pane .mdwn-preview a { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.mdwn-preview-pane .mdwn-preview code { padding: 0.15em 0.35em; background: var(--muted); font-family: var(--font-mono); font-size: 0.875em; }
+.mdwn-preview-pane .mdwn-preview pre { overflow-x: auto; padding: 1rem; background: var(--muted); font-family: var(--font-mono); font-size: 0.875rem; }
+.mdwn-preview-pane .mdwn-preview pre code { padding: 0; background: transparent; }
 /* A wide table used to spill out of the text column: it was laid out as a table
    with overflow visible, so a fourteen column table measured 1121px inside a
    736px column and the whole preview scrolled sideways - every paragraph shifting
    with it, to read a table. Sized to its content, capped at the column, and made
    its own scroll box, so only the table moves and the text never does. */
-.milkdown-editor .mdwn-preview table { display: block; width: max-content; max-width: 100%; overflow-x: auto; margin: 1rem 0; border-collapse: collapse; font-size: 0.9rem; }
-.milkdown-editor .mdwn-preview table:focus-visible { outline: 1px solid color-mix(in oklch, var(--ring) 55%, transparent); outline-offset: 2px; }
-.milkdown-editor .mdwn-preview th, .milkdown-editor .mdwn-preview td { min-width: 5rem; padding: 0.5rem 0.7rem; border: 1px solid var(--border); vertical-align: top; }
-.milkdown-editor .mdwn-preview th { background: var(--muted); font-weight: 600; text-align: left; }
-.milkdown-editor .mdwn-preview img { max-width: 100%; height: auto; }
-.milkdown-editor .mdwn-preview hr { margin: 1.5rem 0; border: 0; border-top: 1px solid var(--border); }
+.mdwn-preview-pane .mdwn-preview table { display: block; width: max-content; max-width: 100%; overflow-x: auto; margin: 1rem 0; border-collapse: collapse; font-size: 0.9rem; }
+.mdwn-preview-pane .mdwn-preview table:focus-visible { outline: 1px solid color-mix(in oklch, var(--ring) 55%, transparent); outline-offset: 2px; }
+.mdwn-preview-pane .mdwn-preview th, .mdwn-preview-pane .mdwn-preview td { min-width: 5rem; padding: 0.5rem 0.7rem; border: 1px solid var(--border); vertical-align: top; }
+.mdwn-preview-pane .mdwn-preview th { background: var(--muted); font-weight: 600; text-align: left; }
+.mdwn-preview-pane .mdwn-preview img { max-width: 100%; height: auto; }
+.mdwn-preview-pane .mdwn-preview hr { margin: 1.5rem 0; border: 0; border-top: 1px solid var(--border); }
 /* An image that did not load. WebKit draws a small broken glyph and lets the alt
    text trail after it, which reads as damage rather than as a reference; a
    document that names an image should say so plainly. Bordered like the other
    blocks here, in the muted ink, so it sits in the page as a placeholder and the
    alt text inside it is the label. */
-.milkdown-editor .mdwn-preview img[data-image-missing] { display: block; box-sizing: border-box; width: 100%; min-height: 3.5rem; padding: 1rem; border: 1px solid var(--border); color: var(--muted-foreground); font-size: 0.85rem; }
+.mdwn-preview-pane .mdwn-preview img[data-image-missing] { display: block; box-sizing: border-box; width: 100%; min-height: 3.5rem; padding: 1rem; border: 1px solid var(--border); color: var(--muted-foreground); font-size: 0.85rem; }
 
 /* MergeView lays itself out at the full height of the taller document and leaves
    the scrolling to its container. Given none, 10275px of comparison sat inside a

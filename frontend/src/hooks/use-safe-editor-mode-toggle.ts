@@ -10,7 +10,7 @@ interface SafeEditorModeToggleOptions {
   toggle: () => void
 }
 
-/** Entering formatted mode gives Milkdown the main thread briefly. Settle the
+/** Entering formatted mode gives the renderer the main thread briefly. Settle the
     source first so even a force-quit during that work cannot lose the edit. */
 export function useSafeEditorModeToggle(options: SafeEditorModeToggleOptions) {
   const latest = useRef(options)

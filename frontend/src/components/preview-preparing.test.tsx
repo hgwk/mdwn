@@ -51,8 +51,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** The status needs one real paint before Milkdown gets the main thread. Large
-    files never enter Milkdown at all; source mode remains the lossless fallback. */
+/** The status needs one real paint before the renderer gets the main thread. Large
+    files never reach the renderer at all; source mode remains the lossless fallback. */
 let frames: FrameRequestCallback[] = []
 
 describe("the formatted preview while it is being built", () => {
@@ -66,7 +66,7 @@ describe("the formatted preview while it is being built", () => {
     const pending = deferred<ReturnType<typeof preview>>()
     createPreview.mockReturnValue(pending.promise)
     const view = render(<MarkdownEditor documentSession={1} content="# big" onChange={() => {}} mode="formatted" />)
-    const host = view.container.querySelector<HTMLElement>(".milkdown-editor")!
+    const host = view.container.querySelector<HTMLElement>(".mdwn-preview-pane")!
     const wrapper = host.parentElement!
 
     expect(screen.getByRole("status").textContent).toMatch(/preparing the formatted view/i)
@@ -181,12 +181,12 @@ describe("the formatted preview while it is being built", () => {
   it.each([
     ["ASCII", "x".repeat(MAX_FORMATTED_PREVIEW_BYTES + 1)],
     ["multibyte", "한".repeat(Math.floor(MAX_FORMATTED_PREVIEW_BYTES / 3) + 1)],
-  ])("keeps an oversized %s document out of Milkdown", (_label, content) => {
+  ])("keeps an oversized %s document away from the renderer", (_label, content) => {
     const frames = installFrameQueue()
     const view = render(<MarkdownEditor documentSession={1} content={content} onChange={() => {}} mode="formatted" />)
 
     expect(screen.getByRole("status").textContent).toMatch(/too large.*source view/i)
-    expect(view.container.querySelector(".milkdown-editor")).toBeNull()
+    expect(view.container.querySelector(".mdwn-preview-pane")).toBeNull()
     expect(createPreview).not.toHaveBeenCalled()
     expect(frames.request).not.toHaveBeenCalled()
   })
@@ -204,7 +204,7 @@ describe("the formatted preview while it is being built", () => {
     pending.resolve({ source: "# big", update: () => {}, destroy: async () => {} })
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull())
 
-    const scroller = view.container.querySelector(".milkdown-editor") as HTMLElement
+    const scroller = view.container.querySelector(".mdwn-preview-pane") as HTMLElement
     expect(scroller.tabIndex).toBe(0)
     expect(scroller.getAttribute("aria-label")).toBeTruthy()
   })
@@ -216,7 +216,7 @@ describe("the formatted preview while it is being built", () => {
     while (frames.length > 0) frames.shift()!(0)
     pending.resolve({ source: "# big", update: () => {}, destroy: async () => {} })
 
-    await waitFor(() => expect(document.activeElement).toBe(view.container.querySelector(".milkdown-editor")))
+    await waitFor(() => expect(document.activeElement).toBe(view.container.querySelector(".mdwn-preview-pane")))
   })
 
   it("leaves focus alone when something else already has it", async () => {

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest"
 
-import { PREVIEW_BLOCK_SELECTOR, createMarkdownPreview } from "@/editor/create-editor"
+import { createMarkdownPreview } from "@/editor/create-editor"
+import { PREVIEW_BLOCK_SELECTOR } from "@/editor/preview-markup"
 
 /**
  * What the formatted preview turns Markdown into, measured against the renderer

@@ -72,7 +72,7 @@ describe("a link in the formatted preview", () => {
     const anchor = document.createElement("a")
     anchor.setAttribute("href", "file:///etc/passwd")
     anchor.textContent = "local"
-    view.container.querySelector(".milkdown-editor")!.appendChild(anchor)
+    view.container.querySelector(".mdwn-preview-pane")!.appendChild(anchor)
 
     const event = new MouseEvent("click", { bubbles: true, cancelable: true })
     anchor.dispatchEvent(event)

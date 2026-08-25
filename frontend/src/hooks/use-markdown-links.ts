@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react"
 
+import { PREVIEW_PANE_CLASS } from "@/editor/preview-markup"
+
 import {
   OPEN_MARKDOWN_LINK_EVENT,
   resolveMarkdownLink,
@@ -65,12 +67,12 @@ function waitForMarkdownFragment(fragment: string, isTargetActive: () => boolean
   }
   const tryScroll = () => {
     if (!isTargetActive()) return false
-    const preview = document.querySelector<HTMLElement>(".milkdown-editor")
+    const preview = document.querySelector<HTMLElement>(`.${PREVIEW_PANE_CLASS}`)
     return preview ? scrollMarkdownFragment(preview, fragment) : false
   }
 
   // Opening an already-loaded tab resolves before React commits the new pane.
-  // Start in the next task, then watch Milkdown's asynchronous DOM construction.
+  // Start in the next task, then watch the renderer's asynchronous DOM construction.
   startTimer = window.setTimeout(() => {
     startTimer = null
     if (stopped || tryScroll()) {

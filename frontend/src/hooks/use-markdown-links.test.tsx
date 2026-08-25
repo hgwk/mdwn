@@ -2,13 +2,14 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { PREVIEW_PANE_CLASS } from "@/editor/preview-markup"
 import { useMarkdownLinks } from "@/hooks/use-markdown-links"
 import { OPEN_MARKDOWN_LINK_EVENT } from "@/lib/markdown-link"
 
 describe("useMarkdownLinks", () => {
   afterEach(() => {
     cleanup()
-    document.querySelectorAll(".milkdown-editor").forEach((element) => element.remove())
+    document.querySelectorAll(".mdwn-preview-pane").forEach((element) => element.remove())
   })
 
   it("opens a relative Markdown document inside the workspace", () => {
@@ -97,7 +98,7 @@ function dispatchLink(href: string) {
 
 function appendPreviewHeading(label: string) {
   const preview = document.createElement("div")
-  preview.className = "milkdown-editor"
+  preview.className = PREVIEW_PANE_CLASS
   const heading = document.createElement("h2")
   heading.textContent = label
   heading.scrollIntoView = vi.fn()

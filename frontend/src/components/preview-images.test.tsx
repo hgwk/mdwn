@@ -19,7 +19,7 @@ describe("an image the preview could not load", () => {
       <MarkdownEditor documentSession={1} content="text" mode="formatted" onChange={() => {}} />,
     )
     const host = await waitFor(() => {
-      const found = container.querySelector<HTMLElement>(".milkdown-editor")
+      const found = container.querySelector<HTMLElement>(".mdwn-preview-pane")
       if (!found) throw new Error("no preview host")
       return found
     })
@@ -37,7 +37,7 @@ describe("an image the preview could not load", () => {
       <MarkdownEditor documentSession={1} content="text" mode="formatted" onChange={() => {}} />,
     )
     const host = await waitFor(() => {
-      const found = container.querySelector<HTMLElement>(".milkdown-editor")
+      const found = container.querySelector<HTMLElement>(".mdwn-preview-pane")
       if (!found) throw new Error("no preview host")
       return found
     })
