@@ -12,6 +12,8 @@ export function DocumentPath({ workspacePath, documentPath }: { workspacePath: s
   const fullSegments = relativePathSegments(workspacePath, documentPath)
   const segments = documentPathSegments(workspacePath, documentPath)
   if (!fullSegments?.length || segments.length === 0) return null
+  const folders = segments.slice(0, -1)
+  const name = segments[segments.length - 1]
 
   return (
     <div title={documentPath} className="flex min-w-0 items-center text-[11px] text-muted-foreground">
@@ -21,14 +23,24 @@ export function DocumentPath({ workspacePath, documentPath }: { workspacePath: s
           is nothing in this footer to open it with, as the note above says. It
           states where the document is instead. */}
       <span className="sr-only">Document location: {fullSegments.join(" / ")}</span>
+      {/* The folders as one run rather than one span each. Shrunk separately they
+          each collapsed to nothing while their separators stayed, so a narrow
+          window showed "› › the-name.md" - arrows pointing at what had been
+          dropped. As one string the beginning of the path survives instead, which
+          is the part that says where you are. */}
       <span aria-hidden className="flex min-w-0 items-center gap-1">
-        {segments.map((segment, index) => (
-          // Segment names repeat across a tree, so the index is part of the key.
-          <span key={`${index}-${segment}`} className="flex min-w-0 items-center gap-1">
-            {index > 0 && <span className="shrink-0 opacity-60">›</span>}
-            <span className={index === segments.length - 1 ? "truncate text-foreground" : "truncate"}>{segment}</span>
-          </span>
-        ))}
+        {folders.length > 0 && (
+          <>
+            <span className="truncate">{folders.join(" › ")}</span>
+            <span className="shrink-0 opacity-60">›</span>
+          </>
+        )}
+        {/* The name gives way last. At the narrowest window MDWN allows, with the
+            sidebar at its widest, the parts of a deep path shared 158px equally
+            and the document's own name got 50 of them - unreadable, in the one
+            place that promises to say it. It holds its width until it alone
+            cannot fit, and truncates then. */}
+        <span className="max-w-full shrink-0 truncate text-foreground">{name}</span>
       </span>
     </div>
   )

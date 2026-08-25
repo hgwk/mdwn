@@ -31,4 +31,29 @@ describe("DocumentPath", () => {
 
     expect(screen.getByText("Document location: a / b / c / d / e / note.md")).toBeTruthy()
   })
+
+  /** The note above says this footer always carries the real file name, and at
+      the narrowest window MDWN allows it did not: measured with the sidebar at
+      its widest, the three parts of a deep path shared 158px equally and the
+      document's own name got 50 of them - unreadable, in the one place that
+      promises to say it. The folders give way first now, and the name only when
+      it alone cannot fit. */
+  it("gives the folders away before the file name", () => {
+    render(<DocumentPath workspacePath="/w" documentPath="/w/one/two/note.md" />)
+
+    const name = screen.getByText("note.md")
+    expect(name.className).toContain("shrink-0")
+    expect(name.className).toContain("max-w-full")
+  })
+
+  /** One run rather than one span each: shrunk separately they collapsed to
+      nothing while their separators stayed, so a narrow window showed arrows
+      pointing at folders that had been dropped. */
+  it("keeps the folders above it as a single shrinking run", () => {
+    render(<DocumentPath workspacePath="/w" documentPath="/w/one/two/note.md" />)
+
+    const folders = screen.getByText("one › two")
+    expect(folders.className).toContain("truncate")
+    expect(folders.className).not.toContain("shrink-0")
+  })
 })
