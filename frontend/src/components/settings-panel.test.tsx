@@ -36,6 +36,18 @@ describe("the settings panel", () => {
     }
   })
 
+  /** Measured in the running app after the options were stacked: the group said
+      it was vertical but Down did nothing and Right moved the focus, because the
+      orientation was mirrored onto an attribute and never handed to the control
+      that owns the arrow keys. A reader looking at a column presses Down. */
+  it("says which way its options run", () => {
+    show()
+
+    for (const name of ["Theme", "Contrast", "Documents open in"]) {
+      expect(screen.getByRole("radiogroup", { name }).getAttribute("aria-orientation")).toBe("vertical")
+    }
+  })
+
   it("shows which one is on", () => {
     show({ themeMode: "dark", comfort: "soft", editorMode: "formatted" })
 

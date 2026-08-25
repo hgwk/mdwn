@@ -35,11 +35,14 @@ function ToggleGroup({
   }) {
   return (
     <ToggleGroupPrimitive
+      // Forwarded, not just mirrored onto an attribute: the arrow keys are the
+      // group's own, and a column that answers Left and Right is a column the
+      // reader cannot move down. Base UI writes data-orientation itself.
+      orientation={orientation}
       data-slot="toggle-group"
       data-variant={variant}
       data-size={size}
       data-spacing={spacing}
-      data-orientation={orientation}
       style={{ "--gap": spacing } as React.CSSProperties}
       className={cn(
         "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-none data-[size=sm]:rounded-none data-vertical:flex-col data-vertical:items-stretch",

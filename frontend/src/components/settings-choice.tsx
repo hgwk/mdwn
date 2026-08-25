@@ -61,6 +61,7 @@ export function SettingsChoice<T extends string>(
         variant="outline"
         size="sm"
         orientation="vertical"
+        aria-orientation="vertical"
         className="w-full"
         value={[value]}
         onFocus={(event) => {
