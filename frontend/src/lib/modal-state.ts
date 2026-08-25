@@ -14,6 +14,10 @@ import type { TrashTarget, WorkspaceEntry } from "@/types"
  * decides what counts as such a sheet here, named source by source so a dialog
  * added without being listed shows up as a gap rather than as silence.
  *
+ * Setting a folder's icon is not among them either, and neither is renaming in
+ * place: both happen on the row itself now, where the reader is already looking,
+ * so there is nothing in front of the window to take the commands away.
+ *
  * The settings panel is deliberately not among them. It sits beside the document
  * instead of over it, takes nothing away from the reader's view and so should
  * take nothing away from their commands either - closing a tab with the settings
@@ -28,7 +32,6 @@ export interface ModalSources {
   creatingFolder: boolean
   renaming: WorkspaceEntry | null
   moving: WorkspaceEntry | null
-  settingIcon: WorkspaceEntry | null
   trashing: TrashTarget | null
   unsavedPrompt: UnsavedAction | null
   choosingComparison: boolean

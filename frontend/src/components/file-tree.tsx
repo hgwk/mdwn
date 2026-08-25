@@ -3,6 +3,7 @@ import { memo, useEffect, useRef, useState } from "react"
 
 import { EntryContextMenu } from "@/components/tree-row-menu"
 import { returnFocusToRenamedRow, useFocusRowAfterRenaming, useTreeTabStop } from "@/components/tree-row-focus"
+import { TreeRowIcon } from "@/components/tree-row-icon"
 import { TreeRowName } from "@/components/tree-row-name"
 import type { RowActions } from "@/components/tree-row-actions"
 import { finderLabelColor } from "@/lib/finder-label"
@@ -21,7 +22,7 @@ interface FileTreeProps {
   onMoveRequest: (entry: WorkspaceEntry) => void
   onMove: (path: string, targetFolder: string, sourceIdentity: string, targetIdentity: string) => Promise<void>
   onSetLabel: (path: string, label: number, expectedIdentity: string) => void
-  onSetIconRequest: (entry: WorkspaceEntry) => void
+  onSetIcon: (path: string, icon: string, expectedIdentity: string) => Promise<void>
   onResetIcon: (path: string, expectedIdentity: string) => void
   trashSupported: boolean
   trashDisplayName: string
@@ -75,7 +76,7 @@ export function FileTree(props: FileTreeProps) {
     onMoveRequest: props.onMoveRequest,
     onMove: props.onMove,
     onSetLabel: props.onSetLabel,
-    onSetIconRequest: props.onSetIconRequest,
+    onSetIcon: props.onSetIcon,
     onResetIcon: props.onResetIcon,
     trashSupported: props.trashSupported,
     trashDisplayName: props.trashDisplayName,
@@ -226,11 +227,14 @@ const MemoFileRow = memo(FileRow)
 function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbablePath, ...actions }: FileTreeProps & { entry: WorkspaceEntry; depth: number }) {
   const [open, setOpen] = useState(!collapsed)
   const [renaming, setRenaming] = useState(false)
+  // Set Icon from the menu opens the field on this row rather than a dialog, so
+  // the row it belongs to is the one that owns the state.
+  const [pickingIcon, setPickingIcon] = useState(false)
   const [dropActive, setDropActive] = useState(false)
   const favorite = favoritePaths.has(entry.path)
   const color = finderLabelColor(entry.label)
   const ownsHiddenTabStop = !open && Boolean(tabbablePath) && containsPath(entry.children ?? [], tabbablePath!)
-  const row = useFocusRowAfterRenaming(renaming)
+  const row = useFocusRowAfterRenaming(renaming || pickingIcon)
   // This tree says where the reader is, and a collapsed folder took that away:
   // measured in the app after moving a document into one, the footer read
   // "projects › alpha › root.md" and the tab read "root" while the tree drew no
@@ -261,10 +265,10 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
   }
   return (
     <div>
-      <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
+      <EntryContextMenu entry={entry} favorite={favorite} {...actions} onSetIconRequest={() => setPickingIcon(true)}>
         <div ref={row} className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
           {entry.label > 0 && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: color }} />}
-          {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
+          {pickingIcon ? <TreeRowIcon name={entry.name} depth={depth} onCommit={async (icon) => { await actions.onSetIcon(entry.path, icon, entry.identity ?? ""); returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} onCancel={() => { returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} /> : renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
             <ChevronDown className={cn("size-3 shrink-0 transition-transform duration-150", entry.label === 0 && "text-muted-foreground", open && "rotate-180")} />
             <span className="truncate" title={entry.name}>{entry.name}</span>
             {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}

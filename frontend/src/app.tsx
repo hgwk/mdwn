@@ -52,7 +52,7 @@ export function App() {
   const [settingsFocusNonce, setSettingsFocusNonce] = useState(0)
   const {
     createOpen, setCreateOpen, createFolderOpen, setCreateFolderOpen,
-    renamingEntry, setRenamingEntry, movingEntry, setMovingEntry, iconEntry, setIconEntry,
+    renamingEntry, setRenamingEntry, movingEntry, setMovingEntry,
   } = useWorkspaceDialogState(workspace.activationEpoch)
   const trashTarget = useTrashTarget(workspace.snapshot?.path, workspace.activationEpoch, workspace.inspectTrashTarget)
   const activeDocument = useMemo(
@@ -106,7 +106,6 @@ export function App() {
       creatingFolder: createFolderOpen,
       renaming: renamingEntry,
       moving: movingEntry,
-      settingIcon: iconEntry,
       trashing: trashTarget.target,
       unsavedPrompt: workspace.unsavedAction,
       choosingComparison: comparison.picking,
@@ -197,7 +196,7 @@ export function App() {
             onMoveRequest={setMovingEntry}
             onMove={favoriteEntryActions.moveAndRemap}
             onSetLabel={workspace.setFinderLabel}
-            onSetIconRequest={setIconEntry}
+            onSetIcon={workspace.setFolderIcon}
             onResetIcon={workspace.resetFinderIcon}
             onNewDocument={() => setCreateOpen(true)}
             onNewFolder={() => setCreateFolderOpen(true)}
@@ -280,7 +279,6 @@ export function App() {
         createFolderOpen={createFolderOpen} setCreateFolderOpen={setCreateFolderOpen}
         renamingEntry={renamingEntry} setRenamingEntry={setRenamingEntry}
         movingEntry={movingEntry} setMovingEntry={setMovingEntry}
-        iconEntry={iconEntry} setIconEntry={setIconEntry} onSetIcon={workspace.setFolderIcon}
         trashTarget={trashTarget.target} onTrashOpenChange={trashTarget.changeOpen}
         trashDisplayName={trashSupport.displayName} trashRecoverable={trashSupport.recoverable}
         onCreateDocument={workspace.createDocument} onCreateFolder={workspace.createFolder}

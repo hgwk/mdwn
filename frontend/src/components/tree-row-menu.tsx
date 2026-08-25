@@ -7,7 +7,7 @@ import type { RowActions } from "@/components/tree-row-actions"
 
 /** A row's own menu. Words rather than icons, apart from two marks that are the
     value itself: a colour swatch, and the character an icon would be set to. */
-export function EntryContextMenu({ entry, favorite, children, ...actions }: RowActions & { entry: WorkspaceEntry; favorite: boolean; children: React.ReactNode }) {
+export function EntryContextMenu({ entry, favorite, children, onSetIconRequest, ...actions }: RowActions & { entry: WorkspaceEntry; favorite: boolean; children: React.ReactNode; onSetIconRequest?: () => void }) {
   return (
     <ContextMenu>
       <ContextMenuTrigger render={<div />}>{children}</ContextMenuTrigger>
@@ -24,9 +24,11 @@ export function EntryContextMenu({ entry, favorite, children, ...actions }: RowA
             </ContextMenuRadioGroup>
           </ContextMenuSubContent>
         </ContextMenuSub>
-        {entry.isDir && (
+        {entry.isDir && onSetIconRequest && (
           <>
-            <ContextMenuItem onClick={() => actions.onSetIconRequest(entry)}>Set Icon…</ContextMenuItem>
+            {/* Opens the field on the row rather than a sheet over the window:
+                the palette needs somewhere to type, not a dialog. */}
+            <ContextMenuItem onClick={onSetIconRequest}>Set Icon…</ContextMenuItem>
             <ContextMenuItem onClick={() => actions.onResetIcon(entry.path, entry.identity ?? "")}>Reset Icon</ContextMenuItem>
           </>
         )}

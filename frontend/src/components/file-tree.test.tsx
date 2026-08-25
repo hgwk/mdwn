@@ -25,7 +25,7 @@ describe("FileTree", () => {
         onMoveRequest={() => {}}
         onMove={async () => {}}
         onSetLabel={() => {}}
-        onSetIconRequest={() => {}}
+        onSetIcon={async () => {}}
         onResetIcon={() => {}}
         trashSupported={true}
         trashDisplayName="Trash"
@@ -54,7 +54,7 @@ describe("FileTree", () => {
         onMoveRequest={() => {}}
         onMove={onMove}
         onSetLabel={() => {}}
-        onSetIconRequest={() => {}}
+        onSetIcon={async () => {}}
         onResetIcon={() => {}}
         trashSupported={true}
         trashDisplayName="Trash"
@@ -113,7 +113,7 @@ describe("FileTree", () => {
     onMoveRequest: () => {},
     onMove: async () => {},
     onSetLabel: () => {},
-    onSetIconRequest: () => {},
+    onSetIcon: async () => {},
     onResetIcon: () => {},
     trashSupported: true,
     trashDisplayName: "Trash",
@@ -122,7 +122,7 @@ describe("FileTree", () => {
 
   it("passes the rendered entry identity through context actions", async () => {
     const folder = entry("target", "/target", true, [], "folder-id")
-    const onSetIconRequest = vi.fn()
+    const onSetIcon = vi.fn(async () => {})
     const onRename = vi.fn()
     const onTrash = vi.fn()
     const onMoveRequest = vi.fn()
@@ -130,7 +130,7 @@ describe("FileTree", () => {
       <FileTree
         entries={[folder]}
         {...props}
-        onSetIconRequest={onSetIconRequest}
+        onSetIcon={onSetIcon}
         onRename={onRename} onRenameTo={async () => {}}
         onTrash={onTrash}
         onMoveRequest={onMoveRequest}
@@ -140,7 +140,7 @@ describe("FileTree", () => {
 
     fireEvent.contextMenu(row)
     fireEvent.click(await screen.findByText("Set Icon…"))
-    expect(onSetIconRequest).toHaveBeenCalledWith(expect.objectContaining({ identity: "folder-id" }))
+    expect(screen.getByRole("textbox", { name: /icon for/i })).toBeTruthy()
 
     fireEvent.contextMenu(row)
     fireEvent.click(await screen.findByText("Move…"))

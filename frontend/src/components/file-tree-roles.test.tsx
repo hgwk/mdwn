@@ -23,7 +23,7 @@ const handlers = {
   onMoveRequest: () => {},
   onMove: async () => {},
   onSetLabel: () => {},
-  onSetIconRequest: () => {},
+  onSetIcon: async () => {},
   onResetIcon: () => {},
   trashSupported: true,
   trashDisplayName: "Trash",
