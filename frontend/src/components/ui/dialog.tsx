@@ -2,6 +2,10 @@ import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 
 import { cn } from "@/lib/utils"
+// Every dialog in the app is built on this one, so this is the single place that
+// can answer where the focus goes when one closes. Without an answer it went to
+// the body.
+import { focusToReturnTo } from "@/lib/dialog-focus-return"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
@@ -41,6 +45,7 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  finalFocus,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
@@ -54,6 +59,7 @@ function DialogContent({
           "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100%-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-none bg-popover p-4 text-xs/relaxed text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
+        finalFocus={finalFocus ?? (() => focusToReturnTo())}
         {...props}
       >
         {children}
