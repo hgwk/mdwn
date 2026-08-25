@@ -15,7 +15,6 @@ import {
   type OpenMarkdownLinkDetail,
 } from "@/lib/markdown-link"
 
-import "@milkdown/kit/prose/view/style/prosemirror.css"
 
 interface MarkdownEditorProps {
   documentSession: number | undefined
@@ -105,9 +104,9 @@ function openPreviewLinkFromMiddleClick(event: React.MouseEvent<HTMLDivElement>)
 }
 
 /**
- * Formatted mode is intentionally read-only. Milkdown normalizes Markdown
- * when serializing, while CodeMirror keeps the literal file bytes. Editing is
- * therefore confined to source mode and this component only mirrors content.
+ * Formatted mode is intentionally read-only. A renderer's idea of the document is
+ * its own, while CodeMirror keeps the literal file bytes. Editing is therefore
+ * confined to source mode and this component only mirrors content.
  */
 function FormattedMarkdownPreview(
   { content, onEdit, documentSession }: Pick<MarkdownEditorProps, "content" | "onEdit" | "documentSession">,

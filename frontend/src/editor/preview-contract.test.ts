@@ -32,7 +32,11 @@ afterEach(async () => {
   }
 })
 
-const text = (node: Element | null) => node?.textContent ?? null
+/** The words, not the spacing. Two renderers lay the same document out with
+    different whitespace between blocks - one put nothing between a list item and
+    its nested list, the other a newline - and neither is what a reader is
+    promised. */
+const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim() ?? null
 
 describe("what a reader gets from the preview", () => {
   it("makes each heading level its own element", async () => {
@@ -71,7 +75,7 @@ describe("what a reader gets from the preview", () => {
   it("nests lists the way they were written", async () => {
     const doc = await preview("- a\n- b\n  - b1\n\n1. one\n2. two\n")
 
-    expect([...doc.querySelectorAll("ul > li")].map((item) => text(item))).toEqual(["a", "bb1", "b1"])
+    expect([...doc.querySelectorAll("ul > li")].map((item) => text(item))).toEqual(["a", "b b1", "b1"])
     expect(text(doc.querySelector("ul ul li"))).toBe("b1")
     expect([...doc.querySelectorAll("ol > li")].map((item) => text(item))).toEqual(["one", "two"])
   })
@@ -124,71 +128,67 @@ describe("what a reader gets from the preview", () => {
   })
 })
 
-/** Where the current renderer's answers live. The stylesheet draws list markers
-    and task boxes from these attributes, so anything replacing the renderer
-    either produces them or brings the stylesheet with it. */
+/** Where the current renderer's answers live. The stylesheet reads these, so
+    anything replacing the renderer either produces them or brings the stylesheet
+    with it. Re-pointed once already, when the renderer changed - which is what
+    this group is for. */
 describe("how the current renderer marks it", () => {
-  it("names a fence's language in an attribute rather than a class", async () => {
+  /** A language-xxx class on the code element, where every other Markdown
+      renderer puts it, rather than the attribute the previous one invented. */
+  it("names a fence's language with a class on the code", async () => {
     const doc = await preview("```ts\nconst a = 1\n```\n")
 
-    expect(doc.querySelector("pre")?.getAttribute("data-language")).toBe("ts")
+    expect(doc.querySelector("pre code")?.className).toBe("language-ts")
   })
 
-  /** No marker text in the DOM: the bullet and the number are drawn by CSS from
-      data-label, so a renderer that emits native list markers instead needs the
-      stylesheet's li:before rules taken back out or every item gets two. */
-  it("hands the stylesheet the marker to draw", async () => {
+  /** Native markers now. Nothing hands the stylesheet a bullet to draw, so the
+      li:before rules that used to draw one have to be gone or every item gets
+      two - one from the browser and one from the sheet. */
+  it("leaves the markers to the browser", async () => {
     const doc = await preview("- a\n\n1. one\n")
 
-    expect(doc.querySelector("ul li")?.getAttribute("data-label")).toBe("•")
-    expect(doc.querySelector("ol li")?.getAttribute("data-label")).toBe("1.")
-    expect(doc.querySelector("ul li")?.getAttribute("data-list-type")).toBe("bullet")
+    expect(doc.querySelector("ul li")?.getAttribute("data-label")).toBeNull()
+    expect(doc.querySelector("ul li")?.getAttribute("data-list-type")).toBeNull()
   })
 
-  /** A task item is a list item with two attributes, not a checkbox. Nothing
-      here carries the state to assistive technology - no input, no role, no
-      aria-checked - so a screen reader is read the text and told nothing about
-      whether it is done. Recorded as it is rather than as it should be: it is a
-      gap to close deliberately, not to discover by accident in a swap. */
-  it("marks a task with attributes a stylesheet can see and a screen reader cannot", async () => {
+  /** A task is a real checkbox, disabled. This closes a gap the previous renderer
+      had: it marked state with an attribute only a stylesheet could see, so a
+      screen reader was read the text and told nothing about whether it was done. */
+  it("makes a task a disabled checkbox that reports its own state", async () => {
     const doc = await preview("- [ ] undone\n- [x] done\n")
-    const [undone, done] = [...doc.querySelectorAll("li")]
+    const boxes = [...doc.querySelectorAll<HTMLInputElement>("input[type=checkbox]")]
 
-    expect(undone.getAttribute("data-item-type")).toBe("task")
-    expect(undone.getAttribute("data-checked")).toBe("false")
-    expect(done.getAttribute("data-checked")).toBe("true")
-    expect(doc.querySelector("input")).toBeNull()
-    expect(doc.querySelector("[aria-checked]")).toBeNull()
+    expect(boxes).toHaveLength(2)
+    expect(boxes.every((box) => box.disabled)).toBe(true)
+    expect(boxes.map((box) => box.checked)).toEqual([false, true])
   })
 
-  /** No thead: the header row sits in the body wearing an attribute, and the
-      alignment is an inline style rather than a class. */
-  it("puts the header row in the body and the alignment in a style", async () => {
+  it("puts the header row in a thead and the alignment in a style", async () => {
     const doc = await preview("| Left | Right |\n| :--- | ----: |\n| a | 1 |\n")
 
-    expect(doc.querySelector("thead")).toBeNull()
-    expect(doc.querySelector("tbody tr")?.getAttribute("data-is-header")).toBe("true")
+    expect(doc.querySelector("thead th")).not.toBeNull()
     expect(doc.querySelector("th")?.style.textAlign).toBe("left")
   })
 
-  /** Cell and item text is wrapped in a paragraph, which the stylesheet flattens
-      with a zero margin on li > p and inside cells. */
-  it("wraps block content in paragraphs inside cells and items", async () => {
+  /** No paragraph inside a cell or a tight list item, so the stylesheet's rules
+      for flattening those are dead weight rather than load-bearing. */
+  it("does not wrap cell and tight item content in paragraphs", async () => {
     const doc = await preview("| Left |\n| --- |\n| a |\n\n- item\n")
 
-    expect(doc.querySelector("td > p")).not.toBeNull()
-    expect(doc.querySelector("li > p")).not.toBeNull()
+    expect(doc.querySelector("td > p")).toBeNull()
+    expect(doc.querySelector("li > p")).toBeNull()
   })
 
-  /** Slugs are this renderer's own: lowercased and hyphenated, but punctuation
-      is kept where GitHub would drop it, and a repeat gets a "-#2" suffix. A
-      replacement will almost certainly disagree, and every fragment link in
-      every document a reader has written depends on the answer. */
-  it("keeps punctuation in a heading's id and numbers a repeat", async () => {
+  /** Slugs are GitHub's now: lowercased, punctuation dropped, a repeat suffixed
+      "-1". The previous renderer kept punctuation and suffixed "-#2", so a
+      fragment link written against a heading with punctuation in it resolves
+      differently than it did - which is the one thing in this swap a reader
+      could have written down and relied on. */
+  it("slugs a heading the way GitHub would", async () => {
     const doc = await preview("# Hello, World!\n\n## A B\n\n## A B\n")
 
-    expect(doc.querySelector("h1")?.id).toBe("hello,-world!")
-    expect([...doc.querySelectorAll("h2")].map((heading) => heading.id)).toEqual(["a-b", "a-b-#2"])
+    expect(doc.querySelector("h1")?.id).toBe("hello-world")
+    expect([...doc.querySelectorAll("h2")].map((heading) => heading.id)).toEqual(["a-b", "a-b-1"])
   })
 })
 
