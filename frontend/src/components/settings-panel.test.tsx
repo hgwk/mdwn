@@ -171,11 +171,18 @@ describe("the settings panel", () => {
     expect(panel.className).toContain("min-w-[232px]")
   })
 
-  it("still paints the chosen option from the attribute it carries", () => {
+  /** The shared toggle paints its chosen item with --muted, which was chosen
+      against the document background. On the panel's sidebar surface the two
+      are five units apart: measured in the running app, the chosen option was
+      invisible. It is marked the way this app marks the row you are on
+      everywhere else - the sidebar accent and a spine down its leading edge. */
+  it("marks the chosen option the way the tree marks the open document", () => {
     show({ themeMode: "dark" })
     const dark = screen.getAllByRole("radio").find((r) => r.textContent === "Dark")!
 
     expect(dark.hasAttribute("data-pressed")).toBe(true)
+    expect(dark.className).toContain("data-pressed:bg-sidebar-accent")
+    expect(dark.className).toContain("var(--spine)")
     expect(toggleVariants()).toContain("data-pressed:bg-muted")
   })
 })

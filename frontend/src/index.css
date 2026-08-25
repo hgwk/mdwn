@@ -24,8 +24,14 @@ body {
   box-sizing: border-box;
 }
 
+/* The window chrome is draggable, so a control inside it has to say it is not.
+   This rule carried `font: inherit` as well, which Tailwind's preflight already
+   says from inside a layer - and saying it again out here, where nothing is
+   layered, outranked every text-size utility in the app. Buttons drew at
+   whatever they inherited and the classes written to size them did nothing:
+   the settings options asked for 12px, drew at 16, and pushed their rows past
+   the edge of the panel. Nothing about fonts belongs in this rule. */
 button,
 input {
-  font: inherit;
   --wails-draggable: no-drag;
 }

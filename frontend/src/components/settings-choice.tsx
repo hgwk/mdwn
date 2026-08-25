@@ -14,12 +14,23 @@ interface SettingsChoiceProps<T extends string> {
  * One row of a settings page: a named choice, a line saying what it is for, and
  * the options side by side.
  *
- * A segmented row rather than a stack of radios, because every choice here has
- * two or three options and reads as one control - the same shape macOS uses for
- * exactly this. Base UI's toggle group carries the selection; the radio role and
- * checked state are set on top of it, because to a reader this is one-of-several
- * rather than a row of independent buttons, and a group of pressed buttons is
- * what a formatting toolbar is.
+ * One control rather than a row of independent buttons: Base UI's toggle group
+ * carries the selection, and the radio role and checked state are set on top of
+ * it, because to a reader this is one-of-several and a group of pressed buttons
+ * is what a formatting toolbar is.
+ *
+ * The chosen option is marked with the sidebar accent and a spine down its
+ * leading edge, which is how this app marks the document you have open. The
+ * shared toggle paints its chosen item with --muted, picked against the document
+ * background; on this panel's sidebar surface the two are five units apart and
+ * measured as invisible in the running app.
+ *
+ * Stacked rather than side by side. Side by side was right in the dialog this
+ * page used to be, and wrong the moment it moved into a panel: three options
+ * with real words in them measured 293px against a 288px panel, and the last of
+ * every group was cut off at the edge. A column fits at any width the panel can
+ * be dragged to, and it leaves room for what an option costs to sit beside its
+ * name rather than under it.
  *
  * A settings row always has an answer, so a press that would clear the group is
  * ignored rather than leaving the reader with none selected.
@@ -49,6 +60,8 @@ export function SettingsChoice<T extends string>(
         aria-describedby={hintId}
         variant="outline"
         size="sm"
+        orientation="vertical"
+        className="w-full"
         value={[value]}
         onFocus={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) return
@@ -68,11 +81,11 @@ export function SettingsChoice<T extends string>(
             data-choice={option.value}
             aria-checked={value === option.value}
             aria-pressed={undefined}
-            className="flex-col items-start gap-0 px-3 py-1.5 text-xs"
+            className="w-full justify-between gap-3 px-3 text-xs data-pressed:bg-sidebar-accent data-pressed:shadow-[inset_2px_0_0_var(--spine)]"
           >
-            <span>{option.label}</span>
+            <span className="truncate">{option.label}</span>
             {option.detail && (
-              <span className="text-[10px] font-normal text-muted-foreground">{option.detail}</span>
+              <span className="shrink-0 text-[10px] font-normal text-muted-foreground">{option.detail}</span>
             )}
           </ToggleGroupItem>
         ))}
