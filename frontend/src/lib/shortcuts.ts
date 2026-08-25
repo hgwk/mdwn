@@ -31,6 +31,14 @@ export function commandForKey(
   return found ? found.command : null
 }
 
+/** The chord as separate keys, for drawing one key per cap. Kept beside the
+    single string, which is still what a tooltip or a sentence wants. */
+export function shortcutKeyParts(shortcut: Shortcut, onMac: boolean): string[] {
+  const key = shortcut.key === "\\" ? "\\" : shortcut.key.toUpperCase()
+  if (onMac) return [...(shortcut.shift ? ["⇧"] : []), "⌘", key]
+  return [...(shortcut.shift ? ["Shift"] : []), "Ctrl", key]
+}
+
 export function shortcutKeys(shortcut: Shortcut, onMac: boolean): string {
   const key = shortcut.key === "\\" ? "\\" : shortcut.key.toUpperCase()
   if (onMac) return `${shortcut.shift ? "⇧" : ""}⌘${key}`

@@ -37,9 +37,9 @@ describe("the settings page", () => {
   it("shows which one is on", () => {
     show({ themeMode: "dark", comfort: "soft", editorMode: "formatted" })
 
-    expect((screen.getByRole("radio", { name: /^Dark/ }) as HTMLInputElement).checked).toBe(true)
-    expect((screen.getByRole("radio", { name: /^Softer/ }) as HTMLInputElement).checked).toBe(true)
-    expect((screen.getByRole("radio", { name: /^Formatted preview/ }) as HTMLInputElement).checked).toBe(true)
+    for (const name of [/^Dark/, /^Softer/, /^Formatted preview/]) {
+      expect(screen.getByRole("radio", { name, checked: true })).toBeTruthy()
+    }
   })
 
   it.each([
@@ -64,13 +64,16 @@ describe("the settings page", () => {
     expect(screen.getByText(/brightness of the room/i)).toBeTruthy()
   })
 
-  // Otherwise only reachable by holding the modifier for a moment, which nothing
-  // tells you about.
-  it("lists the keyboard shortcuts", () => {
+  /** The shortcut list lived here for a moment and made the page mostly not
+      settings - 264px of reference against 300px of choices, which is what forced
+      it to scroll. Every shortcut is on the menu bar now, beside the command it
+      runs, which is where a Mac reader looks and cannot drift from what the app
+      answers. The page says so rather than repeating it. */
+  it("points at the menu bar rather than repeating it", () => {
     show()
 
-    expect(screen.getByText("New document")).toBeTruthy()
-    expect(screen.getByText("Toggle sidebar")).toBeTruthy()
+    expect(screen.getByText(/Every shortcut it answers is on the menu bar/)).toBeTruthy()
+    expect(screen.queryByText("Toggle sidebar")).toBeNull()
   })
 
   // Said once, here, rather than only when a reader runs into it.

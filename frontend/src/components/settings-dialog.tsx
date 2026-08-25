@@ -2,8 +2,6 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Button } from "@/components/ui/button"
 import { SettingsChoice } from "@/components/settings-choice"
 import type { EditorMode } from "@/hooks/use-editor-mode"
-import { isMac } from "@/lib/platform"
-import { shortcutKeys, shortcuts } from "@/lib/shortcuts"
 import type { Comfort, ThemeMode } from "@/lib/theme"
 
 interface SettingsDialogProps {
@@ -18,7 +16,7 @@ interface SettingsDialogProps {
 }
 
 /**
- * The three things MDWN remembers about how it looks, and the two it will not do.
+ * The three things MDWN remembers about how it looks, and the three it will not do.
  *
  * Nothing here was hidden before - the theme and the view both have a toggle in
  * the footer. Contrast is what needed a page: a fourth and fifth state cannot go
@@ -33,10 +31,10 @@ interface SettingsDialogProps {
 export function SettingsDialog(props: SettingsDialogProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="max-h-[80vh] overflow-y-auto">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Settings</DialogTitle>
-          <DialogDescription>What MDWN remembers between sessions.</DialogDescription>
+          <DialogDescription>What MDWN remembers between sessions. Every shortcut it answers is on the menu bar, beside the command it runs.</DialogDescription>
         </DialogHeader>
 
         <div className="my-5 grid gap-6">
@@ -71,21 +69,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
               { value: "formatted", label: "Formatted preview" },
             ]}
           />
-
-          <section className="grid gap-2">
-            <h3 className="text-xs font-medium">Keyboard</h3>
-            <p className="text-[11px] leading-5 text-muted-foreground">
-              Also shown by holding {isMac ? "⌘" : "Ctrl"} for a moment.
-            </p>
-            <dl className="grid gap-1 text-[11px]">
-              {shortcuts.map((shortcut) => (
-                <div key={shortcut.command} className="flex items-center justify-between gap-4">
-                  <dt className="min-w-0 truncate">{shortcut.label}</dt>
-                  <dd className="shrink-0 text-muted-foreground">{shortcutKeys(shortcut, isMac)}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
 
           {/* Said once, here, rather than only when a reader runs into it. */}
           <section className="grid gap-2">

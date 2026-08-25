@@ -1,5 +1,6 @@
 import { isMac } from "@/lib/platform"
-import { shortcutKeys, shortcuts } from "@/lib/shortcuts"
+import { Kbd, KbdGroup } from "@/components/ui/kbd"
+import { shortcutKeyParts, shortcuts } from "@/lib/shortcuts"
 
 /** Read straight from the table the window listener matches on. This used to be
     a second hardcoded list, so changing a key here or there could leave the
@@ -11,7 +12,9 @@ export function ShortcutGuide({ visible }: { visible: boolean }) {
       {shortcuts.map((shortcut) => (
         <div key={shortcut.command} className="flex items-center justify-between px-2 py-1.5">
           <span>{shortcut.label}</span>
-          <kbd className="text-muted-foreground">{shortcutKeys(shortcut, isMac)}</kbd>
+          <KbdGroup>
+            {shortcutKeyParts(shortcut, isMac).map((part) => <Kbd key={part}>{part}</Kbd>)}
+          </KbdGroup>
         </div>
       ))}
     </aside>

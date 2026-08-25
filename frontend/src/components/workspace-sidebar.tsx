@@ -1,4 +1,4 @@
-import { FilePlus, FolderOpen, FolderPlus, SlidersHorizontal } from "lucide-react"
+import { FilePlus, FolderOpen, FolderPlus } from "lucide-react"
 import { useMemo } from "react"
 
 import { FileTree } from "@/components/file-tree"
@@ -30,7 +30,6 @@ interface WorkspaceSidebarProps {
   onNewDocument: () => void
   onNewFolder: () => void
   onOpenWorkspace: () => void
-  onOpenSettings: () => void
   trashSupported: boolean
   trashDisplayName: string
   onResizeStart: (event: React.PointerEvent) => void
@@ -69,7 +68,6 @@ export function WorkspaceSidebar({
   onNewDocument,
   onNewFolder,
   onOpenWorkspace,
-  onOpenSettings,
   trashSupported,
   trashDisplayName,
   onResizeStart,
@@ -149,25 +147,6 @@ export function WorkspaceSidebar({
           </span>
         </div>
         <ThemeToggle mode={themeMode} onCycle={onCycleTheme} />
-        {/* Beside the theme toggle: both are about the window rather than about
-            any document, and the toggle is the one setting that also lives in
-            the page it opens. */}
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="sm"
-                className="shrink-0 px-2"
-                aria-label="Settings"
-                onClick={onOpenSettings}
-              />
-            }
-          >
-            <SlidersHorizontal className="size-3" />
-          </TooltipTrigger>
-          <TooltipContent side="top">Settings</TooltipContent>
-        </Tooltip>
       </footer>
       <div
         role="separator"

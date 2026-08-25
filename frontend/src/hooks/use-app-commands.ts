@@ -16,6 +16,7 @@ export interface AppCommandHandlers {
   onCloseTab: () => void
   onToggleSidebar: () => void
   onToggleSource: () => void
+  onOpenSettings: () => void
 }
 
 /**
@@ -76,5 +77,6 @@ export function commands(handlers: AppCommandHandlers): Record<string, () => voi
     "close-tab": handlers.onCloseTab,
     "toggle-sidebar": handlers.onToggleSidebar,
     "toggle-source": handlers.onToggleSource,
+    "open-settings": handlers.onOpenSettings,
   }
 }

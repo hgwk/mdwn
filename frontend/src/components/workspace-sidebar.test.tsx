@@ -50,7 +50,6 @@ function show(handlers: Partial<Parameters<typeof WorkspaceSidebar>[0]> = {}) {
     onNewDocument: () => {},
     onNewFolder: () => {},
     onOpenWorkspace: () => {},
-    onOpenSettings: () => {},
     trashSupported: true,
     trashDisplayName: "Trash",
     onResizeStart: () => {},

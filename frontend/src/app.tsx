@@ -118,6 +118,7 @@ export function App() {
     onCloseTab: () => { if (activeDocument) workspace.closeDocument(activeDocument.path) },
     onToggleSidebar: () => setSidebarOpen((current) => !current),
     onToggleSource: () => void toggleEditorMode(),
+    onOpenSettings: () => setSettingsOpen(true),
   })
 
   if (!workspace.snapshot) {
@@ -197,7 +198,6 @@ export function App() {
             onNewDocument={() => setCreateOpen(true)}
             onNewFolder={() => setCreateFolderOpen(true)}
             onOpenWorkspace={() => void workspace.openWorkspace()}
-            onOpenSettings={() => setSettingsOpen(true)}
             trashSupported={trashSupport.supported}
             trashDisplayName={trashSupport.displayName}
             onResizeStart={sidebar.beginResize}
