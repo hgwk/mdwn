@@ -45,6 +45,26 @@ export function useFocusRowAfterRenaming(renaming: boolean) {
  */
 export function useTreeTabStop(tabbablePath: string | undefined) {
   const tree = useRef<HTMLElement>(null)
+  const lastFocused = useRef<{ path: string; index: number } | null>(null)
+
+  // Which row the reader was on, so that if it goes there is somewhere to put
+  // them. Read from the tree's own focus rather than from the selection, because
+  // the row they are standing on and the document they have open are not the
+  // same thing.
+  useEffect(() => {
+    const container = tree.current
+    if (!container) return
+    const remember = (event: FocusEvent) => {
+      const target = event.target instanceof HTMLElement ? event.target : null
+      const row = target?.closest<HTMLElement>("[data-tree-row]")
+      if (!row) return
+      const rows = allRows(container)
+      lastFocused.current = { path: row.dataset.treeRowPath ?? "", index: rows.indexOf(row) }
+    }
+    container.addEventListener("focusin", remember)
+    return () => container.removeEventListener("focusin", remember)
+  }, [])
+
   useEffect(() => {
     const container = tree.current
     if (!container) return
@@ -53,12 +73,37 @@ export function useTreeTabStop(tabbablePath: string | undefined) {
     if (renamed && focusDroppedToBody()) {
       container.querySelector<HTMLElement>(`[data-tree-row-identity="${renamed}"]`)?.focus()
     }
+
+    // A row the reader was standing on can go without them asking - trashed, or
+    // moved out of this tree. Measured in the running app: the active element
+    // was <body>, so the tab stop below was repaired and Tab reached the sidebar
+    // again, but from the top of the window rather than from where they were.
+    // The row that took its place is where they were, so that is where they go.
+    const was = lastFocused.current
+    if (was && focusDroppedToBody()) {
+      const rows = allRows(container)
+      if (!rows.some((row) => row.dataset.treeRowPath === was.path)) {
+        lastFocused.current = null
+        const heir = rows[Math.min(was.index, rows.length - 1)]
+        if (heir) {
+          rows.forEach((row) => { row.tabIndex = -1 })
+          heir.tabIndex = 0
+          heir.focus()
+          return
+        }
+      }
+    }
+
     // One selector that stops at the first hit, so a five thousand row tree is
     // not walked on every render just to learn that nothing is wrong.
     if (container.querySelector('[data-tree-row][tabindex="0"]')) return
-    const rows = [...container.querySelectorAll<HTMLElement>("[data-tree-row]")]
+    const rows = allRows(container)
     const chosen = rows.find((row) => row.dataset.treeRowPath === tabbablePath) ?? rows[0]
     if (chosen) chosen.tabIndex = 0
   })
   return tree
+}
+
+function allRows(container: HTMLElement) {
+  return [...container.querySelectorAll<HTMLElement>("[data-tree-row]")]
 }
