@@ -23,6 +23,17 @@ interface SettingsChoiceProps<T extends string> {
  *
  * A settings row always has an answer, so a press that would clear the group is
  * ignored rather than leaving the reader with none selected.
+ *
+ * The choice follows the focus. An arrow key moves the focus along a toggle
+ * group without moving what is selected, which is right for a toolbar and wrong
+ * for a radiogroup - and a reader who cannot see the outline would arrow to an
+ * option, hear it announced as not checked, and have to press space to mean it.
+ * Reading the option off whatever received the focus keeps the two together
+ * without reimplementing the navigation itself, so arrows, Home and End all
+ * behave the same way. Only once the reader is inside the row, though: the
+ * dialog lands the focus on the first option when it opens, and following that
+ * would set a reader's theme back to the system for opening the page to look
+ * at it.
  */
 export function SettingsChoice<T extends string>(
   { label, hint, value, onChange, options }: SettingsChoiceProps<T>,
@@ -39,6 +50,11 @@ export function SettingsChoice<T extends string>(
         variant="outline"
         size="sm"
         value={[value]}
+        onFocus={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) return
+          const focused = (event.target as HTMLElement).getAttribute("data-choice")
+          if (focused && focused !== value) onChange(focused as T)
+        }}
         onValueChange={(next: string[]) => {
           const [chosen] = next
           if (chosen) onChange(chosen as T)
@@ -49,6 +65,7 @@ export function SettingsChoice<T extends string>(
             key={option.value}
             value={option.value}
             role="radio"
+            data-choice={option.value}
             aria-checked={value === option.value}
             aria-pressed={undefined}
             className="flex-col items-start gap-0 px-3 py-1.5 text-xs"

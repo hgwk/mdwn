@@ -90,6 +90,36 @@ describe("the settings page", () => {
     own aria-pressed along. A radio is checked or not; pressed is what a
     formatting toolbar's buttons are, and an element claiming both leaves a
     reader who cannot see the outline to reconcile two answers to one question. */
+/** Measured in the running app: an arrow key moves the focus across a settings
+    row but leaves the selection where it was, because underneath it is a toggle
+    group and that is toolbar behaviour. A radiogroup promises the opposite, and
+    a reader who cannot see the outline hears "Light, not checked" while the
+    theme stays dark. The choice follows the focus instead. */
+it("moves the choice wherever the focus goes", () => {
+  const spy = vi.fn()
+  show({ themeMode: "dark", onThemeMode: spy })
+  const radios = screen.getAllByRole("radio")
+  radios.find((r) => r.textContent === "Dark")!.focus()
+
+  radios.find((r) => r.textContent === "Light")!.focus()
+
+  expect(spy).toHaveBeenCalledWith("light")
+})
+
+/** Following the focus only counts once the reader is inside the row. The
+    dialog puts the focus on the first option when it opens, so without this a
+    reader on a dark theme would have it silently set back to the system the
+    moment they opened the page to look at it - measured in the running app
+    before this guard existed. */
+it("leaves the choice alone when the focus arrives from outside", () => {
+  const spy = vi.fn()
+  show({ themeMode: "dark", onThemeMode: spy })
+
+  screen.getAllByRole("radio").find((r) => r.textContent === "Follow the system")!.focus()
+
+  expect(spy).not.toHaveBeenCalled()
+})
+
 it("still shows the chosen one once pressed is gone", () => {
   show({ themeMode: "dark" })
   const dark = screen.getAllByRole("radio").find((r) => r.textContent === "Dark")!
