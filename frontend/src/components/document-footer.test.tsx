@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { DocumentFooter } from "@/components/document-footer"
@@ -59,5 +59,38 @@ describe("the footer's view switch", () => {
     show("source")
 
     expect(screen.getByRole("button", { name: "Formatted preview" }).querySelectorAll("svg").length).toBe(2)
+  })
+
+  /** Measured in the running app: focus was on this control, Space switched the
+      view, and the source editor took the focus as it mounted - so a second Space,
+      pressed to switch back, typed a space into the document instead. A control
+      the reader is operating keeps its focus. */
+  it("keeps the focus when the view it switches to takes it away", async () => {
+    const thief = document.createElement("input")
+    document.body.append(thief)
+    show("source", async () => { thief.focus() })
+    const toggle = screen.getByRole("button", { name: "Formatted preview" })
+    toggle.focus()
+
+    fireEvent.click(toggle)
+    await waitFor(() => expect(document.activeElement).toBe(toggle))
+
+    thief.remove()
+  })
+
+  /** Only when it had the focus to begin with. A press with the mouse leaves the
+      reader wherever they were - in the document, most likely - and pulling them
+      onto a footer control would be worse than doing nothing. */
+  it("does not reach for the focus when it never had it", async () => {
+    const elsewhere = document.createElement("input")
+    document.body.append(elsewhere)
+    show("source", async () => {})
+    elsewhere.focus()
+
+    fireEvent.click(screen.getByRole("button", { name: "Formatted preview" }))
+    await Promise.resolve()
+
+    expect(document.activeElement).toBe(elsewhere)
+    elsewhere.remove()
   })
 })
