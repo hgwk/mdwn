@@ -10,6 +10,18 @@ import { Streamdown } from "streamdown"
  * MDWN's file buffer is the literal text on disk, and nothing here is allowed to
  * become that.
  */
+/**
+ * The blocks of a rendered document, in the order they are read.
+ *
+ * The position memory keeps the reader's place as the index of the block that was
+ * at the top of the pane, so it has to be able to find them. It used to look for
+ * a class the previous renderer happened to put on its container; when the
+ * renderer changed, the selector matched nothing and every document silently
+ * opened at the top. It is declared here, beside the element that produces it, so
+ * the two cannot drift apart again.
+ */
+export const PREVIEW_BLOCK_SELECTOR = ".mdwn-preview-blocks > *"
+
 export interface MarkdownPreview {
   readonly source: string
   update: (source: string) => void
@@ -130,7 +142,7 @@ function PreviewDocument({ source }: { source: string }) {
       aria-label="Formatted Markdown preview"
       contentEditable={false}
     >
-      <Streamdown {...quiet} components={plain} remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins}>
+      <Streamdown className="mdwn-preview-blocks" {...quiet} components={plain} remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins}>
         {source}
       </Streamdown>
     </div>

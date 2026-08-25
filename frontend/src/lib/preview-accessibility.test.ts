@@ -15,17 +15,20 @@ describe("formatted preview accessibility", () => {
     expect(table.getAttribute("aria-label")).toMatch(/arrow keys/i)
   })
 
-  it.each([
-    ["false", "Incomplete task: Write tests"],
-    ["true", "Completed task: Write tests"],
-  ])("names the checked state %s without changing task text", (checked, expected) => {
+  /** A task item used to be labelled here, because the renderer of the day marked
+      its state with an attribute only a stylesheet could see and a screen reader
+      was told nothing. It is a real disabled checkbox now and reports its own
+      state, so labelling the item as well would say it twice - once from the
+      label and once from the control inside it. */
+  it("leaves a task item alone, because its checkbox speaks for itself", () => {
     const root = document.createElement("div")
-    root.innerHTML = `<ul><li data-item-type="task" data-checked="${checked}">Write tests</li></ul>`
+    root.innerHTML = '<ul><li><input type="checkbox" checked disabled>Write tests</li></ul>'
 
     annotatePreviewAccessibility(root)
 
     const item = root.querySelector("li")!
-    expect(item.getAttribute("aria-label")).toBe(expected)
+    expect(item.getAttribute("aria-label")).toBeNull()
+    expect(root.querySelector<HTMLInputElement>("input")!.checked).toBe(true)
     expect(item.textContent).toBe("Write tests")
   })
 })

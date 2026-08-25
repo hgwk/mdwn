@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react"
 import { BrowserOpenURL } from "../../wailsjs/runtime/runtime"
 import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
 import { recallPreviewPosition, rememberPreviewPosition } from "@/lib/preview-position"
-import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
+import { PREVIEW_BLOCK_SELECTOR, createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
 import type { EditorMode } from "@/hooks/use-editor-mode"
 import { cn } from "@/lib/utils"
 import { annotatePreviewAccessibility } from "@/lib/preview-accessibility"
@@ -123,7 +123,7 @@ function FormattedMarkdownPreview(
   // above where they had got to. A block rather than a pixel, for the reason
   // written in editor-position.ts: the pane may have been resized between the two
   // visits, and then the same pixel is a different place.
-  const blocks = () => [...(host.current?.querySelectorAll<HTMLElement>(".ProseMirror > *") ?? [])]
+  const blocks = () => [...(host.current?.querySelectorAll<HTMLElement>(PREVIEW_BLOCK_SELECTOR) ?? [])]
 
   const recordPlace = () => {
     const pane = host.current

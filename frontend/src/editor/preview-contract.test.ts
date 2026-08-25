@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest"
 
-import { createMarkdownPreview } from "@/editor/create-editor"
+import { PREVIEW_BLOCK_SELECTOR, createMarkdownPreview } from "@/editor/create-editor"
 
 /**
  * What the formatted preview turns Markdown into, measured against the renderer
@@ -117,6 +117,19 @@ describe("what a reader gets from the preview", () => {
     expect(doc.querySelector("b")).toBeNull()
     expect(doc.textContent).toContain("<script>")
     expect(doc.textContent).toContain("<b>")
+  })
+
+  /** The position memory keeps the reader's place as the index of the block that
+      was at the top, so it has to be able to find the blocks. It looked for
+      ".ProseMirror > *", which the previous renderer produced and this one does
+      not: measured after the swap, every document opened at the top and no place
+      was ever recorded. The selector lives with the renderer now, so the two
+      cannot drift apart again. */
+  it("lays its blocks out where the position memory looks for them", async () => {
+    const doc = await preview("# One\n\nFirst.\n\nSecond.\n\n- a\n")
+
+    const blocks = [...doc.querySelectorAll(PREVIEW_BLOCK_SELECTOR)]
+    expect(blocks.map((block) => block.tagName.toLowerCase())).toEqual(["h1", "p", "p", "ul"])
   })
 
   it("is a document nobody can type into", async () => {
