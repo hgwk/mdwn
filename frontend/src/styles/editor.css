@@ -57,3 +57,35 @@
    is what keeps the two sides on the same line. */
 .mdwn-comparison .cm-mergeView { height: 100%; }
 .mdwn-comparison .cm-mergeView:focus-visible { outline: 1px solid var(--ring); outline-offset: -1px; }
+
+/* What the comparison marks, in this app's ink rather than the package's.
+   Measured before: a changed line was tinted rgba(160,128,100,0.08), which is 13
+   to 17 in RGB distance from the background across all four palettes - at the
+   edge of visible - the word-level mark was fully transparent so it drew nothing
+   at all, and the gutter was rgb(238,68,51), a bright red and the only saturated
+   colour in the window.
+
+   Two weights instead: a changed line reads as a block that differs, and the words
+   that actually differ inside it are stronger. Both are the foreground at low
+   alpha, so they follow the theme and the contrast setting rather than sitting
+   outside them, and they stay monotone. The margin says which lines changed with
+   the same ink the tree uses for a spine. */
+/* Three selectors deep, because @codemirror/merge injects its own rules at
+   runtime with the same specificity and later ordering, so a shorter selector
+   loses on order alone - which is how the first cut of this left the line tint
+   and the red gutter exactly as they were while the word mark, which the package
+   leaves unpainted, took. */
+.mdwn-comparison .cm-mergeView .cm-changedLine,
+.mdwn-comparison .cm-mergeView .cm-deletedLine,
+.mdwn-comparison .cm-mergeView .cm-insertedLine {
+  background-color: color-mix(in oklch, var(--foreground) 12%, transparent);
+}
+
+.mdwn-comparison .cm-mergeView .cm-changedText {
+  background-color: color-mix(in oklch, var(--foreground) 26%, transparent);
+}
+
+.mdwn-comparison .cm-mergeView .cm-changedLineGutter {
+  background-color: transparent;
+  box-shadow: inset 2px 0 0 var(--spine);
+}
