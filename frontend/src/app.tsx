@@ -97,7 +97,7 @@ export function App() {
     }
   }, [workspace.openFile, workspace.quitApplication])
 
-  useAppCommands({
+  const commands = useAppCommands({
     resolvingUnsaved: workspace.resolvingUnsaved,
     modals: {
       creatingDocument: createOpen,
@@ -282,7 +282,7 @@ export function App() {
         onMove={favoriteEntryActions.moveAndRemap}
         onTrash={async (path, identity) => { favorites.remove(await workspace.trashEntry(path, identity)) }}
       />
-      <ShortcutGuide visible={commandGuideVisible} />
+      <ShortcutGuide visible={commandGuideVisible && commands.available} />
       <UnsavedChangesDialog
         action={workspace.unsavedAction}
         resolving={workspace.resolvingUnsaved}

@@ -36,6 +36,8 @@ export interface AppCommandHandlers {
  * permission, and the browser tab wails dev serves has no menu at all.
  */
 export function useAppCommands(handlers: AppCommandHandlers) {
+  const available = commandIsAvailable(handlers)
+
   useEffect(() => {
     const run = (command: string) => {
       if (!commandIsAvailable(handlers)) return
@@ -55,6 +57,13 @@ export function useAppCommands(handlers: AppCommandHandlers) {
       window.removeEventListener("keydown", listener)
     }
   })
+
+  // Reported back so the guide a held modifier raises can say the same thing the
+  // guard does. It listed nine shortcuts while a dialog was open and every one of
+  // them would have been refused - and the reader most likely holding the key
+  // there is reaching for Cmd+W to dismiss the dialog, which is the case the
+  // guard exists for.
+  return { available }
 }
 
 /**
