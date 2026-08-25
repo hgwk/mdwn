@@ -61,3 +61,36 @@
   --accent: oklch(0.295 0.014 256); --accent-foreground: oklch(0.955 0.003 250); --destructive: oklch(0.665 0.165 24); --border: oklch(0.985 0.004 250 / 10%); --input: oklch(0.985 0.004 250 / 15%); --ring: oklch(0.72 0.008 250); --spine: oklch(0.922 0.004 250); --link: oklch(0.922 0.004 250);
   --chart-1: oklch(0.922 0.004 250); --chart-2: oklch(0.655 0.012 254); --chart-3: oklch(0.545 0.014 256); --chart-4: oklch(0.44 0.014 257); --chart-5: oklch(0.33 0.013 258); --sidebar: oklch(0.175 0.01 258); --sidebar-foreground: oklch(0.9 0.004 250); --sidebar-primary: oklch(0.905 0.006 250); --sidebar-primary-foreground: oklch(0.175 0.01 258); --sidebar-accent: oklch(0.255 0.012 258); --sidebar-accent-foreground: oklch(0.955 0.003 250); --sidebar-border: oklch(0.985 0.004 250 / 8%); --sidebar-ring: oklch(0.72 0.008 250);
 }
+
+/* Softer contrast, on either theme.
+   Pure black on white measures 21:1 and tires the eye; light text on a very dark
+   background blooms, which is painful with astigmatism. The palettes above
+   already avoid both ends - 16.4:1 light, 14.2:1 dark. This steps further in:
+   12.6:1 and 10.6:1, still well past the 7:1 WCAG asks of body text at its
+   strictest. Only the surfaces the reader looks through move; everything else is
+   the preset above, which stays the one place the palette is defined. */
+.comfort-soft {
+  --background: oklch(0.972 0.006 85); --foreground: oklch(0.30 0.014 258);
+  --card: oklch(0.972 0.006 85); --card-foreground: oklch(0.30 0.014 258);
+  --popover: oklch(0.978 0.005 85); --popover-foreground: oklch(0.30 0.014 258);
+  --muted: oklch(0.94 0.008 85); --muted-foreground: oklch(0.53 0.012 256);
+  --accent: oklch(0.93 0.009 85); --accent-foreground: oklch(0.30 0.014 258);
+  --secondary: oklch(0.94 0.008 85); --secondary-foreground: oklch(0.33 0.016 255);
+  --border: oklch(0.89 0.008 85); --input: oklch(0.88 0.009 85);
+  --spine: oklch(0.30 0.014 258); --link: oklch(0.30 0.014 258);
+  --sidebar: oklch(0.948 0.008 85); --sidebar-foreground: oklch(0.32 0.013 258);
+  --sidebar-accent: oklch(0.918 0.010 85); --sidebar-accent-foreground: oklch(0.30 0.014 258);
+  --sidebar-border: oklch(0.886 0.008 85);
+}
+
+.dark.comfort-soft {
+  --background: oklch(0.245 0.011 258); --foreground: oklch(0.86 0.005 250);
+  --card: oklch(0.272 0.012 258); --card-foreground: oklch(0.86 0.005 250);
+  --popover: oklch(0.282 0.012 258); --popover-foreground: oklch(0.86 0.005 250);
+  --muted: oklch(0.305 0.012 258); --muted-foreground: oklch(0.635 0.011 254);
+  --accent: oklch(0.325 0.013 256); --accent-foreground: oklch(0.9 0.004 250);
+  --secondary: oklch(0.315 0.012 258); --secondary-foreground: oklch(0.86 0.005 250);
+  --spine: oklch(0.86 0.005 250); --link: oklch(0.86 0.005 250);
+  --sidebar: oklch(0.218 0.01 258); --sidebar-foreground: oklch(0.845 0.005 250);
+  --sidebar-accent: oklch(0.295 0.012 258); --sidebar-accent-foreground: oklch(0.9 0.004 250);
+}

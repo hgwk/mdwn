@@ -5,6 +5,7 @@ import { ConsumeLaunchPath } from "../wailsjs/go/main/App"
 import { EventsOn, WindowToggleMaximise } from "../wailsjs/runtime/runtime"
 
 import { ComparisonDialog } from "@/components/comparison-dialog"
+import { SettingsDialog } from "@/components/settings-dialog"
 import { DocumentComparison } from "@/components/document-comparison"
 import { DocumentFooter } from "@/components/document-footer"
 import { EmptyDocumentPanel } from "@/components/empty-document-panel"
@@ -39,13 +40,14 @@ import { isMac, trafficLightInset } from "@/lib/platform"
 export function App() {
   const workspace = useWorkspace()
   const trashSupport = useTrashSupport()
-  const { mode, cycleTheme } = useTheme()
+  const { mode, cycleTheme, comfort, setComfort, setThemeMode } = useTheme()
   const favorites = useFavorites(workspace.snapshot?.path ?? null, workspace.snapshot?.identity ?? "")
   const editorMode = useEditorMode()
   const comparison = useDocumentComparison(workspace.documents, workspace.activePath)
   const commandGuideVisible = useCommandGuide()
   const sidebar = useSidebarWidth()
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const {
     createOpen, setCreateOpen, createFolderOpen, setCreateFolderOpen,
     renamingEntry, setRenamingEntry, movingEntry, setMovingEntry, iconEntry, setIconEntry,
@@ -105,7 +107,7 @@ export function App() {
       settingIcon: iconEntry,
       trashing: trashTarget.target,
       unsavedPrompt: workspace.unsavedAction,
-      choosingComparison: comparison.picking,
+      choosingComparison: comparison.picking || settingsOpen,
     },
     onNewDocument: () => setCreateOpen(true),
     onNewFolder: () => setCreateFolderOpen(true),
@@ -194,6 +196,7 @@ export function App() {
             onNewDocument={() => setCreateOpen(true)}
             onNewFolder={() => setCreateFolderOpen(true)}
             onOpenWorkspace={() => void workspace.openWorkspace()}
+            onOpenSettings={() => setSettingsOpen(true)}
             trashSupported={trashSupport.supported}
             trashDisplayName={trashSupport.displayName}
             onResizeStart={sidebar.beginResize}
@@ -244,6 +247,17 @@ export function App() {
           )}
         </section>
       </div>
+
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        themeMode={mode}
+        onThemeMode={setThemeMode}
+        comfort={comfort}
+        onComfort={setComfort}
+        editorMode={editorMode.mode}
+        onEditorMode={editorMode.setMode}
+      />
 
       <ComparisonDialog
         open={comparison.picking}

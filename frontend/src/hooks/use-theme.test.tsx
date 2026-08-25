@@ -80,3 +80,39 @@ describe("the theme", () => {
     expect(view.result.current.theme).toBe("light")
   })
 })
+
+describe("softer contrast", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    document.documentElement.className = ""
+    installMatchMedia(false)
+  })
+
+  /** Its own axis rather than two more entries on the theme list: the strongest
+      finding on reading comfort is that a screen should sit near the brightness
+      of the room, which following the system does. One list would make the reader
+      choose between softer and matching the room. */
+  it("applies on top of whichever theme is on, and is remembered", () => {
+    const view = renderHook(() => useTheme())
+
+    act(() => view.result.current.setComfort("soft"))
+
+    expect(document.documentElement.classList.contains("comfort-soft")).toBe(true)
+    expect(localStorage.getItem("mdwn.comfort")).toBe("soft")
+
+    act(() => view.result.current.setThemeMode("dark"))
+
+    expect(document.documentElement.classList.contains("dark")).toBe(true)
+    expect(document.documentElement.classList.contains("comfort-soft")).toBe(true)
+  })
+
+  it("leaves nothing behind when it is turned off", () => {
+    const view = renderHook(() => useTheme())
+    act(() => view.result.current.setComfort("soft"))
+
+    act(() => view.result.current.setComfort("normal"))
+
+    expect(document.documentElement.classList.contains("comfort-soft")).toBe(false)
+    expect(localStorage.getItem("mdwn.comfort")).toBeNull()
+  })
+})

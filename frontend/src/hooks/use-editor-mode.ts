@@ -10,6 +10,10 @@ function initialMode(): EditorMode {
 
 export function useEditorMode() {
   const [mode, setMode] = useState<EditorMode>(initialMode)
+  const remember = useCallback((next: EditorMode) => {
+    localStorage.setItem(storageKey, next)
+    setMode(next)
+  }, [])
   const toggle = useCallback(() => {
     setMode((current) => {
       const next = current === "source" ? "formatted" : "source"
@@ -17,5 +21,5 @@ export function useEditorMode() {
       return next
     })
   }, [])
-  return { mode, toggle }
+  return { mode, toggle, setMode: remember }
 }

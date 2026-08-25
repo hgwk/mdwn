@@ -4,14 +4,18 @@ import {
   applyTheme,
   nextThemeMode,
   prefersDark,
+  readComfort,
   readThemeMode,
   resolveTheme,
+  storeComfort,
   storeThemeMode,
+  type Comfort,
   type ThemeMode,
 } from "@/lib/theme"
 
 export function useTheme() {
   const [mode, setMode] = useState<ThemeMode>(readThemeMode)
+  const [comfort, setComfortState] = useState<Comfort>(readComfort)
   const [systemDark, setSystemDark] = useState(prefersDark)
 
   useEffect(() => {
@@ -36,8 +40,8 @@ export function useTheme() {
   }, [])
 
   useEffect(() => {
-    applyTheme(resolveTheme(mode, systemDark))
-  }, [mode, systemDark])
+    applyTheme(resolveTheme(mode, systemDark), comfort)
+  }, [comfort, mode, systemDark])
 
   const cycleTheme = useCallback(() => {
     setMode((current) => {
@@ -47,5 +51,15 @@ export function useTheme() {
     })
   }, [])
 
-  return { mode, theme: resolveTheme(mode, systemDark), cycleTheme }
+  const setComfort = useCallback((next: Comfort) => {
+    storeComfort(next)
+    setComfortState(next)
+  }, [])
+
+  const setThemeMode = useCallback((next: ThemeMode) => {
+    storeThemeMode(next)
+    setMode(next)
+  }, [])
+
+  return { mode, theme: resolveTheme(mode, systemDark), cycleTheme, comfort, setComfort, setThemeMode }
 }
