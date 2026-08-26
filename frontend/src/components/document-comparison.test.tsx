@@ -51,4 +51,29 @@ describe("the comparison pane", () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+
+  /** Both labels give way together and the way out does not. They name the two
+      documents being compared, so neither is the more important, and Done is the
+      only thing in this header that does anything: measured at 1024 and 504px,
+      the labels shared equally - 473 each, then 213 - while Done held 47px and
+      stayed inside. */
+  it("shares the labels' room between them", () => {
+    render(
+      <DocumentComparison
+        left={{ label: "left", content: "a" }}
+        right={{ label: "right", content: "b" }}
+        onClose={() => {}}
+      />,
+    )
+
+    // Not asserted of Done: every Button in this app is shrink-0 from its base
+    // variant, so saying so here would pass whatever the header did.
+    for (const label of ["left", "right"]) {
+      const span = screen.getByTitle(label)
+      expect(span.className).toContain("flex-1")
+      expect(span.className).toContain("truncate")
+      expect(span.className).not.toContain("shrink-0")
+    }
+  })
+
 })
