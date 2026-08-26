@@ -43,7 +43,16 @@ interface FileTreeProps {
   tabbablePath?: string
 }
 
-/** A row is its name. The tree drew a document icon on every file and a folder
+/** A Finder label marks a row; it does not colour the words. The seven colours
+    are deliberately the ones macOS uses and do not follow the palette, so that a
+    red label here is the red the reader assigned in Finder - and as the colour of
+    the name that made the name unreadable: measured in the running app in the
+    light theme, a yellow-labelled document drew at 1.61 against the sidebar, and
+    every one of the seven was under 4.5 there. Finder does not do this either. It
+    puts a coloured mark beside the name and leaves the name alone, which is what
+    the bar down the leading edge of the row already does.
+
+    A row is its name. The tree drew a document icon on every file and a folder
     icon on every folder, so a sidebar of forty documents repeated the same two
     glyphs forty times and said nothing a reader could not already see from the
     name and the indent. What is left is the one mark that carries information:
@@ -222,7 +231,7 @@ function FileRow({ entry, active, favorite, tabbable, depth, ...actions }: RowAc
     <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
       <div ref={row} className={cn(rowBase, active && "bg-sidebar-accent")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)}>
         {(active || entry.label > 0) && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: entry.label > 0 ? color : "var(--spine)" }} />}
-        {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbable ? 0 : -1} onKeyDown={(event) => onFileKeyDown(event, !active)} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: nameOffset(depth), color: entry.label > 0 ? color : undefined }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
+        {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbable ? 0 : -1} onKeyDown={(event) => onFileKeyDown(event, !active)} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: nameOffset(depth) }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
           <span className="truncate" title={entry.name}>{entry.name.replace(/\.(md|markdown)$/i, "")}</span>
           {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}
         </button>}
@@ -277,8 +286,8 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
       <EntryContextMenu entry={entry} favorite={favorite} {...actions} onSetIconRequest={() => setPickingIcon(true)}>
         <div ref={row} className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
           {entry.label > 0 && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: color }} />}
-          {pickingIcon ? <TreeRowIcon name={entry.name} depth={depth} onCommit={async (icon) => { await actions.onSetIcon(entry.path, icon, entry.identity ?? ""); returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} onCancel={() => { returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} /> : renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16, color: entry.label > 0 ? color : undefined }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
-            <ChevronDown className={cn("size-3 shrink-0 transition-transform duration-150", entry.label === 0 && "text-muted-foreground", open && "rotate-180")} />
+          {pickingIcon ? <TreeRowIcon name={entry.name} depth={depth} onCommit={async (icon) => { await actions.onSetIcon(entry.path, icon, entry.identity ?? ""); returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} onCancel={() => { returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} /> : renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16 }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
+            <ChevronDown className={cn("size-3 shrink-0 text-muted-foreground transition-transform duration-150", open && "rotate-180")} />
             <span className="truncate" title={entry.name}>{entry.name}</span>
             {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}
           </button>}
