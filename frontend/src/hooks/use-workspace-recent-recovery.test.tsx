@@ -1,0 +1,52 @@
+// @vitest-environment jsdom
+import { renderHook, waitFor } from "@testing-library/react"
+import { beforeEach, describe, expect, it } from "vitest"
+
+import { bindings, resetBindings } from "@/hooks/use-workspace.test-support"
+import { useWorkspace } from "@/hooks/use-workspace"
+
+const remembered = "/remembered"
+
+function reopening(cause: string) {
+  localStorage.setItem("mdwn.recent-workspace", remembered)
+  bindings.ReopenWorkspace.mockRejectedValue(new Error(cause))
+  return renderHook(() => useWorkspace())
+}
+
+beforeEach(resetBindings)
+
+/**
+ * What happens to the folder MDWN remembers when it cannot be reopened.
+ *
+ * Checked in the running app both ways: moved out of the way, the empty screen
+ * kept "Retry <name>" beside "Open folder" and pressing it brought the whole
+ * workspace back; replaced by a file of the same name, the offer was gone and
+ * only "Open folder" remained. The difference is the whole value of remembering
+ * - a folder on a volume that is not mounted yet must not be forgotten because
+ * the reader happened to open MDWN first.
+ */
+describe("a remembered folder that will not open", () => {
+  it("is kept, and offered again, when the failure could pass", async () => {
+    const view = reopening('workspace folder is unavailable: "remembered"')
+
+    await waitFor(() => expect(view.result.current.recentWorkspaceName).toBe("remembered"))
+    expect(localStorage.getItem("mdwn.recent-workspace")).toBe(remembered)
+  })
+
+  /** The one failure that cannot pass: something is there, and it is not a
+      folder. Reopening it would refuse for the same reason every time, so the
+      offer would be a button that never works. */
+  it("is forgotten when the path is there and is not a folder", async () => {
+    const view = reopening('workspace folder is missing: "remembered" is not a folder')
+
+    await waitFor(() => expect(localStorage.getItem("mdwn.recent-workspace")).toBeNull())
+    expect(view.result.current.recentWorkspaceName).toBeNull()
+  })
+
+  it("says why either way", async () => {
+    const view = reopening('workspace folder is unavailable: "remembered"')
+
+    await waitFor(() => expect(view.result.current.error ?? view.result.current.actionError)
+      .toMatch(/unavailable/i))
+  })
+})
