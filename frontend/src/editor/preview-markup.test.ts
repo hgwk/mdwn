@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
-import { PREVIEW_BLOCKS_CLASS, PREVIEW_PANE_CLASS } from "@/editor/preview-markup"
+import { PREVIEW_BLOCKS_CLASS, PREVIEW_DOCUMENT_CLASS, PREVIEW_PANE_CLASS } from "@/editor/preview-markup"
 
 const stylesheet = readFileSync(new URL("../styles/editor.css", import.meta.url), "utf8")
 
@@ -13,6 +13,10 @@ const stylesheet = readFileSync(new URL("../styles/editor.css", import.meta.url)
 describe("what the stylesheet draws and what the preview produces", () => {
   it("draws the pane the preview is built into", () => {
     expect(stylesheet).toContain(`.${PREVIEW_PANE_CLASS} `)
+  })
+
+  it("draws the document inside it", () => {
+    expect(stylesheet).toContain(`.${PREVIEW_DOCUMENT_CLASS} `)
   })
 
   /** Named after the library that used to build the document, and it outlived

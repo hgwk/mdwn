@@ -4,7 +4,7 @@ import { BrowserOpenURL } from "../../wailsjs/runtime/runtime"
 import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
 import { recallPreviewPosition, rememberPreviewPosition } from "@/lib/preview-position"
 import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
-import { PREVIEW_BLOCK_SELECTOR, PREVIEW_PANE_CLASS } from "@/editor/preview-markup"
+import { PREVIEW_BLOCK_SELECTOR, PREVIEW_DOCUMENT_CLASS, PREVIEW_PANE_CLASS } from "@/editor/preview-markup"
 import { markdownForSelection } from "@/lib/preview-copy"
 import type { EditorMode } from "@/hooks/use-editor-mode"
 import { cn } from "@/lib/utils"
@@ -290,6 +290,24 @@ function FormattedMarkdownPreview(
         // stripped - a heading without its hashes, a table as tab-separated cells.
         // In an editor whose whole claim is that the text on disk is the only
         // copy, copying has to give back that text.
+        // Select-all in a document view means the document. Left to the browser
+        // it took the whole window: measured in the running app, 174 characters
+        // of the tab's name, "Favorites" and the sidebar's own sentence about
+        // starring things, with the document among it. The copy handler below
+        // then stood aside, correctly, because that selection is not inside this
+        // pane - and the chrome went to the clipboard. The source view has never
+        // had this problem; CodeMirror answers the key itself.
+        onKeyDown={(event) => {
+          if (event.key !== "a" || !(event.metaKey || event.ctrlKey)) return
+          const document_ = event.currentTarget.querySelector(`.${PREVIEW_DOCUMENT_CLASS}`)
+          if (!document_) return
+          event.preventDefault()
+          const whole = window.document.createRange()
+          whole.selectNodeContents(document_)
+          const selection = window.getSelection()
+          selection?.removeAllRanges()
+          selection?.addRange(whole)
+        }}
         onCopy={(event) => {
           const markdown = markdownForSelection(latestContentRef.current, window.getSelection(), event.currentTarget)
           if (markdown === null) return

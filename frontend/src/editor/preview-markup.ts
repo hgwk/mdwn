@@ -31,3 +31,7 @@ export const PREVIEW_BLOCK_SELECTOR = `.${PREVIEW_BLOCKS_CLASS} > *`
  * and would have taken the fragment scrolling with it if anyone had believed it.
  */
 export const PREVIEW_PANE_CLASS = "mdwn-preview-pane"
+
+/** The rendered document inside that pane. Read by the stylesheet, and by
+    select-all, which takes this rather than the window. */
+export const PREVIEW_DOCUMENT_CLASS = "mdwn-preview"

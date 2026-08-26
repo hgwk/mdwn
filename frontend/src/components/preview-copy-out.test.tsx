@@ -68,4 +68,41 @@ describe("text leaving the formatted preview", () => {
 
     expect(written).toEqual({})
   })
+
+  /** Select-all in a document view means the document. Measured in the running
+      app with the preview focused: it took the whole window instead - the tab's
+      name, "Favorites", the sidebar's own sentence about starring things - 174
+      characters of chrome, none of it the document. The copy handler then stood
+      aside, correctly, because that selection is not inside the pane, and the
+      browser handed over the chrome. The source view has never had this problem;
+      CodeMirror answers the key itself. */
+  it("selects the document, not the window, on select-all", async () => {
+    const pane = await showPreview()
+    const outside = document.createElement("p")
+    outside.textContent = "chrome text"
+    document.body.append(outside)
+    // Standing where the browser leaves it: everything, chrome included.
+    const everything = document.createRange()
+    everything.selectNodeContents(document.body)
+    const selection = window.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(everything)
+    expect(selection.toString()).toContain("chrome text")
+
+    fireEvent.keyDown(pane, { key: "a", metaKey: true })
+
+    expect(selection.toString()).not.toContain("chrome text")
+    expect(pane.contains(selection.getRangeAt(0).commonAncestorContainer)).toBe(true)
+    outside.remove()
+  })
+
+  it("hands over the whole document's Markdown after select-all", async () => {
+    const pane = await showPreview()
+    fireEvent.keyDown(pane, { key: "a", metaKey: true })
+    const written: Record<string, string> = {}
+
+    fireEvent.copy(pane, { clipboardData: { setData: (kind: string, value: string) => { written[kind] = value } } })
+
+    expect(written["text/plain"]).toBe(source.slice(0, 30))
+  })
 })

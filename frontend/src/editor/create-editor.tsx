@@ -5,7 +5,7 @@ import rehypeSlug from "rehype-slug"
 import remarkGfm from "remark-gfm"
 import { Streamdown } from "streamdown"
 
-import { PREVIEW_BLOCKS_CLASS } from "@/editor/preview-markup"
+import { PREVIEW_BLOCKS_CLASS, PREVIEW_DOCUMENT_CLASS } from "@/editor/preview-markup"
 import { SOURCE_END, SOURCE_START } from "@/lib/preview-copy"
 
 /**
@@ -139,7 +139,7 @@ function languageClass(className?: string): string | undefined {
 function PreviewDocument({ source }: { source: string }) {
   return (
     <div
-      className="mdwn-preview"
+      className={PREVIEW_DOCUMENT_CLASS}
       role="document"
       aria-readonly="true"
       contentEditable={false}
