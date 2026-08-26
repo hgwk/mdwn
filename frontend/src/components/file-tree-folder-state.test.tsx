@@ -38,47 +38,48 @@ const row = (name: string) => screen.getByText(name).closest<HTMLElement>("[data
 
 /** Whether a folder is open is state held by its row, so it survives only as long
     as the row does. Keyed on the path, renaming a folder replaced the row for it
-    and for everything under it: measured in the app, a collapsed "notes" three
-    levels down sprang open when its grandparent was renamed, along with the whole
-    subtree. A folder's identity is its device and inode, which a rename does not
+    and for everything under it: measured in the app, a "notes" three levels down
+    lost the state the reader had put it in when its grandparent was renamed,
+    along with the whole subtree. A folder's identity is its device and inode, which a rename does not
     change - and unlike a document's, it is not rewritten by a save, because a
     save renames a new file into place beside the directory rather than replacing
     it. */
-describe("a folder the reader collapsed", () => {
+describe("a folder the reader opened", () => {
   afterEach(cleanup)
 
-  it("stays collapsed when it is renamed", () => {
+  it("stays open when it is renamed", () => {
     const tree = show([folder("projects", "projects-id", [file("deep.md", "projects")])])
     fireEvent.click(row("projects"))
-    expect(row("projects").getAttribute("aria-expanded")).toBe("false")
+    expect(row("projects").getAttribute("aria-expanded")).toBe("true")
 
     tree.rerender(<FileTree {...handlers} entries={[folder("work", "projects-id", [file("deep.md", "work")])]} />)
 
-    expect(row("work").getAttribute("aria-expanded")).toBe("false")
+    expect(row("work").getAttribute("aria-expanded")).toBe("true")
   })
 
-  it("stays collapsed when a folder above it is renamed", () => {
+  it("stays open when a folder above it is renamed", () => {
     const nested = (top: string) => folder(top, "top-id", [
       { name: "notes", path: `/w/${top}/notes`, isDir: true, label: 0, identity: "notes-id",
         children: [file("deep.md", `${top}/notes`)] } as WorkspaceEntry,
     ])
     const tree = show([nested("projects")])
+    fireEvent.click(row("projects"))
     fireEvent.click(row("notes"))
-    expect(row("notes").getAttribute("aria-expanded")).toBe("false")
+    expect(row("notes").getAttribute("aria-expanded")).toBe("true")
 
     tree.rerender(<FileTree {...handlers} entries={[nested("work")]} />)
 
-    expect(row("notes").getAttribute("aria-expanded")).toBe("false")
+    expect(row("notes").getAttribute("aria-expanded")).toBe("true")
   })
 
-  /** A different folder must not inherit the state, or creating a folder where a
-      collapsed one used to be would come up collapsed for no reason. */
+  /** A different folder must not inherit the state, or creating a folder where an
+      opened one used to be would come up opened for no reason. */
   it("does not pass its state to a different folder with the same name", () => {
     const tree = show([folder("projects", "projects-id", [file("deep.md", "projects")])])
     fireEvent.click(row("projects"))
 
     tree.rerender(<FileTree {...handlers} entries={[folder("projects", "recreated-id", [file("deep.md", "projects")])]} />)
 
-    expect(row("projects").getAttribute("aria-expanded")).toBe("true")
+    expect(row("projects").getAttribute("aria-expanded")).toBe("false")
   })
 })

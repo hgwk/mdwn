@@ -5,6 +5,7 @@ import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
 import { recallPreviewPosition, rememberPreviewPosition } from "@/lib/preview-position"
 import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
 import { PREVIEW_BLOCK_SELECTOR, PREVIEW_PANE_CLASS } from "@/editor/preview-markup"
+import { markdownForSelection } from "@/lib/preview-copy"
 import type { EditorMode } from "@/hooks/use-editor-mode"
 import { cn } from "@/lib/utils"
 import { annotatePreviewAccessibility } from "@/lib/preview-accessibility"
@@ -284,6 +285,17 @@ function FormattedMarkdownPreview(
         aria-hidden={state === "preparing" ? true : undefined}
         inert={state === "preparing" ? true : undefined}
         className={cn(PREVIEW_PANE_CLASS, "min-h-0 overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring/50", state === "ready" ? "flex-1" : "h-0 overflow-hidden")}
+        // Copying out of the preview used to hand over the rendering: styled HTML
+        // for anything that takes it, and for plain text the words with the syntax
+        // stripped - a heading without its hashes, a table as tab-separated cells.
+        // In an editor whose whole claim is that the text on disk is the only
+        // copy, copying has to give back that text.
+        onCopy={(event) => {
+          const markdown = markdownForSelection(latestContentRef.current, window.getSelection(), event.currentTarget)
+          if (markdown === null) return
+          event.preventDefault()
+          event.clipboardData.setData("text/plain", markdown)
+        }}
         onScroll={recordPlace}
         onClick={openPreviewLink}
         onAuxClick={openPreviewLinkFromMiddleClick}

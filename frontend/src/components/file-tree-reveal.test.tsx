@@ -41,7 +41,6 @@ describe("the folder holding the open document", () => {
 
   it("opens when the reader moves to a document inside it", () => {
     const view = render(<FileTree {...handlers} entries={tree} activePath="/w/root.md" />)
-    fireEvent.click(row("projects"))
     expect(screen.queryByText("deep")).toBeNull()
 
     view.rerender(<FileTree {...handlers} entries={tree} activePath="/w/projects/deep.md" />)
@@ -50,8 +49,10 @@ describe("the folder holding the open document", () => {
     expect(row("projects").getAttribute("aria-expanded")).toBe("true")
   })
 
+  /** Opening one does not open the rest. */
   it("leaves a folder holding nothing of interest as the reader left it", () => {
     render(<FileTree {...handlers} entries={tree} activePath="/w/root.md" />)
+    fireEvent.click(row("projects"))
     fireEvent.click(row("projects"))
 
     expect(row("projects").getAttribute("aria-expanded")).toBe("false")

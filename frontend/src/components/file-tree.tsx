@@ -31,10 +31,15 @@ interface FileTreeProps {
   ariaLabel?: string
   grow?: boolean
   depth?: number
-  /** Starring one folder doubled the sidebar - 2002 rows became 4003 in the
-      running app - because this section drew the starred folder's whole subtree
-      while the workspace tree below already had it expanded. Collapsed costs no
-      capability: the folder is still there to open. */
+  /** Whether this tree reveals the folders around the open document. Favorites is
+      a list of shortcuts rather than of locations, so it does not - and starring
+      one folder used to double the sidebar, 2002 rows becoming 4003 in the running
+      app, because this section drew the starred folder's whole subtree.
+
+      Folders start closed in both. Every one of them used to open itself, so a
+      workspace arrived as one long list with nothing folded: nine folders, and
+      twenty-six rows with not one of them closed. A folder is a way of not
+      looking at what is inside it. */
   collapsed?: boolean
   /** The one row that carries tabIndex 0. Every row used to be its own tab stop:
       measured in the running app as 62 of the window's 68 for 61 documents, so a
@@ -62,6 +67,22 @@ interface FileTreeProps {
     document's name at the same depth start in the same place. */
 const arrowGutter = 20
 const nameOffset = (depth: number) => 10 + arrowGutter + depth * 16
+
+/** One vertical rule per level of nesting, drawn on the row itself so a row three
+    deep carries three of them and a top level row carries none. The indent alone
+    said how deep a row was but not which folder it belonged to, and with the
+    icons gone there was nothing else to read it from. Placed under the arrow of
+    the folder each rule stands for, in the same ink as every other line here. */
+const guideStep = 16
+function nestingGuides(depth: number) {
+  if (depth < 1) return undefined
+  return {
+    backgroundImage: `repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px ${guideStep}px)`,
+    backgroundPosition: "15px 0",
+    backgroundSize: `${depth * guideStep}px 100%`,
+    backgroundRepeat: "no-repeat",
+  }
+}
 
 const rowBase = "group relative flex h-8 w-full items-center transition-colors [contain-intrinsic-size:auto_32px] [content-visibility:auto] focus-within:z-10 hover:bg-sidebar-accent"
 
@@ -229,7 +250,7 @@ function FileRow({ entry, active, favorite, tabbable, depth, ...actions }: RowAc
   const row = useFocusRowAfterRenaming(renaming)
   return (
     <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
-      <div ref={row} className={cn(rowBase, active && "bg-sidebar-accent")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)}>
+      <div ref={row} style={nestingGuides(depth)} className={cn(rowBase, active && "bg-sidebar-accent")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)}>
         {(active || entry.label > 0) && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: entry.label > 0 ? color : "var(--spine)" }} />}
         {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbable ? 0 : -1} onKeyDown={(event) => onFileKeyDown(event, !active)} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: nameOffset(depth) }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
           <span className="truncate" title={entry.name}>{entry.name.replace(/\.(md|markdown)$/i, "")}</span>
@@ -243,7 +264,7 @@ function FileRow({ entry, active, favorite, tabbable, depth, ...actions }: RowAc
 const MemoFileRow = memo(FileRow)
 
 function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbablePath, ...actions }: FileTreeProps & { entry: WorkspaceEntry; depth: number }) {
-  const [open, setOpen] = useState(!collapsed)
+  const [open, setOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   // Set Icon from the menu opens the field on this row rather than a dialog, so
   // the row it belongs to is the one that owns the state.
@@ -252,6 +273,10 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
   const favorite = favoritePaths.has(entry.path)
   const color = finderLabelColor(entry.label)
   const ownsHiddenTabStop = !open && Boolean(tabbablePath) && containsPath(entry.children ?? [], tabbablePath!)
+  // The folders between the workspace and the open document. Nothing said which
+  // ones those were, so a reader three levels down could not tell the folder they
+  // were in from the ones beside it.
+  const holdsActive = Boolean(activePath) && containsPath(entry.children ?? [], activePath!)
   const row = useFocusRowAfterRenaming(renaming || pickingIcon)
   // This tree says where the reader is, and a collapsed folder took that away:
   // measured in the app after moving a document into one, the footer read
@@ -284,9 +309,9 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
   return (
     <div>
       <EntryContextMenu entry={entry} favorite={favorite} {...actions} onSetIconRequest={() => setPickingIcon(true)}>
-        <div ref={row} className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
+        <div ref={row} style={nestingGuides(depth)} className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragOver={(event) => { event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
           {entry.label > 0 && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: color }} />}
-          {pickingIcon ? <TreeRowIcon name={entry.name} depth={depth} onCommit={async (icon) => { await actions.onSetIcon(entry.path, icon, entry.identity ?? ""); returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} onCancel={() => { returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} /> : renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className="flex min-w-0 flex-1 items-center gap-2 pe-3 text-left" style={{ paddingInlineStart: 10 + depth * 16 }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
+          {pickingIcon ? <TreeRowIcon name={entry.name} depth={depth} onCommit={async (icon) => { await actions.onSetIcon(entry.path, icon, entry.identity ?? ""); returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} onCancel={() => { returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} /> : renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2 pe-3 text-left", holdsActive && "font-medium")} style={{ paddingInlineStart: 10 + depth * 16 }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
             <ChevronDown className={cn("size-3 shrink-0 text-muted-foreground transition-transform duration-150", open && "rotate-180")} />
             <span className="truncate" title={entry.name}>{entry.name}</span>
             {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}

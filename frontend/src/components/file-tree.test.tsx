@@ -33,6 +33,7 @@ describe("FileTree", () => {
     )
 
     expect(screen.getByText("a-very-long-folder-name").title).toBe("a-very-long-folder-name")
+    fireEvent.click(screen.getByRole("treeitem", { name: /a-very-long-folder-name/ }))
     expect(screen.getByText("a-very-long-document-name").title).toBe("a-very-long-document-name.md")
     const rowClass = screen.getByText("a-very-long-document-name").closest("[draggable='true']")?.className
     expect(rowClass).toContain("[content-visibility:auto]")
@@ -155,14 +156,16 @@ describe("FileTree", () => {
     expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ identity: "folder-id" }))
   })
 
-  it("opens folders expanded by default, as the workspace tree does", () => {
+  /** They used to open themselves, so a workspace arrived as one long list with
+      nothing folded. A folder is a way of not looking at what is inside it. */
+  it("starts every folder closed", () => {
     render(<FileTree entries={nested} {...props} />)
 
-    expect(screen.getByText("inner")).toBeTruthy()
-    expect(screen.getByRole("treeitem", { name: /folder/ }).getAttribute("aria-expanded")).toBe("true")
+    expect(screen.queryByText("inner")).toBeNull()
+    expect(screen.getByRole("treeitem", { name: /folder/ }).getAttribute("aria-expanded")).toBe("false")
   })
 
-  it("starts folders collapsed when asked, so a starred folder is not a second copy", () => {
+  it("opens on a press, so a starred folder is not a second copy until asked", () => {
     render(<FileTree entries={nested} {...props} collapsed />)
 
     expect(screen.queryByText("inner")).toBeNull()
@@ -222,6 +225,7 @@ describe("FileTree", () => {
 
   it("walks into and out of an expanded folder in visual order", () => {
     render(<FileTree entries={[entry("folder", "/folder", true, [entry("inner.md", "/folder/inner.md")]), entry("after.md", "/after.md")]} {...props} />)
+    fireEvent.click(screen.getByRole("treeitem", { name: /folder/ }))
     const rows = screen.getAllByRole("treeitem")
     expect(rows.map((row) => row.textContent)).toEqual(["folder", "inner", "after"])
     rows[0].focus()

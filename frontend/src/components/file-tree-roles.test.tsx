@@ -48,6 +48,7 @@ describe("what the sidebar tells assistive technology", () => {
 
   it("puts a document inside the folder that holds it, one level deeper", () => {
     render(<FileTree {...handlers} entries={tree} activePath={null} ariaLabel="Workspace documents" />)
+    fireEvent.click(row("folder"))
 
     expect(row("folder").getAttribute("role")).toBe("treeitem")
     expect(row("folder").getAttribute("aria-level")).toBe("1")
@@ -59,6 +60,7 @@ describe("what the sidebar tells assistive technology", () => {
 
   it("says which document is the open one", () => {
     render(<FileTree {...handlers} entries={tree} activePath="/w/note.md" ariaLabel="Workspace documents" />)
+    fireEvent.click(row("folder"))
 
     expect(row("note").getAttribute("aria-selected")).toBe("true")
     expect(row("inner").getAttribute("aria-selected")).toBe("false")
@@ -67,6 +69,8 @@ describe("what the sidebar tells assistive technology", () => {
   it("still says whether a folder is open", () => {
     render(<FileTree {...handlers} entries={tree} activePath={null} ariaLabel="Workspace documents" />)
 
+    expect(row("folder").getAttribute("aria-expanded")).toBe("false")
+    fireEvent.click(row("folder"))
     expect(row("folder").getAttribute("aria-expanded")).toBe("true")
   })
 

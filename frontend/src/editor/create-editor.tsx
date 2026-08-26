@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm"
 import { Streamdown } from "streamdown"
 
 import { PREVIEW_BLOCKS_CLASS } from "@/editor/preview-markup"
+import { SOURCE_END, SOURCE_START } from "@/lib/preview-copy"
 
 /**
  * A rendered Markdown view. `source` is deliberately kept outside the renderer:
@@ -82,37 +83,45 @@ type Renderers = ComponentProps<typeof Streamdown>["components"]
     it does not have. */
 const kids = (props: { children?: ReactNode }) => props.children
 
+/** Where in the document this block came from. Copying reads these to hand back
+    Markdown rather than the rendering - see lib/preview-copy. */
+function from(props: { node?: { position?: { start?: { offset?: number }; end?: { offset?: number } } } }) {
+  const at = props.node?.position
+  if (at?.start?.offset === undefined || at.end?.offset === undefined) return undefined
+  return { [SOURCE_START]: at.start.offset, [SOURCE_END]: at.end.offset }
+}
+
 const plain: Renderers = {
   strong: (props) => <strong>{kids(props)}</strong>,
   em: (props) => <em>{kids(props)}</em>,
-  p: (props) => <p>{kids(props)}</p>,
-  ul: (props) => <ul>{kids(props)}</ul>,
-  ol: (props) => <ol start={props.start}>{kids(props)}</ol>,
-  li: (props) => <li>{kids(props)}</li>,
-  blockquote: (props) => <blockquote>{kids(props)}</blockquote>,
-  table: (props) => <table>{kids(props)}</table>,
-  thead: (props) => <thead>{kids(props)}</thead>,
-  tbody: (props) => <tbody>{kids(props)}</tbody>,
-  tr: (props) => <tr>{kids(props)}</tr>,
+  p: (props) => <p {...from(props)}>{kids(props)}</p>,
+  ul: (props) => <ul {...from(props)}>{kids(props)}</ul>,
+  ol: (props) => <ol start={props.start} {...from(props)}>{kids(props)}</ol>,
+  li: (props) => <li {...from(props)}>{kids(props)}</li>,
+  blockquote: (props) => <blockquote {...from(props)}>{kids(props)}</blockquote>,
+  table: (props) => <table {...from(props)}>{kids(props)}</table>,
+  thead: (props) => <thead {...from(props)}>{kids(props)}</thead>,
+  tbody: (props) => <tbody {...from(props)}>{kids(props)}</tbody>,
+  tr: (props) => <tr {...from(props)}>{kids(props)}</tr>,
   hr: () => <hr />,
   // The id is rehype-slug's, and a fragment link in the same document looks for it.
-  h1: (props) => <h1 id={props.id}>{kids(props)}</h1>,
-  h2: (props) => <h2 id={props.id}>{kids(props)}</h2>,
-  h3: (props) => <h3 id={props.id}>{kids(props)}</h3>,
-  h4: (props) => <h4 id={props.id}>{kids(props)}</h4>,
-  h5: (props) => <h5 id={props.id}>{kids(props)}</h5>,
-  h6: (props) => <h6 id={props.id}>{kids(props)}</h6>,
+  h1: (props) => <h1 id={props.id} {...from(props)}>{kids(props)}</h1>,
+  h2: (props) => <h2 id={props.id} {...from(props)}>{kids(props)}</h2>,
+  h3: (props) => <h3 id={props.id} {...from(props)}>{kids(props)}</h3>,
+  h4: (props) => <h4 id={props.id} {...from(props)}>{kids(props)}</h4>,
+  h5: (props) => <h5 id={props.id} {...from(props)}>{kids(props)}</h5>,
+  h6: (props) => <h6 id={props.id} {...from(props)}>{kids(props)}</h6>,
   // The alignment a table declared is the reader's, so the inline style stays
   // while the padding and type scale the library brings do not.
-  th: (props) => <th style={props.style}>{kids(props)}</th>,
-  td: (props) => <td style={props.style}>{kids(props)}</td>,
+  th: (props) => <th style={props.style} {...from(props)}>{kids(props)}</th>,
+  td: (props) => <td style={props.style} {...from(props)}>{kids(props)}</td>,
   a: (props) => <a href={props.href} title={props.title}>{kids(props)}</a>,
   img: (props) => <img src={props.src} alt={props.alt ?? ""} title={props.title} />,
   // The library draws a fenced block as a panel with a header bar naming the
   // language and a line number down every line - a chat affordance. A fence in a
   // document is the writer's own text, so it is a pre and a code and nothing else,
   // with the language kept in an attribute for the stylesheet.
-  pre: (props) => <pre>{kids(props)}</pre>,
+  pre: (props) => <pre {...from(props)}>{kids(props)}</pre>,
   // The language stays where every other Markdown renderer puts it - a
   // language-xxx class on the code element - rather than in the attribute the
   // previous renderer invented for it.
