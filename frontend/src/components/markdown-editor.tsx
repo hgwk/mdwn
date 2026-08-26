@@ -296,6 +296,16 @@ function FormattedMarkdownPreview(
           event.preventDefault()
           event.clipboardData.setData("text/plain", markdown)
         }}
+        // The same answer down the other pipe. A selection dragged out of here
+        // would have carried what the browser makes of the rendering - the same
+        // flattened words and styled HTML that copying used to hand over - so the
+        // two ways text leaves this pane would have disagreed about what the
+        // document is.
+        onDragStart={(event) => {
+          const markdown = markdownForSelection(latestContentRef.current, window.getSelection(), event.currentTarget)
+          if (markdown === null) return
+          event.dataTransfer.setData("text/plain", markdown)
+        }}
         onScroll={recordPlace}
         onClick={openPreviewLink}
         onAuxClick={openPreviewLinkFromMiddleClick}
