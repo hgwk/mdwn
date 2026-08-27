@@ -127,7 +127,11 @@ export function useWorkspace() {
   const retryRecentWorkspace = useCallback(async () => {
     if (!recentWorkspace) return
     setBusyCount((current) => current + 1)
-    setRecentRetryReady(false)
+    // The offer stays up while the attempt runs. Withdrawing it here removed the
+    // button from the page and a failure put a new one back, so the reader's
+    // focus went with the old node - and the offer blinked out and in for no
+    // reason. The button is already disabled while busy, which is what stops a
+    // second press.
     try {
       const next = await runWorkspaceOperation(() => ReopenWorkspace(recentWorkspace))
       applySnapshot(next)

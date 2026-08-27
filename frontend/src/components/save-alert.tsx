@@ -56,6 +56,8 @@ export function SaveAlert({
   // is the one that comes back.
   const retrySave = useFocusWhileWorking<HTMLButtonElement>(busy)
   const restoreAgain = useFocusWhileWorking<HTMLButtonElement>(busy)
+  const keepMine = useFocusWhileWorking<HTMLButtonElement>(busy)
+  const useDisk = useFocusWhileWorking<HTMLButtonElement>(busy)
   if (!issue && !actionError && !readOnlyName) return null
   if (!issue && !actionError) {
     return (
@@ -110,10 +112,10 @@ export function SaveAlert({
         </>
       ) : issue?.kind === "conflict" && issue.diskVersion && issue.diskIdentity ? (
         <>
-          <Button size="xs" variant="outline" disabled={busy} onClick={() => onResolve(issue.path, "keepMine")}>
+          <Button ref={keepMine} size="xs" variant="outline" disabled={busy} onClick={() => onResolve(issue.path, "keepMine")}>
             Keep my version
           </Button>
-          <Button size="xs" variant="outline" disabled={busy} onClick={() => onResolve(issue.path, "useDisk")}>
+          <Button ref={useDisk} size="xs" variant="outline" disabled={busy} onClick={() => onResolve(issue.path, "useDisk")}>
             Use the version on disk
           </Button>
         </>

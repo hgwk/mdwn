@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook, waitFor } from "@testing-library/react"
+import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { bindings, resetBindings } from "@/hooks/use-workspace.test-support"
@@ -48,5 +48,19 @@ describe("a remembered folder that will not open", () => {
 
     await waitFor(() => expect(view.result.current.error ?? view.result.current.actionError)
       .toMatch(/unavailable/i))
+  })
+
+  /** The offer has to stay up across an attempt. It used to be withdrawn while the
+      reopen ran and a new button put back on failure, so the reader's focus went
+      with the old node - measured in the running app, pressing Retry on a folder
+      that was still missing left the active element on <body>, with the offer
+      blinking out and back for no reason. */
+  it("keeps the offer up while the attempt runs", async () => {
+    const view = reopening('workspace folder is unavailable: "remembered"')
+    await waitFor(() => expect(view.result.current.recentWorkspaceName).toBe("remembered"))
+
+    await act(async () => { await view.result.current.retryRecentWorkspace() })
+
+    expect(view.result.current.recentWorkspaceName).toBe("remembered")
   })
 })

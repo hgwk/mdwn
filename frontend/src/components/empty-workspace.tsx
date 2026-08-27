@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { useFocusWhileWorking } from "@/lib/field-refusal"
 import { Wordmark } from "@/components/wordmark"
 import { isMac } from "@/lib/platform"
 
@@ -13,6 +14,9 @@ interface EmptyWorkspaceProps {
 const openShortcut = isMac ? "⌘O" : "Ctrl+O"
 
 export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent }: EmptyWorkspaceProps) {
+  // Disabled while the attempt runs. Reopening a folder that is still not there
+  // leaves this screen up, and there is almost nothing else on it to tab to.
+  const retryRecent = useFocusWhileWorking<HTMLButtonElement>(busy)
   return (
     <main className="relative h-full overflow-y-auto bg-background text-foreground">
       {/* A frameless macOS window has no title bar, so the only thing that moves
@@ -47,7 +51,7 @@ export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent 
             {busy ? "Opening…" : "Open folder"}
           </Button>
           {recentName && onRetryRecent && (
-            <Button variant="link" size="sm" className="h-auto min-w-0 max-w-full px-0 text-muted-foreground" onClick={() => void onRetryRecent()} disabled={busy}>
+            <Button variant="link" size="sm" className="h-auto min-w-0 max-w-full px-0 text-muted-foreground" ref={retryRecent} onClick={() => void onRetryRecent()} disabled={busy}>
               <span className="truncate">Retry {recentName}</span>
             </Button>
           )}

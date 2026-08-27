@@ -195,5 +195,35 @@ describe("a button disabled while it works", () => {
     expect(document.activeElement).toBe(elsewhere)
     elsewhere.remove()
   })
+
+  /** One ref per action, not one for the strip. Whichever the reader pressed is
+      the one that stopped working and the one they are looking at - the save
+      alert offers up to four, and covering two of them was how this was first
+      left. */
+  it("brings back the one that was pressed, not the first one", async () => {
+    function Pair() {
+      const [busy, setBusy] = useState(false)
+      const [done, setDone] = useState(0)
+      const keep = useFocusWhileWorking<HTMLButtonElement>(busy)
+      const disk = useFocusWhileWorking<HTMLButtonElement>(busy)
+      const work = () => { setBusy(true); setTimeout(() => { setBusy(false); setDone((n) => n + 1) }, 0) }
+      return (
+        <div>
+          <button ref={keep} type="button" disabled={busy} onClick={work}>Keep mine</button>
+          <button ref={disk} type="button" disabled={busy} onClick={work}>Use the disk copy</button>
+          <span>done {done}</span>
+        </div>
+      )
+    }
+    render(<Pair />)
+    const second = screen.getByRole("button", { name: "Use the disk copy" })
+    second.focus()
+
+    fireEvent.click(second)
+    await waitFor(() => expect(screen.getByText("done 1")).toBeTruthy())
+
+    expect(document.activeElement).toBe(second)
+  })
+
 })
 
