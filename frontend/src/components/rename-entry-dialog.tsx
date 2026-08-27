@@ -5,7 +5,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input"
 import type { WorkspaceEntry } from "@/types"
 import { displayErrorMessage } from "@/lib/go-error-message"
-import { refusedField, useFieldAfterRefusal } from "@/lib/field-refusal"
+import { refusedField, useFocusAfterRefusal } from "@/lib/field-refusal"
 
 interface RenameEntryDialogProps {
   entry: WorkspaceEntry | null
@@ -19,7 +19,7 @@ export function RenameEntryDialog({ entry, onOpenChange, onRename }: RenameEntry
   const refusalId = useId()
   // Disabled while the write is in flight, which drops the focus to the body; a
   // refusal brings the reader back to the name it is about.
-  const field = useFieldAfterRefusal<HTMLInputElement>(refusal)
+  const field = useFocusAfterRefusal<HTMLInputElement>(refusal)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const requestGeneration = useRef(0)

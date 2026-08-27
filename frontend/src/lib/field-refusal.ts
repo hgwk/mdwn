@@ -13,7 +13,7 @@ export function refusedField(refusal: string | null, reasonId: string) {
 }
 
 /**
- * The field a refusal is about, brought back to the reader.
+ * The control a refusal leaves the reader at.
  *
  * These dialogs disable their field while the write is in flight, which is right -
  * the name must not change under an operation already using it. Disabling the
@@ -25,9 +25,11 @@ export function refusedField(refusal: string | null, reasonId: string) {
  * closes it from inside, so a reader who could not see the dialog had no key that
  * would answer.
  *
- * The field is also where a reader told "that name will not do" needs to be.
+ * Where it goes depends on what the dialog offers. A name that will not do wants
+ * the field holding it. A refused Move to Trash has no field and two buttons, so
+ * it wants Cancel - the way out, and never the destructive one.
  */
-export function useFieldAfterRefusal<T extends HTMLElement>(refusal: string | null) {
+export function useFocusAfterRefusal<T extends HTMLElement>(refusal: string | null) {
   const field = useRef<T>(null)
   useEffect(() => {
     if (!refusal) return

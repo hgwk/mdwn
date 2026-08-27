@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { useFocusAfterRefusal } from "@/lib/field-refusal"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { shortenName } from "@/lib/display-name"
 import type { TrashTarget, WorkspaceEntry } from "@/types"
@@ -31,6 +32,10 @@ function subject(entry: WorkspaceEntry) {
 export function TrashEntryDialog({ target, onOpenChange, onTrash, displayName, recoverable }: TrashEntryDialogProps) {
   const entry = target?.entry ?? null
   const [refusal, setRefusal] = useState<string | null>(null)
+  // Both buttons are disabled while the trash call runs, and disabling the one
+  // the reader pressed drops the focus to the body. A refusal leaves them on
+  // Cancel: the way out of an alert whose only other control is destructive.
+  const wayOut = useFocusAfterRefusal<HTMLButtonElement>(refusal)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const requestGeneration = useRef(0)
@@ -87,7 +92,7 @@ export function TrashEntryDialog({ target, onOpenChange, onTrash, displayName, r
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={submitting} render={<Button variant="outline" disabled={submitting} />}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={submitting} render={<Button ref={wayOut} variant="outline" disabled={submitting} />}>Cancel</AlertDialogCancel>
           <AlertDialogAction disabled={submitting} render={<Button variant="destructive" disabled={submitting} />} onClick={confirm}>
             {submitting ? "Moving…" : `Move to ${displayName}`}
           </AlertDialogAction>

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { useFocusAfterRefusal } from "@/lib/field-refusal"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { moveEntryTargets } from "@/lib/move-entry-targets"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
@@ -22,6 +23,9 @@ export function MoveEntryDialog({ entry, snapshot, onOpenChange, onMove }: MoveE
   )
   const [targetPath, setTargetPath] = useState("")
   const [refusal, setRefusal] = useState<string | null>(null)
+  // Disabled while the move is in flight, which drops the focus to the body; a
+  // refusal brings the reader back to the choice it is about.
+  const destination = useFocusAfterRefusal<HTMLSelectElement>(refusal)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const requestGeneration = useRef(0)
@@ -86,6 +90,7 @@ export function MoveEntryDialog({ entry, snapshot, onOpenChange, onMove }: MoveE
           <label className="my-5 grid gap-2 text-xs font-medium" htmlFor="move-entry-target">
             Destination Folder
             <select
+              ref={destination}
               id="move-entry-target"
               name="target-folder"
               autoFocus
