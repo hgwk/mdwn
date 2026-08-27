@@ -1,6 +1,7 @@
 import { X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { useFocusWhileWorking } from "@/lib/field-refusal"
 import { shortenPath } from "@/lib/display-name"
 import {
   isRetryableDocumentSaveIssue,
@@ -50,6 +51,11 @@ export function SaveAlert({
   issue, issueLabel, actionError, readOnlyName, busy = false,
   onResolve, onRestore, onRetry, onDismiss,
 }: SaveAlertProps) {
+  // Disabled while the attempt runs, and disabling the button the reader pressed
+  // drops the focus to the body. Each action holds its own, so the one they used
+  // is the one that comes back.
+  const retrySave = useFocusWhileWorking<HTMLButtonElement>(busy)
+  const restoreAgain = useFocusWhileWorking<HTMLButtonElement>(busy)
   if (!issue && !actionError && !readOnlyName) return null
   if (!issue && !actionError) {
     return (
@@ -90,12 +96,12 @@ export function SaveAlert({
         {showActionDetail && <span className="block text-muted-foreground">{actionDetail}</span>}
       </span>
       {issue?.kind === "missing" ? (
-        <Button size="xs" variant="outline" disabled={busy} onClick={() => onRestore(issue.path)}>
+        <Button ref={restoreAgain} size="xs" variant="outline" disabled={busy} onClick={() => onRestore(issue.path)}>
           {busy ? "Checking…" : "Save it again"}
         </Button>
       ) : issue && isRetryableDocumentSaveIssue(issue.kind) ? (
         <>
-          <Button size="xs" variant="outline" disabled={busy} onClick={() => onRetry(issue.path)}>
+          <Button ref={retrySave} size="xs" variant="outline" disabled={busy} onClick={() => onRetry(issue.path)}>
             {busy ? "Retrying…" : "Retry save"}
           </Button>
           <Button size="icon-xs" variant="ghost" aria-label="Dismiss" disabled={busy} onClick={() => onDismiss(issue.path)}>

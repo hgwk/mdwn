@@ -40,3 +40,53 @@ export function useFocusAfterRefusal<T extends HTMLElement>(refusal: string | nu
   }, [refusal])
   return field
 }
+
+/**
+ * A control that gets its focus back when it stops working.
+ *
+ * The alert strips disable their buttons while the operation they offer is
+ * running, and disabling the one the reader pressed drops the focus to the body:
+ * measured in the running app, pressing "Retry save" on a read-only document left
+ * the strip up with the same message and the active element on <body>, so
+ * pressing it again meant tabbing in from the top of the window.
+ *
+ * Keyed on the work rather than on the message, because the message does not
+ * change between two failed attempts - the reason it failed the first time is
+ * the reason it failed again - so there is nothing there to notice. The focus
+ * goes back only if this control had it, and only if it is still in the page.
+ */
+export function useFocusWhileWorking<T extends HTMLElement>(busy: boolean) {
+  const control = useRef<T>(null)
+  const takenByDisabling = useRef(false)
+
+  // Noticed as it happens rather than sampled when the work starts. A first
+  // version read document.activeElement in an effect keyed on busy, which runs
+  // after React has committed - by which time the button is already disabled and
+  // the focus already gone, so it recorded that it never had any.
+  //
+  // Listened for on the document rather than on the button, because a second
+  // version attached to control.current on mount and these strips render
+  // nothing until there is something to report: the ref was still null, the
+  // empty dependency list meant it was never tried again, and the listener was
+  // never attached at all. Both versions were measured in the running app -
+  // twice showing the focus still on the body after a failed retry.
+  useEffect(() => {
+    const lost = (event: FocusEvent) => {
+      const element = control.current
+      if (element && event.target === element && element.matches(":disabled")) {
+        takenByDisabling.current = true
+      }
+    }
+    document.addEventListener("focusout", lost, true)
+    return () => document.removeEventListener("focusout", lost, true)
+  }, [])
+
+  useEffect(() => {
+    if (busy || !takenByDisabling.current) return
+    takenByDisabling.current = false
+    const element = control.current
+    if (element?.isConnected && !element.matches(":disabled")) element.focus()
+  }, [busy])
+
+  return control
+}

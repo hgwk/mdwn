@@ -1,6 +1,7 @@
 import { X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { useFocusWhileWorking } from "@/lib/field-refusal"
 
 interface OperationAlertProps {
   message: string | null
@@ -13,6 +14,9 @@ interface OperationAlertProps {
 export function OperationAlert({
   message, retryable = false, busy = false, onRetry, onDismiss,
 }: OperationAlertProps) {
+  // Disabled while the refresh runs; the button the reader pressed takes its
+  // focus back rather than leaving them on the body.
+  const retryList = useFocusWhileWorking<HTMLButtonElement>(busy)
   if (!message) return null
   return (
     <>
@@ -26,7 +30,7 @@ export function OperationAlert({
           {message.replace(/^Error:\s*/, "").trim()}
         </span>
         {retryable && (
-          <Button size="xs" variant="outline" disabled={busy} onClick={onRetry}>
+          <Button ref={retryList} size="xs" variant="outline" disabled={busy} onClick={onRetry}>
             {busy ? "Refreshing…" : "Retry folder list"}
           </Button>
         )}

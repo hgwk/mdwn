@@ -3,7 +3,7 @@ import { useState } from "react"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
-import { refusedField, useFocusAfterRefusal } from "@/lib/field-refusal"
+import { refusedField, useFocusAfterRefusal, useFocusWhileWorking } from "@/lib/field-refusal"
 
 /** Stands in for the dialogs: a field that is disabled while the write is in
     flight, and a refusal that arrives when it comes back. */
@@ -96,4 +96,104 @@ describe("a field whose name was refused", () => {
 
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }))
   })
+
 })
+
+/** The strips are not dialogs: the message stays the same between two failed
+    attempts, so there is no new refusal to notice. What changes is that the
+    button stops working, and that is what it watches. */
+describe("a button disabled while it works", () => {
+  function Strip() {
+    const [busy, setBusy] = useState(false)
+    const [attempts, setAttempts] = useState(0)
+    const retry = useFocusWhileWorking<HTMLButtonElement>(busy)
+    return (
+      <div>
+        <button
+          ref={retry}
+          type="button"
+          disabled={busy}
+          onClick={() => { setBusy(true); setTimeout(() => { setBusy(false); setAttempts((n) => n + 1) }, 0) }}
+        >
+          Retry save
+        </button>
+        <span>attempts {attempts}</span>
+      </div>
+    )
+  }
+
+  it("takes its focus back when it is done", async () => {
+    render(<Strip />)
+    const retry = screen.getByRole("button", { name: "Retry save" })
+    retry.focus()
+
+    fireEvent.click(retry)
+    await waitFor(() => expect(screen.getByText("attempts 1")).toBeTruthy())
+
+    expect(document.activeElement).toBe(retry)
+  })
+
+  it("does so again on a second attempt that fails the same way", async () => {
+    render(<Strip />)
+    const retry = screen.getByRole("button", { name: "Retry save" })
+    retry.focus()
+    fireEvent.click(retry)
+    await waitFor(() => expect(screen.getByText("attempts 1")).toBeTruthy())
+
+    fireEvent.click(retry)
+    await waitFor(() => expect(screen.getByText("attempts 2")).toBeTruthy())
+
+    expect(document.activeElement).toBe(retry)
+  })
+
+  /** The strips render nothing until there is something to report, so the control
+      is not there when the hook mounts. A version that attached its listener to
+      the ref on mount never attached it at all. */
+  it("works for a control that only appears later", async () => {
+    function Late() {
+      const [shown, setShown] = useState(false)
+      const [busy, setBusy] = useState(false)
+      const [attempts, setAttempts] = useState(0)
+      const retry = useFocusWhileWorking<HTMLButtonElement>(busy)
+      if (!shown) return <button type="button" onClick={() => setShown(true)}>Show</button>
+      return (
+        <div>
+          <button
+            ref={retry}
+            type="button"
+            disabled={busy}
+            onClick={() => { setBusy(true); setTimeout(() => { setBusy(false); setAttempts((n) => n + 1) }, 0) }}
+          >
+            Retry save
+          </button>
+          <span>attempts {attempts}</span>
+        </div>
+      )
+    }
+    render(<Late />)
+    fireEvent.click(screen.getByRole("button", { name: "Show" }))
+    const retry = screen.getByRole("button", { name: "Retry save" })
+    retry.focus()
+
+    fireEvent.click(retry)
+    await waitFor(() => expect(screen.getByText("attempts 1")).toBeTruthy())
+
+    expect(document.activeElement).toBe(retry)
+  })
+
+  /** Only if it had the focus. A press with the mouse leaves the reader where
+      they were, which on WebKit is not the button. */
+  it("does not reach for the focus it never had", async () => {
+    render(<Strip />)
+    const elsewhere = document.createElement("input")
+    document.body.append(elsewhere)
+    elsewhere.focus()
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry save" }))
+    await waitFor(() => expect(screen.getByText("attempts 1")).toBeTruthy())
+
+    expect(document.activeElement).toBe(elsewhere)
+    elsewhere.remove()
+  })
+})
+
