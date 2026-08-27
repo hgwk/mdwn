@@ -5,7 +5,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input"
 import type { WorkspaceEntry } from "@/types"
 import { displayErrorMessage } from "@/lib/go-error-message"
-import { refusedField } from "@/lib/field-refusal"
+import { refusedField, useFieldAfterRefusal } from "@/lib/field-refusal"
 
 interface RenameEntryDialogProps {
   entry: WorkspaceEntry | null
@@ -17,6 +17,9 @@ export function RenameEntryDialog({ entry, onOpenChange, onRename }: RenameEntry
   const [name, setName] = useState("")
   const [refusal, setRefusal] = useState<string | null>(null)
   const refusalId = useId()
+  // Disabled while the write is in flight, which drops the focus to the body; a
+  // refusal brings the reader back to the name it is about.
+  const field = useFieldAfterRefusal<HTMLInputElement>(refusal)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const requestGeneration = useRef(0)
@@ -73,7 +76,7 @@ export function RenameEntryDialog({ entry, onOpenChange, onRename }: RenameEntry
                 : "The item stays in its current folder."}
             </DialogDescription>
           </DialogHeader>
-          <Input {...refusedField(refusal, refusalId)} className="my-5 min-w-0" name="entry-name" aria-label={entry?.isDir ? "Folder name" : "Document name"} autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} />
+          <Input ref={field} {...refusedField(refusal, refusalId)} className="my-5 min-w-0" name="entry-name" aria-label={entry?.isDir ? "Folder name" : "Document name"} autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} />
           <DialogFooter>
             <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
             <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? "Renaming…" : "Rename"}</Button>

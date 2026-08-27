@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { displayErrorMessage } from "@/lib/go-error-message"
-import { refusedField } from "@/lib/field-refusal"
+import { refusedField, useFieldAfterRefusal } from "@/lib/field-refusal"
 
 interface CreateFolderDialogProps {
   open: boolean
@@ -17,6 +17,9 @@ export function CreateFolderDialog({ open, parent, onOpenChange, onCreate }: Cre
   const [name, setName] = useState("")
   const [refusal, setRefusal] = useState<string | null>(null)
   const refusalId = useId()
+  // Disabled while the write is in flight, which drops the focus to the body; a
+  // refusal brings the reader back to the name it is about.
+  const field = useFieldAfterRefusal<HTMLInputElement>(refusal)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
   const requestGeneration = useRef(0)
@@ -67,7 +70,7 @@ export function CreateFolderDialog({ open, parent, onOpenChange, onCreate }: Cre
                 : "Create an ordinary folder in this workspace."}
             </DialogDescription>
           </DialogHeader>
-          <Input {...refusedField(refusal, refusalId)} className="my-5 min-w-0" name="folder-name" aria-label="Folder name" autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="Folder name" />
+          <Input ref={field} {...refusedField(refusal, refusalId)} className="my-5 min-w-0" name="folder-name" aria-label="Folder name" autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="Folder name" />
           <DialogFooter>
             <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
             <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? "Creating…" : "Create"}</Button>
