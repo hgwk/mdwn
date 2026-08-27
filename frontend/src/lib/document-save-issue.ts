@@ -1,4 +1,4 @@
-import { displayErrorMessage, readGoQuotedName } from "@/lib/go-error-message"
+import { displayErrorMessage, rawErrorMessage, readGoQuotedName } from "@/lib/go-error-message"
 
 export type DocumentSaveIssueKind =
   | "conflict"
@@ -82,9 +82,10 @@ function locationAfter(message: string, phrase: string): { locationName?: string
 /** Classifies only failures from a document save/read recovery path. Entry
     operation refusals deliberately stay outside this contract. */
 export function classifyDocumentSaveFailure(path: string, cause: unknown): DocumentSaveIssue {
-  const message = displayErrorMessage(cause)
+  // Read in the form the backend wrote, shown in the form the reader wrote.
+  const message = rawErrorMessage(cause)
   const lower = message.toLowerCase()
-  const base = { path, message }
+  const base = { path, message: displayErrorMessage(cause) }
 
   const conflictContract = "changed on disk since it was opened"
   const quoted = readGoQuotedName(message)

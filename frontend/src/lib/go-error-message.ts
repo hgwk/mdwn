@@ -45,6 +45,43 @@ export function readGoQuotedName(value: string): QuotedName | null {
   return null
 }
 
-export function displayErrorMessage(cause: unknown): string {
+/**
+ * The message as the backend wrote it, escapes and all.
+ *
+ * Go composes these with %q, so a name is quoted and anything awkward inside it
+ * is escaped. The classifiers read that form, because readGoQuotedName is what
+ * knows how to undo it - so they ask for this one rather than the readable one
+ * below.
+ */
+export function rawErrorMessage(cause: unknown): string {
   return String(cause).replace(/^Error:\s*/, "").trim()
+}
+
+/**
+ * The same message with the names as the reader wrote them.
+ *
+ * Measured in the running app on a document called he said "hi".md: trashing it
+ * after it had gone from disk said `"he said \"hi\".md" is no longer in this
+ * workspace` - Go's escaping, shown to the reader as though the backslashes were
+ * part of their filename. A tab in a name came out as \t and a newline as \n.
+ * The tool for undoing this was already here; it was only ever pointed at
+ * classifying, never at showing.
+ */
+export function displayErrorMessage(cause: unknown): string {
+  const message = rawErrorMessage(cause)
+  let readable = ""
+  let index = 0
+  while (index < message.length) {
+    if (message[index] === '"') {
+      const quoted = readGoQuotedName(message.slice(index))
+      if (quoted) {
+        readable += `"${quoted.name}"`
+        index += quoted.end
+        continue
+      }
+    }
+    readable += message[index]
+    index += 1
+  }
+  return readable
 }
