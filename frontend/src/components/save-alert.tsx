@@ -97,6 +97,12 @@ export function SaveAlert({
   // the file name at the end is what identifies it.
   const fullLabel = issue ? issueLabel || pathName(issue.path) : null
   const label = fullLabel === null ? null : shortenPath(fullLabel)
+  // This strip and the operation strip are siblings and can be on screen at
+  // once, which puts their controls in one list. That one names what its X
+  // closes - "Dismiss action error" - and this one said only "Dismiss", so the
+  // list held two dismiss buttons and one of them did not say what it dismissed.
+  // The last branch below shows either a save failure or, with no issue, the
+  // action error itself, so its name says which.
   const actionDetail = actionError ? cleanError(actionError) : null
   const showActionDetail = issue && actionDetail
     && actionDetail !== issue.message
@@ -127,7 +133,7 @@ export function SaveAlert({
           <Button ref={retrySave} size="xs" variant="outline" disabled={busy} onClick={() => onRetry(issue.path)}>
             {busy ? "Retrying…" : "Retry save"}
           </Button>
-          <Button size="icon-xs" variant="ghost" aria-label="Dismiss" disabled={busy} onClick={() => onDismiss(issue.path)}>
+          <Button size="icon-xs" variant="ghost" aria-label="Dismiss save failure" disabled={busy} onClick={() => onDismiss(issue.path)}>
             <X />
           </Button>
         </>
@@ -143,7 +149,7 @@ export function SaveAlert({
       ) : issue?.kind === "conflict" ? (
         <span role="status" className="shrink-0 text-muted-foreground">Checking the disk…</span>
       ) : (
-        <Button size="icon-xs" variant="ghost" aria-label="Dismiss" onClick={() => onDismiss(issue?.path ?? null)}>
+        <Button size="icon-xs" variant="ghost" aria-label={issue ? "Dismiss save failure" : "Dismiss action error"} onClick={() => onDismiss(issue?.path ?? null)}>
           <X />
         </Button>
       )}

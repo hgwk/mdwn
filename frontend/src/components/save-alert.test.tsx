@@ -218,3 +218,27 @@ describe("the generic detail beside a headline that already named the document",
     expect(screen.getByRole("alert").textContent).toContain("permission denied")
   })
 })
+
+/** Both strips are siblings in app.tsx and can be on screen at once, so their
+    controls are in one list. The operation strip names what its X closes -
+    "Dismiss action error" - and this one said only "Dismiss", which in that list
+    is two dismiss buttons where one of them does not say what it dismisses. */
+describe("the dismiss control's name", () => {
+  it("says it is the save failure being dismissed", () => {
+    render(<SaveAlert {...noOpProps} issue={saveIssue("generic")} issueLabel="team/note.md" />)
+
+    expect(screen.getByRole("button", { name: "Dismiss save failure" })).toBeTruthy()
+  })
+
+  it("says it is the action error when that is what the strip is showing", () => {
+    render(<SaveAlert {...noOpProps} issue={null} actionError="the folder list could not be refreshed" />)
+
+    expect(screen.getByRole("button", { name: "Dismiss action error" })).toBeTruthy()
+  })
+
+  it("names it on the retryable strip too", () => {
+    render(<SaveAlert {...noOpProps} issue={saveIssue("read-only")} issueLabel="team/note.md" />)
+
+    expect(screen.getByRole("button", { name: "Dismiss save failure" })).toBeTruthy()
+  })
+})
