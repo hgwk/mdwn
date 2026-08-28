@@ -135,6 +135,11 @@ export function useDocumentSessions(onIdentityChange: (path: string, identity?: 
     refreshSaveState()
     return next
   }, [invalidatePaths, recovery.retainRecoveryPaths, refreshSaveState])
+  /** Stable, because callers hold it: the comparison keys its pair on this and
+      watches it in an effect, and a new function every render would run that
+      effect on every keystroke. The ids live in a ref, so there is nothing to
+      depend on. */
+  const sessionIdForPath = useCallback((path: string) => sessionIds.current.get(path), [])
   const updateDocument = useCallback((path: string, content: string) => {
     let changed = false
     replaceDocuments((current) => {
@@ -287,7 +292,7 @@ export function useDocumentSessions(onIdentityChange: (path: string, identity?: 
     /** Which open document this is, as opposed to which path it currently has.
         The editor is keyed on it, so it must survive a rename - remapSessionPaths
         moves it - and must never be handed to a different document. */
-    sessionIdForPath: (path: string) => sessionIds.current.get(path),
+    sessionIdForPath,
     saveDocument, saveDocuments, saveMatching, settleMatching, saveOnce, suspendAndWaitForSaves,
     remapSessionPaths, capturePersisted, suspendAndRollbackSaves, saveState, saveStateForPath,
     saveFailures, saveIssues, dismissSaveIssue, hasSaveIssue,

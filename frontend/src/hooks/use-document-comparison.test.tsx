@@ -10,9 +10,15 @@ const session = (path: string, content = "x\n") =>
 
 const three = [session("/w/alpha.md", "a\n"), session("/w/beta.md", "b\n"), session("/w/notes/beta.md", "c\n")]
 
+/** Which open document this is, as opposed to which path it currently has. The
+    app keeps one of these per open document and moves it across a rename; here
+    it is a plain map the test edits the way a rename edits the real one. */
+const ids = (entries: Record<string, number>) => (path: string) => entries[path]
+const threeIds = ids({ "/w/alpha.md": 1, "/w/beta.md": 2, "/w/notes/beta.md": 3, "/w/brand-new.md": 4 })
+
 describe("which two documents are being compared", () => {
   it("offers every open document except the one already in front", () => {
-    const view = renderHook(() => useDocumentComparison(three, "/w/alpha.md"))
+    const view = renderHook(() => useDocumentComparison(three, "/w/alpha.md", threeIds))
 
     expect(view.result.current.candidates.map((c) => c.path)).toEqual(["/w/beta.md", "/w/notes/beta.md"])
   })
@@ -22,20 +28,20 @@ describe("which two documents are being compared", () => {
       root's own name, which is what the labeller reaches for when the shorter
       suffixes collide. */
   it("names them the way the tabs do", () => {
-    const view = renderHook(() => useDocumentComparison(three, "/w/alpha.md"))
+    const view = renderHook(() => useDocumentComparison(three, "/w/alpha.md", threeIds))
 
     expect(view.result.current.candidates.map((c) => c.label)).toEqual(["w/beta", "notes/beta"])
     expect(view.result.current.activeLabel).toBe("alpha")
   })
 
   it("compares nothing until it is asked to", () => {
-    const view = renderHook(() => useDocumentComparison(three, "/w/alpha.md"))
+    const view = renderHook(() => useDocumentComparison(three, "/w/alpha.md", threeIds))
 
     expect(view.result.current.comparison).toBeNull()
   })
 
   it("puts the active document on the left and the chosen one on the right", () => {
-    const view = renderHook(() => useDocumentComparison(three, "/w/alpha.md"))
+    const view = renderHook(() => useDocumentComparison(three, "/w/alpha.md", threeIds))
 
     act(() => view.result.current.compareWith("/w/notes/beta.md"))
 
@@ -50,7 +56,7 @@ describe("which two documents are being compared", () => {
       comparing none. */
   it("stops when the other document is closed", () => {
     const view = renderHook(
-      ({ documents }: { documents: DocumentSession[] }) => useDocumentComparison(documents, "/w/alpha.md"),
+      ({ documents }: { documents: DocumentSession[] }) => useDocumentComparison(documents, "/w/alpha.md", threeIds),
       { initialProps: { documents: three } },
     )
     act(() => view.result.current.compareWith("/w/beta.md"))
@@ -65,7 +71,7 @@ describe("which two documents are being compared", () => {
   // longer agrees with.
   it("stops when the reader moves to the document it was comparing against", () => {
     const view = renderHook(
-      ({ activePath }: { activePath: string }) => useDocumentComparison(three, activePath),
+      ({ activePath }: { activePath: string }) => useDocumentComparison(three, activePath, threeIds),
       { initialProps: { activePath: "/w/alpha.md" } },
     )
     act(() => view.result.current.compareWith("/w/beta.md"))
@@ -83,7 +89,7 @@ describe("which two documents are being compared", () => {
       empty column against a document, measured in the running app. */
   it("ends when the reader moves to a third document", () => {
     const view = renderHook(
-      ({ activePath }: { activePath: string }) => useDocumentComparison(three, activePath),
+      ({ activePath }: { activePath: string }) => useDocumentComparison(three, activePath, threeIds),
       { initialProps: { activePath: "/w/alpha.md" } },
     )
     act(() => view.result.current.compareWith("/w/beta.md"))
@@ -98,12 +104,85 @@ describe("which two documents are being compared", () => {
     const created = { ...session("/w/brand-new.md", ""), name: "brand-new.md" }
     const view = renderHook(
       ({ documents, activePath }: { documents: DocumentSession[]; activePath: string }) =>
-        useDocumentComparison(documents, activePath),
+        useDocumentComparison(documents, activePath, threeIds),
       { initialProps: { documents: three, activePath: "/w/alpha.md" } },
     )
     act(() => view.result.current.compareWith("/w/beta.md"))
 
     view.rerender({ documents: [...three, created], activePath: "/w/brand-new.md" })
+
+    expect(view.result.current.comparison).toBeNull()
+  })
+})
+
+/** Renaming a document that is being compared ended the comparison. The pair was
+    held by path, so a rename made one side look like a document that had left
+    the open set - and it had not left, it was still open, still active, and its
+    tab had already followed the new name. Measured in the running app: comparing
+    right with left, then renaming left from the tree, dropped both panes and put
+    the reader back in a single editor with nothing said.
+
+    The pair is held by session id now, which is the app's own answer to "which
+    open document is this, as opposed to which path it currently has" - the same
+    thing the editor is keyed on so that it survives a rename. That keeps the
+    property the pair was held by path for in the first place: an id is never
+    handed to a different document, so a closing tab still cannot slide the
+    comparison onto the wrong file. */
+describe("a rename underneath a comparison", () => {
+  const renamed = (from: string, to: string) => three.map(
+    (document) => document.path === from
+      ? ({ ...document, path: to, name: to.split("/").pop()! }) as DocumentSession
+      : document,
+  )
+
+  it("keeps comparing when the other side is renamed", () => {
+    const view = renderHook(
+      ({ documents, active, id }) => useDocumentComparison(documents, active, id),
+      { initialProps: { documents: three, active: "/w/alpha.md", id: threeIds } },
+    )
+    act(() => view.result.current.compareWith("/w/notes/beta.md"))
+    expect(view.result.current.comparison).not.toBeNull()
+
+    view.rerender({
+      documents: renamed("/w/notes/beta.md", "/w/notes/renamed.md"),
+      active: "/w/alpha.md",
+      id: ids({ "/w/alpha.md": 1, "/w/beta.md": 2, "/w/notes/renamed.md": 3 }),
+    })
+
+    expect(view.result.current.comparison).toEqual({
+      left: { label: "alpha", content: "a\n" },
+      right: { label: "renamed", content: "c\n" },
+    })
+  })
+
+  it("keeps comparing when the side in front is renamed", () => {
+    const view = renderHook(
+      ({ documents, active, id }) => useDocumentComparison(documents, active, id),
+      { initialProps: { documents: three, active: "/w/alpha.md", id: threeIds } },
+    )
+    act(() => view.result.current.compareWith("/w/beta.md"))
+
+    view.rerender({
+      documents: renamed("/w/alpha.md", "/w/renamed.md"),
+      active: "/w/renamed.md",
+      id: ids({ "/w/renamed.md": 1, "/w/beta.md": 2, "/w/notes/beta.md": 3 }),
+    })
+
+    expect(view.result.current.comparison?.left.label).toBe("renamed")
+  })
+
+  it("still ends when a compared document is closed", () => {
+    const view = renderHook(
+      ({ documents, active, id }) => useDocumentComparison(documents, active, id),
+      { initialProps: { documents: three, active: "/w/alpha.md", id: threeIds } },
+    )
+    act(() => view.result.current.compareWith("/w/beta.md"))
+
+    view.rerender({
+      documents: [three[0], three[2]],
+      active: "/w/alpha.md",
+      id: threeIds,
+    })
 
     expect(view.result.current.comparison).toBeNull()
   })

@@ -43,7 +43,7 @@ export function App() {
   const { mode, cycleTheme, comfort, setComfort, setThemeMode } = useTheme()
   const favorites = useFavorites(workspace.snapshot?.path ?? null, workspace.snapshot?.identity ?? "")
   const editorMode = useEditorMode()
-  const comparison = useDocumentComparison(workspace.documents, workspace.activePath)
+  const comparison = useDocumentComparison(workspace.documents, workspace.activePath, workspace.sessionIdForPath)
   const commandGuideVisible = useCommandGuide()
   const sidebar = useSidebarWidth()
   const [sidebarOpen, setSidebarOpen] = useState(true)
