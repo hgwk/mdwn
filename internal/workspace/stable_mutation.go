@@ -134,7 +134,11 @@ func (s *Service) renameStableEntry(
 		case errors.Is(err, errEntryChangedDuringMutation):
 			return RenameResult{}, fmt.Errorf("%q changed while it was being moved", entry.name)
 		case errors.Is(err, os.ErrExist):
-			return RenameResult{}, errors.New("an item with that name already exists")
+			// The only branch here that used to name nothing, while creating onto
+			// a taken name has always answered with the name. Moving lands here
+			// too, and a reader who dropped a file on a folder was told something
+			// was in the way without being told what.
+			return RenameResult{}, fmt.Errorf("%q already exists", shortName(targetName))
 		case errors.Is(err, os.ErrNotExist):
 			return RenameResult{}, refuse(err, entry.name)
 		default:

@@ -60,3 +60,59 @@ func TestMovingAFolderOntoItselfSaysSo(t *testing.T) {
 		t.Fatalf("this one really is itself, and should say so: %q", message)
 	}
 }
+
+// Renaming onto a name that is taken was refused with "an item with that name
+// already exists" - the one branch of that switch that names nothing, while
+// every other branch beside it quotes the name, and while creating onto a taken
+// name already answers with the name. Moving lands in the same branch, and
+// there the loss is worse: the reader dropped a file on a folder and is told
+// something is in the way without being told what.
+func TestRenamingOntoATakenNameSaysWhichName(t *testing.T) {
+	root := resolvedTempDir(t)
+	if err := os.WriteFile(filepath.Join(root, "keep.md"), []byte("keep\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "taken.md"), []byte("taken\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+
+	source := filepath.Join(root, "keep.md")
+	_, err := service.Rename(source, "taken.md", currentIdentity(t, service, source))
+	if err == nil {
+		t.Fatal("expected the rename onto a taken name to be refused")
+	}
+	if message := err.Error(); !strings.Contains(message, `"taken.md"`) {
+		t.Fatalf("the refusal does not name what is in the way: %q", message)
+	}
+}
+
+func TestMovingOntoATakenNameSaysWhichName(t *testing.T) {
+	root := resolvedTempDir(t)
+	folder := filepath.Join(root, "folder")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "spec.md"), []byte("outer\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "spec.md"), []byte("inner\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+
+	source := filepath.Join(root, "spec.md")
+	_, err := service.Move(source, folder, currentIdentity(t, service, source), currentIdentity(t, service, folder))
+	if err == nil {
+		t.Fatal("expected the move onto a taken name to be refused")
+	}
+	if message := err.Error(); !strings.Contains(message, `"spec.md"`) {
+		t.Fatalf("the refusal does not name what is in the way: %q", message)
+	}
+}

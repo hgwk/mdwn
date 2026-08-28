@@ -32,7 +32,7 @@ describe("RenameEntryDialog", () => {
   // Same contract as the create dialogs and the inline field in the tree: the
   // refused field reports itself invalid and points at the reason.
   it("marks the refused field invalid and points it at the reason", async () => {
-    show(() => Promise.reject(new Error("an item with that name already exists")))
+    show(() => Promise.reject(new Error('"taken.md" already exists')))
 
     submit("taken.md")
     const reason = await waitFor(() => screen.getByText(/already exists/i))
@@ -44,15 +44,15 @@ describe("RenameEntryDialog", () => {
   })
 
   it("says in the dialog why the rename was refused", async () => {
-    show(() => Promise.reject(new Error("an item with that name already exists")))
+    show(() => Promise.reject(new Error('"taken.md" already exists')))
 
     submit("taken.md")
 
-    await waitFor(() => expect(screen.getByText(/an item with that name already exists/i)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/"taken.md" already exists/i)).toBeTruthy())
   })
 
   it("drops the refusal once the name is changed again", async () => {
-    show(() => Promise.reject(new Error("an item with that name already exists")))
+    show(() => Promise.reject(new Error('"taken.md" already exists')))
 
     submit("taken.md")
     await waitFor(() => expect(screen.getByText(/already exists/i)).toBeTruthy())
