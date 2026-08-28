@@ -9,9 +9,15 @@ export function SaveIndicator({ state }: { state: string }) {
   const failed = state === "Save failed"
   const saving = state === "Saving…"
   const edited = state === "Edited"
+  // Reports, does not announce. It was a polite live region from the first
+  // commit, which meant it spoke on every autosave cycle - "Edited", then
+  // "Saved", twice every few seconds about something the reader had just done
+  // and could read whenever they wanted. And it spoke again about failures the
+  // alert strip had already announced assertively, with the sentence and the two
+  // ways out; this only added "Save failed" after it. The text stays here to be
+  // read.
   return (
     <span
-      aria-live="polite"
       className={cn(
         "flex shrink-0 items-center gap-2 ps-2 pe-2 text-[11px]",
         failed ? "text-destructive" : "text-muted-foreground",
