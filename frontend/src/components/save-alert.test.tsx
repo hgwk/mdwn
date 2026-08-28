@@ -174,3 +174,47 @@ describe("SaveAlert busy accessibility", () => {
     expect(screen.getByTitle(path).className).toContain("[overflow-wrap:anywhere]")
   })
 })
+
+/** The banner names the document, then the backend detail named it again, in a
+    different pair of quotes: “note.md” could not be saved. "note.md" cannot be
+    written here. The guard against repeating it only caught a detail that was
+    the whole headline word for word, so every other generic failure said the
+    name twice. */
+describe("the generic detail beside a headline that already named the document", () => {
+  it("does not say the name a second time", () => {
+    render(
+      <SaveAlert
+        {...noOpProps}
+        issue={saveIssue("generic", { message: '"note.md" cannot be written here' })}
+        issueLabel="team/note.md"
+      />,
+    )
+    const banner = screen.getByRole("alert")
+    expect(banner.textContent).toContain("could not be saved")
+    expect(banner.textContent).toContain("Cannot be written here")
+    expect(banner.textContent?.match(/note\.md/g) ?? []).toHaveLength(1)
+  })
+
+  it("keeps a detail that names a different document whole", () => {
+    render(
+      <SaveAlert
+        {...noOpProps}
+        issue={saveIssue("generic", { message: '"other.md" cannot be written here' })}
+        issueLabel="team/note.md"
+      />,
+    )
+    const banner = screen.getByRole("alert")
+    expect(banner.textContent).toContain('"other.md" cannot be written here')
+  })
+
+  it("keeps a detail that does not open with a name", () => {
+    render(
+      <SaveAlert
+        {...noOpProps}
+        issue={saveIssue("generic", { message: "permission denied" })}
+        issueLabel="team/note.md"
+      />,
+    )
+    expect(screen.getByRole("alert").textContent).toContain("permission denied")
+  })
+})

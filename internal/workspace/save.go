@@ -24,15 +24,28 @@ type saveSource struct {
 const lockWait = time.Second
 
 func (s *Service) Save(path, content, expectedVersion, expectedIdentity string) (document Document, err error) {
-	resolved, err := s.resolveMarkdown(path)
-	if err != nil {
-		return Document{}, err
-	}
+	// Installed before the first thing that can fail, not after it. Resolving
+	// the path walks the folders above the document, and a folder it cannot
+	// reach is reported by the shared walk in the wording of a create - so
+	// saving into a workspace that had lost its permissions said "note.md"
+	// cannot be created here, about a document that already exists and was
+	// being saved. Everything Save can return now goes through the one place
+	// that puts Save's own voice on it. The path stands in for the resolved
+	// name until there is one, so the document is still named.
+	resolved := path
 	defer func() {
 		if err != nil {
 			err = sanitizedSaveError(err, resolved)
 		}
 	}()
+	// Into its own variable first: resolveMarkdown returns an empty string when
+	// it fails, and assigning that straight to resolved left the deferred
+	// wording with no name to use - it said "." cannot be written here.
+	walked, err := s.resolveMarkdown(path)
+	if err != nil {
+		return Document{}, err
+	}
+	resolved = walked
 	directory, base, err := s.openPathDirectory(resolved)
 	if err != nil {
 		return Document{}, err

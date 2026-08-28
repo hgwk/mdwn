@@ -170,3 +170,47 @@ func TestReadingAMissingListedDocumentKeepsTheWorkspaceWording(t *testing.T) {
 		t.Fatalf("got %q", err.Error())
 	}
 }
+
+// The same wording, third instance. Measured in the running app: with the
+// workspace folder itself made unreadable under an open document, typing into
+// it and letting the save run said "renamed.md" cannot be created here.
+// Nothing was being created - the document exists, and the reader was saving
+// it. A folder that merely lost its write bit already answered "cannot be
+// written here", so only the unreachable-folder path was still borrowing the
+// create wording.
+func TestSavingIntoAnUnreachableWorkspaceDoesNotSayCreated(t *testing.T) {
+	root := resolvedTempDir(t)
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "note.md")
+	if err := os.WriteFile(path, []byte("# Note\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	document, err := service.Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Chmod(root, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(root, 0o755) })
+
+	_, err = service.Save(path, "# Note edited\n", document.Version, document.Identity)
+
+	if err == nil {
+		t.Fatal("expected a refusal")
+	}
+	if strings.Contains(err.Error(), root) {
+		t.Fatalf("leaks an absolute path: %v", err)
+	}
+	if strings.Contains(err.Error(), "created") {
+		t.Fatalf("nothing was being created: %q", err.Error())
+	}
+	// The banner shows this beside the document it belongs to, and a failure can
+	// belong to a document other than the one on screen, so it has to be named.
+	if !strings.Contains(err.Error(), `"note.md"`) {
+		t.Fatalf("does not name the document: %q", err.Error())
+	}
+}

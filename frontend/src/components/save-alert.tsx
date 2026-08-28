@@ -5,8 +5,10 @@ import { useFocusWhileWorking } from "@/lib/field-refusal"
 import { shortenPath } from "@/lib/display-name"
 import {
   isRetryableDocumentSaveIssue,
+  sameDocumentName,
   type DocumentSaveIssue,
 } from "@/lib/document-save-issue"
+import { readGoQuotedName } from "@/lib/go-error-message"
 import { pathName } from "@/lib/remap-path"
 
 interface SaveAlertProps {
@@ -22,6 +24,25 @@ interface SaveAlertProps {
 }
 
 const cleanError = (value: string) => value.replace(/^Error:\s*/, "").trim()
+
+/** The reason without the name in front of it.
+
+    The headline above already named the document, and every generic message from
+    the backend opens with that same name in its own straight quotes, so a single
+    failure read as two: “note.md” could not be saved. "note.md" cannot be written
+    here. The guard beside this one only caught a detail that repeated the whole
+    headline word for word, which no real message does.
+
+    The name only comes off when it is this document's. The banner can be showing
+    a failure that belongs to a different one, and there the name is the only
+    thing saying so. */
+function reasonOnly(message: string, path: string): string {
+  const quoted = readGoQuotedName(message)
+  if (!quoted || !sameDocumentName(path, quoted.name)) return message
+  const rest = message.slice(quoted.end).trim()
+  if (!rest) return message
+  return rest.charAt(0).toUpperCase() + rest.slice(1)
+}
 
 function IssueText({ issue, label }: { issue: DocumentSaveIssue; label: string }) {
   const location = issue.locationName ? `“${issue.locationName}”` : null
@@ -93,7 +114,7 @@ export function SaveAlert({
         {issue && label ? <IssueText issue={issue} label={label} /> : actionDetail}
         {issue?.detail && <span className="block text-muted-foreground">{issue.detail}</span>}
         {issue?.kind === "generic" && issue.message !== `“${label}” could not be saved.` && (
-          <span className="block text-muted-foreground">{issue.message}</span>
+          <span className="block text-muted-foreground">{reasonOnly(issue.message, issue.path)}</span>
         )}
         {showActionDetail && <span className="block text-muted-foreground">{actionDetail}</span>}
       </span>

@@ -62,7 +62,7 @@ function pathBase(path: string): { name: string; caseInsensitive: boolean } {
   return { name: path.split(separator).filter(Boolean).at(-1) ?? path, caseInsensitive: windows }
 }
 
-function sameDocumentName(path: string, name: string): boolean {
+export function sameDocumentName(path: string, name: string): boolean {
   const base = pathBase(path)
   return base.caseInsensitive ? base.name.toLowerCase() === name.toLowerCase() : base.name === name
 }
