@@ -6,6 +6,8 @@ vi.mock("../../wailsjs/runtime/runtime", () => ({ EventsOn: () => () => {} }))
 
 const { useAppCommands } = await import("@/hooks/use-app-commands")
 const { commandIsAvailable } = await import("@/hooks/use-app-commands")
+const { commands } = await import("@/hooks/use-app-commands")
+const { shortcuts } = await import("@/lib/shortcuts")
 
 const noModals = {
   creatingDocument: false,
@@ -60,5 +62,27 @@ describe("whether the window is taking commands", () => {
 
     expect(open.result.current.available).toBe(false)
     expect(clear.result.current.available).toBe(true)
+  })
+})
+
+/** The manifest is one file read by three things: this dispatcher, the guide,
+    and the native menu Go builds from the same bytes. Go refuses a manifest it
+    could not honour - an incomplete row, a repeated command, two commands on one
+    chord - but it cannot see across the bridge, and the mistake it cannot see is
+    the quietest one: add a tenth command and it gets a menu row and an
+    accelerator, and lands on a dispatcher that has no handler for it. The
+    lookup is optional-called, so pressing it does nothing at all and says
+    nothing. Both directions, because a handler nobody can reach is dead weight
+    that reads as a working feature. */
+describe("the manifest and the handlers behind it", () => {
+  const dispatched = Object.keys(commands(handlers()))
+  const listed = shortcuts.map((shortcut) => shortcut.command)
+
+  it("has a handler for every command the manifest offers", () => {
+    expect(listed.filter((command) => !dispatched.includes(command))).toEqual([])
+  })
+
+  it("offers every handler it carries", () => {
+    expect(dispatched.filter((command) => !listed.includes(command))).toEqual([])
   })
 })
