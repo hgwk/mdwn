@@ -64,3 +64,36 @@ describe("a remembered folder that will not open", () => {
     expect(view.result.current.recentWorkspaceName).toBe("remembered")
   })
 })
+
+/** Reopening the remembered folder at startup did not count as being busy, so
+    the empty screen showed "Open folder" - the screen that means no folder is
+    open - for as long as the scan took. Measured in the running app on a folder
+    of 28,800 documents: that screen stood for over 76 seconds while the backend
+    was working at full tilt, with nothing said and no way to stop it. Pressing
+    "Open folder" during it started a second one.
+
+    Picking a folder and pressing Retry were both already counted. This is the
+    third way in and the one every launch uses. */
+describe("reopening the remembered folder at startup", () => {
+  it("counts as busy while it runs", async () => {
+    localStorage.setItem("mdwn.recent-workspace", remembered)
+    let settle = (value: unknown) => { void value }
+    bindings.ReopenWorkspace.mockReturnValue(new Promise((resolve) => { settle = resolve }))
+
+    const view = renderHook(() => useWorkspace())
+
+    await waitFor(() => expect(view.result.current.busy).toBe(true))
+
+    await act(async () => {
+      settle({ path: remembered, identity: "id", entries: [], skippedLinks: 0 })
+    })
+    await waitFor(() => expect(view.result.current.busy).toBe(false))
+  })
+
+  it("stops counting when it fails", async () => {
+    const view = reopening('workspace folder is unavailable: "remembered"')
+
+    await waitFor(() => expect(view.result.current.recentWorkspaceName).toBe("remembered"))
+    expect(view.result.current.busy).toBe(false)
+  })
+})

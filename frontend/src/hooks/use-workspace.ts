@@ -113,14 +113,24 @@ export function useWorkspace() {
     }
     setOperationError(displayErrorMessage(cause))
   }, [setOperationError])
+  // Counted as busy, like picking a folder and like pressing Retry, which is the
+  // whole of what the empty screen has to go on. Without it that screen showed
+  // "Open folder" - the words for no folder being open - while a folder was
+  // being opened: measured in the running app on 28,800 documents, over 76
+  // seconds of it, with nothing said, nothing to stop it, and a button that
+  // would happily start a second one. This is the third way in and the one
+  // every launch takes.
   useEffect(() => {
     if (!recentWorkspace || snapshotRef.current) return
     let cancelled = false
+    setBusyCount((current) => current + 1)
     runWorkspaceOperation(async () => {
       const next = await ReopenWorkspace(recentWorkspace)
       if (!cancelled && !snapshotRef.current && !sessions.documentsRef.current.length) applySnapshot(next)
     }).catch((cause) => {
       if (!cancelled) handleRecentFailure(cause)
+    }).finally(() => {
+      setBusyCount((current) => Math.max(0, current - 1))
     })
     return () => { cancelled = true }
   }, [applySnapshot, handleRecentFailure, recentWorkspace, runWorkspaceOperation, sessions.documentsRef])
