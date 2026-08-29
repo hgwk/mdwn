@@ -143,3 +143,55 @@ func TestWorkspaceSymlinkRetargetIsAReplacement(t *testing.T) {
 		t.Fatalf("retargeted workspace alias was followed: %v", err)
 	}
 }
+
+// Reading through a retargeted alias is refused, above. Saving through one is
+// the half that would cost something: following it would put the reader's
+// document into a folder that is not their workspace, under a name that may
+// already mean something there. So the refusal is only half the assertion - the
+// other half is that the folder the alias now points at is exactly as it was.
+func TestSavingThroughARetargetedWorkspaceAliasWritesNothing(t *testing.T) {
+	parent := resolvedTempDir(t)
+	first := filepath.Join(parent, "first")
+	second := filepath.Join(parent, "second")
+	for _, directory := range []string{first, second} {
+		if err := os.Mkdir(directory, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(first, "note.md"), []byte("# mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(second, "decoy.md"), []byte("# not mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(parent, "notes-link")
+	if err := os.Symlink(first, root); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	document, err := service.Read(filepath.Join(root, "note.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(second, root); err != nil {
+		t.Fatal(err)
+	}
+
+	_, saveErr := service.Save(filepath.Join(root, "note.md"), "# edited\n", document.Version, document.Identity)
+
+	if !errors.Is(saveErr, ErrWorkspaceReplaced) {
+		t.Fatalf("a save followed the retargeted alias: %v", saveErr)
+	}
+	if entries, readErr := os.ReadDir(second); readErr != nil || len(entries) != 1 || entries[0].Name() != "decoy.md" {
+		t.Fatalf("the folder the alias now points at was written into: %v %#v", readErr, entries)
+	}
+	if kept, readErr := os.ReadFile(filepath.Join(first, "note.md")); readErr != nil || string(kept) != "# mine\n" {
+		t.Fatalf("the original was changed: %v %q", readErr, string(kept))
+	}
+}
