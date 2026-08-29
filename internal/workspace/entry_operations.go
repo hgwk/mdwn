@@ -247,7 +247,7 @@ func (s *Service) entry(path string) (string, os.FileInfo, error) {
 		return "", nil, err
 	}
 	if !info.IsDir() && !isMarkdown(resolved) {
-		return "", nil, errors.New("only markdown files and folders are supported")
+		return "", nil, notMarkdownEntryRefusal(path)
 	}
 	return resolved, info, nil
 }

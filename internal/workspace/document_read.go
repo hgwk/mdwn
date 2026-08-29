@@ -1,7 +1,6 @@
 package workspace
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -11,7 +10,7 @@ import (
 
 func (s *Service) OpenFile(path string) (OpenedFile, error) {
 	if !isMarkdown(path) {
-		return OpenedFile{}, errors.New("only markdown documents are supported")
+		return OpenedFile{}, notMarkdownRefusal(path)
 	}
 	snapshot, err := s.Open(filepath.Dir(path))
 	if err != nil {

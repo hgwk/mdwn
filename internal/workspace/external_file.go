@@ -1,7 +1,6 @@
 package workspace
 
 import (
-	"errors"
 	"path/filepath"
 	"strings"
 )
@@ -19,7 +18,7 @@ func (s *Service) resolveExternalMarkdown(path string) (string, error) {
 		return "", externalFileRefusal(err, filepath.Base(absolute))
 	}
 	if !isMarkdown(real) {
-		return "", errors.New("only markdown documents are supported")
+		return "", notMarkdownRefusal(absolute)
 	}
 	relative, err := filepath.Rel(s.rootReal, real)
 	if err != nil || relativeEscapesWorkspace(relative) {

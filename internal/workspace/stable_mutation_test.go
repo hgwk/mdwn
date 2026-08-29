@@ -55,11 +55,22 @@ func TestStableMutationsStillRejectNonMarkdownFiles(t *testing.T) {
 	if _, err := service.Open(root); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Rename(path, "renamed.txt", ""); err == nil || !strings.Contains(err.Error(), "only markdown") {
-		t.Fatalf("Rename accepted non-Markdown file: %v", err)
-	}
-	if _, err := service.Move(path, root, "", ""); err == nil || !strings.Contains(err.Error(), "only markdown") {
-		t.Fatalf("Move accepted non-Markdown file: %v", err)
+	// Names the file, like every other refusal on this path. It used to say only
+	// "only markdown files and folders are supported", about nothing in
+	// particular.
+	for _, refused := range []struct {
+		what string
+		err  error
+	}{
+		{"Rename", renameError(service, path)},
+		{"Move", moveError(service, path, root)},
+	} {
+		if refused.err == nil {
+			t.Fatalf("%s accepted a non-Markdown file", refused.what)
+		}
+		if !strings.Contains(refused.err.Error(), `"private.txt" is not a Markdown document or a folder`) {
+			t.Fatalf("%s: %q", refused.what, refused.err.Error())
+		}
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("rejected file was changed: %v", err)
@@ -208,4 +219,14 @@ func TestStableMoveDoesNotUseAReplacementTargetFolder(t *testing.T) {
 			t.Fatalf("source appeared at %q: %v", candidate, err)
 		}
 	}
+}
+
+func renameError(service *Service, path string) error {
+	_, err := service.Rename(path, "renamed.txt", "")
+	return err
+}
+
+func moveError(service *Service, path, destination string) error {
+	_, err := service.Move(path, destination, "", "")
+	return err
 }

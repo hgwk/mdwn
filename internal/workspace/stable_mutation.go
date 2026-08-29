@@ -45,7 +45,7 @@ func (s *Service) openStableEntry(path string) (*stableEntry, error) {
 	}
 	if !inspected.isDir && !isMarkdown(resolved) {
 		_ = directory.Close()
-		return nil, errors.New("only markdown files and folders are supported")
+		return nil, notMarkdownEntryRefusal(path)
 	}
 	return &stableEntry{resolved: resolved, name: name, parent: directory, inspected: inspected}, nil
 }

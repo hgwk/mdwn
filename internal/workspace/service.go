@@ -188,7 +188,7 @@ func (s *Service) resolveMarkdown(path string) (string, error) {
 		return "", err
 	}
 	if !isMarkdown(resolved) {
-		return "", errors.New("only markdown documents are supported")
+		return "", notMarkdownRefusal(resolved)
 	}
 	return resolved, nil
 }

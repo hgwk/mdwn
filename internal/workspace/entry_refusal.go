@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 )
 
 // A refusal names the item so the reader knows which one it is about, but the
@@ -33,6 +34,21 @@ func openRefusal(err error, rawName string) error {
 // refused: the colour write reports through fsetxattr, whose error is a bare errno
 // - "permission denied", measured in the app with no subject at all - and the icon
 // writes report through AppKit with a message that named Finder and no entry.
+// Every other refusal on the paths that reach this one names the file - it
+// cannot be read, it is outside the workspace - and this said only "only
+// markdown documents are supported". It is the easiest one for a reader to
+// reach: Open With on a .txt from Finder, or several files at once, where the
+// sentence did not say which of them was turned away.
+func notMarkdownRefusal(path string) error {
+	return fmt.Errorf("%q is not a Markdown document", shortName(filepath.Base(path)))
+}
+
+// The entry operations take folders as well, so they cannot say "document".
+// Same reason as the one above: everything else on these paths quotes the name.
+func notMarkdownEntryRefusal(path string) error {
+	return fmt.Errorf("%q is not a Markdown document or a folder", shortName(filepath.Base(path)))
+}
+
 func colorRefusal(err error, rawName string) error {
 	return refusal(err, rawName, missingFromWorkspace, "cannot be given a color")
 }
