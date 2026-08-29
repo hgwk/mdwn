@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"syscall"
 	"errors"
 	"os"
 	"path/filepath"
@@ -144,6 +145,37 @@ func TestEverySaveErrorHidesCandidateNames(t *testing.T) {
 	err := sanitizedSaveError(errors.New("sync /private/tmp/.mdwn-save-secret: no space left"), "/notes/readme.md")
 	if strings.Contains(err.Error(), ".mdwn-save-") || err.Error() != `"readme.md" cannot be written here` {
 		t.Fatalf("temporary path leaked: %v", err)
+	}
+}
+
+// A full disk is the case this fallback was hiding. Measured on a 2 MB volume
+// with 128 KB free: the save left the file on disk exactly as it was and cleaned
+// up after itself, both right, and then said "note.md" cannot be written here -
+// which sounds like permissions, and leaves the reader with nothing to act on.
+// Duplicate, on the same volume and the same syscall, said "note copy.md" could
+// not be written: no space left on device.
+//
+// The cause comes from the same bareCause the duplicate uses, so a syscall error
+// arrives as a bare errno with the candidate path already stripped. Only when it
+// unwraps to one: the case above carries its path in an ordinary error's text,
+// where there is nothing to strip, and that one stays generic.
+func TestASaveThatRanOutOfSpaceSaysSo(t *testing.T) {
+	cause := &os.PathError{
+		Op:   "write",
+		Path: "/private/tmp/.mdwn-save-secret",
+		Err:  syscall.ENOSPC,
+	}
+
+	err := sanitizedSaveError(cause, "/notes/readme.md")
+
+	if strings.Contains(err.Error(), ".mdwn-save-") {
+		t.Fatalf("temporary path leaked: %v", err)
+	}
+	if !strings.Contains(err.Error(), `"readme.md"`) {
+		t.Fatalf("does not name the document: %v", err)
+	}
+	if !strings.Contains(err.Error(), syscall.ENOSPC.Error()) {
+		t.Fatalf("does not say what went wrong: %v", err)
 	}
 }
 

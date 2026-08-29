@@ -271,5 +271,27 @@ func sanitizedSaveError(err error, resolved string) error {
 			return fmt.Errorf("%q %w", name, sentinel)
 		}
 	}
+	// The cause, when there is one worth saying. A full disk used to arrive here
+	// as "cannot be written here", which sounds like permissions and leaves the
+	// reader nothing to act on - while Duplicate, on the same syscall, has always
+	// said "no space left on device". Only a filesystem error is unwrapped:
+	// bareCause reduces those to a bare errno, so the candidate's path is gone
+	// with the rest of it. Anything else keeps the plain phrase, because an
+	// ordinary error carries its path in its text and there is nothing to strip.
+	if cause := filesystemCause(err); cause != nil {
+		return fmt.Errorf("%q cannot be written here: %w", name, cause)
+	}
 	return fmt.Errorf("%q cannot be written here", name)
+}
+
+func filesystemCause(err error) error {
+	var linkError *os.LinkError
+	if errors.As(err, &linkError) {
+		return linkError.Err
+	}
+	var pathError *os.PathError
+	if errors.As(err, &pathError) {
+		return pathError.Err
+	}
+	return nil
 }
