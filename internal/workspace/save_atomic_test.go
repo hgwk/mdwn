@@ -330,3 +330,29 @@ func TestSaveGivesUpWhenAnotherProgramHoldsTheFile(t *testing.T) {
 		t.Fatal("the save never returned - a held lock stalls it forever")
 	}
 }
+
+// The rename the commit uses is not supported on every filesystem - RENAME_SWAP
+// is APFS only, and an HFS+ volume answers ENOTSUP - and that arrives as a bare
+// syscall.Errno rather than wrapped in a PathError. The first version of
+// filesystemCause only unwrapped the wrappers, so the one failure a reader is
+// most likely to meet on an external drive said nothing at all about why.
+func TestASaveRefusedByTheFilesystemSaysWhat(t *testing.T) {
+	err := sanitizedSaveError(syscall.ENOTSUP, "/notes/readme.md")
+
+	if !strings.Contains(err.Error(), `"readme.md"`) {
+		t.Fatalf("does not name the document: %v", err)
+	}
+	if !strings.Contains(err.Error(), syscall.ENOTSUP.Error()) {
+		t.Fatalf("does not say what went wrong: %v", err)
+	}
+}
+
+// An ordinary error is not a cause worth repeating: it has no errno to reduce to
+// and may carry a path in its text, which is what the phrase alone protects.
+func TestASaveRefusedForNoStatedReasonStaysPlain(t *testing.T) {
+	err := sanitizedSaveError(errors.New("something went wrong in /private/tmp/.mdwn-save-secret"), "/notes/readme.md")
+
+	if err.Error() != `"readme.md" cannot be written here` {
+		t.Fatalf("got %q", err.Error())
+	}
+}

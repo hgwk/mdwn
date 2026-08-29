@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 )
 
@@ -284,6 +285,14 @@ func sanitizedSaveError(err error, resolved string) error {
 	return fmt.Errorf("%q cannot be written here", name)
 }
 
+// The errno, when the failure came from the filesystem. A syscall.Errno says
+// what happened and names nothing, which is exactly what may be repeated to the
+// reader; the wrappers around one carry the candidate's path, so they are
+// unwrapped rather than printed. Anything else is not a cause worth repeating -
+// it has no errno to reduce to and may carry a path in its text.
+//
+// The bare form matters as much as the wrapped ones: the rename the commit uses
+// is APFS-only, and an HFS+ volume refuses it with a plain ENOTSUP.
 func filesystemCause(err error) error {
 	var linkError *os.LinkError
 	if errors.As(err, &linkError) {
@@ -292,6 +301,10 @@ func filesystemCause(err error) error {
 	var pathError *os.PathError
 	if errors.As(err, &pathError) {
 		return pathError.Err
+	}
+	var errno syscall.Errno
+	if errors.As(err, &errno) {
+		return errno
 	}
 	return nil
 }

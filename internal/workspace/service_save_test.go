@@ -216,7 +216,9 @@ func TestSaveDoesNotLeakTemporaryPathsIntoErrors(t *testing.T) {
 	if strings.Contains(err.Error(), ".mdwn-save-") {
 		t.Fatalf("the reader should never see the temporary file: %v", err)
 	}
-	if err.Error() != `"note.md" cannot be written here` {
+	// The errno is repeated because it says what a reader can act on and names
+	// nothing; the wrapper around it, which carries the candidate's path, is not.
+	if err.Error() != `"note.md" cannot be written here: permission denied` {
 		t.Fatalf("unexpected message: %v", err)
 	}
 }
