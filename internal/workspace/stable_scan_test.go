@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -75,5 +76,24 @@ func TestStableScanRetriesAChangedAttemptWithFreshRootHandle(t *testing.T) {
 	)
 	if !errors.Is(err, errScanChanged) || attempts != 3 {
 		t.Fatalf("persistent churn attempts=%d err=%v", attempts, err)
+	}
+	// What the reader is handed when it gives up. A notes folder in iCloud Drive
+	// or Dropbox does change underneath a scan: hammered with creates and
+	// removes, between one in ten and one in three opens ended here. It said
+	// "workspace changed repeatedly while refreshing: workspace changed while it
+	// was being scanned" - the same fact twice, in the app's engine voice, naming
+	// no folder, and saying "refreshing" even when the reader was opening one.
+	message := err.Error()
+	if !strings.Contains(message, `"`+filepath.Base(root)+`"`) {
+		t.Fatalf("does not name the folder: %q", message)
+	}
+	if strings.Contains(message, "refreshing") {
+		t.Fatalf("says refreshing about an operation it cannot know: %q", message)
+	}
+	if strings.Count(message, "chang") > 1 {
+		t.Fatalf("says the same thing twice: %q", message)
+	}
+	if !strings.Contains(message, "again") {
+		t.Fatalf("does not say it is worth another try: %q", message)
 	}
 }

@@ -63,7 +63,14 @@ func scanStableWorkspaceWith(
 			return tree, err
 		}
 	}
-	return nil, fmt.Errorf("workspace changed repeatedly while refreshing: %w", errScanChanged)
+	// The folder, what happened, and that it is worth another try. It used to say
+	// "workspace changed repeatedly while refreshing: workspace changed while it
+	// was being scanned" - one fact stated twice, naming no folder, and claiming
+	// "refreshing" when this same scan is what opening a folder runs too. A notes
+	// folder in iCloud Drive or Dropbox does change underneath a scan, and there
+	// the useful thing to say is that trying again usually works, because it
+	// usually does.
+	return nil, scanGaveUp{name: workspaceName(root)}
 }
 
 func scanStableDirectory(
@@ -171,3 +178,14 @@ func scanStableDirectory(
 	sortWorkspaceEntries(entries)
 	return entries, nil
 }
+
+// Carries errScanChanged for anything that asks, without repeating its wording:
+// wrapping it with %w printed the sentinel's own sentence after this one, which
+// is how the message came to say the same thing twice in the first place.
+type scanGaveUp struct{ name string }
+
+func (e scanGaveUp) Error() string {
+	return fmt.Sprintf("%q kept changing while MDWN was reading it. Try again", e.name)
+}
+
+func (scanGaveUp) Unwrap() error { return errScanChanged }
