@@ -224,3 +224,56 @@ func describe(entries []Entry) string {
 	}
 	return out
 }
+
+// The same question for a move into a different folder, which is a different
+// path through the patch: the entry is lifted out of one parent's children and
+// put into another's, where it has to land in the order the scan would have put
+// it. The names here are chosen so it belongs between two existing siblings
+// rather than at either end.
+func TestMoveToAnotherFolderPatchAgreesWithARealScan(t *testing.T) {
+	root := resolvedTempDir(t)
+	from := filepath.Join(root, "inbox")
+	into := filepath.Join(root, "archive")
+	sub := filepath.Join(from, "bundle", "deeper")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(into, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Names chosen so the moved entry has to land between existing siblings.
+	for _, at := range []string{
+		filepath.Join(into, "aaa.md"),
+		filepath.Join(into, "zzz.md"),
+		filepath.Join(from, "bundle", "note.md"),
+		filepath.Join(sub, "deep.md"),
+	} {
+		if err := os.WriteFile(at, []byte("# n\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := NewService()
+	before, err := service.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	source := filepath.Join(from, "bundle")
+	destination := filepath.Join(into, "bundle")
+	if err := os.Rename(source, destination); err != nil {
+		t.Fatal(err)
+	}
+
+	patched, moved := moveSnapshotEntry(before, source, destination)
+	if !moved {
+		t.Fatal("the patch did not find the folder it was told to move")
+	}
+	truth, err := service.snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(patched.Tree, truth.Tree) {
+		t.Fatalf("stand-in and truth disagree\n patched: %s\n truth:   %s",
+			describe(patched.Tree), describe(truth.Tree))
+	}
+}
