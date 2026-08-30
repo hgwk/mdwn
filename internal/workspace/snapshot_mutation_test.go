@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -162,4 +163,64 @@ func TestFinderLabelFallbackPatchesTheVisibleEntry(t *testing.T) {
 	if !result.Applied || result.Warning == "" || result.Workspace.Tree[0].Label != label {
 		t.Fatalf("Finder label fallback is stale: %#v", result)
 	}
+}
+
+// The patched snapshot is what a reader sees when the rescan after a mutation
+// fails, so it is standing in for the truth. Every case beside this one builds a
+// snapshot by hand and checks a field of it; none says the thing that matters,
+// which is that the stand-in and the truth agree. A rename is the one worth
+// asking about, because it rewrites the path of every entry underneath it and
+// the app opens documents by those paths.
+func TestRenamePatchAgreesWithARealScan(t *testing.T) {
+	root := resolvedTempDir(t)
+	deep := filepath.Join(root, "notes", "inner", "deeper")
+	if err := os.MkdirAll(deep, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range []string{
+		filepath.Join(root, "top.md"),
+		filepath.Join(root, "notes", "one.md"),
+		filepath.Join(root, "notes", "inner", "two.md"),
+		filepath.Join(deep, "three.md"),
+	} {
+		if err := os.WriteFile(at, []byte("# n\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := NewService()
+	before, err := service.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	from := filepath.Join(root, "notes")
+	to := filepath.Join(root, "renamed")
+	if err := os.Rename(from, to); err != nil {
+		t.Fatal(err)
+	}
+
+	patched, moved := moveSnapshotEntry(before, from, to)
+	if !moved {
+		t.Fatal("the patch did not find the folder it was told to move")
+	}
+	truth, err := service.snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !reflect.DeepEqual(patched.Tree, truth.Tree) {
+		t.Fatalf("the stand-in and the truth disagree\n patched: %s\n truth:   %s",
+			describe(patched.Tree), describe(truth.Tree))
+	}
+}
+
+func describe(entries []Entry) string {
+	out := ""
+	for _, e := range entries {
+		out += e.Relative + "|"
+		if len(e.Children) > 0 {
+			out += "(" + describe(e.Children) + ")"
+		}
+	}
+	return out
 }
