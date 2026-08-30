@@ -7,6 +7,7 @@ import { TreeRowIcon } from "@/components/tree-row-icon"
 import { TreeRowName } from "@/components/tree-row-name"
 import type { RowActions } from "@/components/tree-row-actions"
 import { finderLabelColor } from "@/lib/finder-label"
+import { isSameOrDescendant } from "@/lib/remap-path"
 import { cn } from "@/lib/utils"
 import type { WorkspaceEntry } from "@/types"
 
@@ -326,7 +327,7 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
   return (
     <div>
       <EntryContextMenu entry={entry} favorite={favorite} {...actions} onSetIconRequest={() => setPickingIcon(true)}>
-        <div ref={row} style={nestingGuides(depth)} className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragOver={(event) => { if (!carriesARow(event)) return; event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
+        <div ref={row} style={nestingGuides(depth)} className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragEnd={endDrag} onDragOver={(event) => { if (!carriesARow(event) || !couldHold(entry.path)) return; event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); if (!couldHold(entry.path)) return; dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
           {entry.label > 0 && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: color }} />}
           {pickingIcon ? <TreeRowIcon name={entry.name} depth={depth} onCommit={async (icon) => { await actions.onSetIcon(entry.path, icon, entry.identity ?? ""); returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} onCancel={() => { returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} /> : renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2 pe-3 text-left", holdsActive && "font-medium")} style={{ paddingInlineStart: rowInset + indentDepth(depth) * indentStep }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
             <ChevronDown className={cn("size-3 shrink-0 text-muted-foreground transition-transform duration-150", open && "rotate-180")} />
@@ -360,7 +361,32 @@ function carriesARow(event: React.DragEvent): boolean {
   return [...event.dataTransfer.types].includes(dragPathType)
 }
 
+/** What this tree is dragging, while it is dragging it.
+
+    A folder cannot go inside itself or inside anything it contains, and the
+    backend refuses both by name - but refusing happens after the drop, by which
+    time the row has lit up and the reader has let go. To decline instead, the
+    row has to know what is coming, and the payload will not say: a browser
+    withholds a drag's values until the drop, which is why the offer is asked by
+    type. The tree knows anyway, because it started the drag.
+
+    Outside React because it changes during a gesture that must not re-render
+    the rows under the pointer, and cleared when the gesture ends so the next
+    drag is not judged against a folder nobody is dragging. */
+let draggingPath: string | null = null
+
+function endDrag() {
+  draggingPath = null
+}
+
+/** Whether this folder could hold what is being dragged: false for the folder
+    itself and for everything inside it. */
+function couldHold(target: string): boolean {
+  return draggingPath === null || !isSameOrDescendant(target, draggingPath)
+}
+
 function startDrag(event: React.DragEvent, path: string, identity?: string) {
+  draggingPath = path
   event.dataTransfer.effectAllowed = "move"
   event.dataTransfer.setData(dragPathType, path)
   event.dataTransfer.setData(dragIdentityType, identity ?? "")
