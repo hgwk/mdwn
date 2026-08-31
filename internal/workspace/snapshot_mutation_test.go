@@ -277,3 +277,50 @@ func TestMoveToAnotherFolderPatchAgreesWithARealScan(t *testing.T) {
 			describe(patched.Tree), describe(truth.Tree))
 	}
 }
+
+// And for a folder going to Trash, which is the last of the three shapes: the
+// entry and everything under it leave the tree, and the siblings it stood
+// between have to close up without losing one of their own.
+func TestTrashPatchAgreesWithARealScan(t *testing.T) {
+	root := resolvedTempDir(t)
+	doomed := filepath.Join(root, "outbox", "bundle")
+	keep := filepath.Join(root, "outbox", "kept")
+	for _, d := range []string{filepath.Join(doomed, "deeper"), keep} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, at := range []string{
+		filepath.Join(root, "top.md"),
+		filepath.Join(root, "outbox", "beside.md"),
+		filepath.Join(keep, "safe.md"),
+		filepath.Join(doomed, "note.md"),
+		filepath.Join(doomed, "deeper", "deep.md"),
+	} {
+		if err := os.WriteFile(at, []byte("# n\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := NewService()
+	before, err := service.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.RemoveAll(doomed); err != nil {
+		t.Fatal(err)
+	}
+
+	patched, removed := removeSnapshotEntry(before, doomed)
+	if !removed {
+		t.Fatal("the patch did not find the folder it was told to remove")
+	}
+	truth, err := service.snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(patched.Tree, truth.Tree) {
+		t.Fatalf("stand-in and truth disagree\n patched: %s\n truth:   %s",
+			describe(patched.Tree), describe(truth.Tree))
+	}
+}
