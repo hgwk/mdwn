@@ -234,7 +234,16 @@ function FormattedMarkdownPreview(
     const element = host.current
     if (!element) return
     const mark = (event: Event) => {
-      if (event.target instanceof HTMLImageElement) event.target.setAttribute("data-image-missing", "")
+      if (!(event.target instanceof HTMLImageElement)) return
+      event.target.setAttribute("data-image-missing", "")
+      // The stylesheet draws the placeholder and takes the alt text to be its
+      // label, which a document is free not to have written: ![](photo.png)
+      // came out a bordered empty box, and alt="" means decorative, so a screen
+      // reader was told nothing was there at all. The reference the document
+      // made is what identifies it - read off the attribute rather than .src,
+      // which has been resolved against this window's own origin by now.
+      if (event.target.getAttribute("alt")) return
+      event.target.setAttribute("alt", event.target.getAttribute("src") || "Missing image")
     }
     element.addEventListener("error", mark, true)
     return () => element.removeEventListener("error", mark, true)
