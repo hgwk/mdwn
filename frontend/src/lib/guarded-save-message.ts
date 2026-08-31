@@ -1,4 +1,4 @@
-import { summarizeNames } from "@/lib/display-name"
+import { shortenName, summarizeNames } from "@/lib/display-name"
 
 /** What the reader is told when they chose Save in the unsaved-changes prompt
  *  and the save did not succeed, so the action they asked for did not happen.
@@ -52,4 +52,24 @@ export function actionBusyMessage(promptWasOpen: boolean): string {
   return promptWasOpen
     ? "Nothing was started while another prompt was waiting for an answer."
     : "Nothing was started while another action was still running."
+}
+
+/** What the reader is told when Discard was refused because the state it was
+ *  captured against had moved on.
+ *
+ *  Refusing is right - rolling a document back to a version that is no longer its
+ *  own would put the wrong text on disk - and the refusals were written for
+ *  whoever maintains this: "cannot discard a document session that has been
+ *  replaced". The unsaved-changes prompt and the strip behind it both render
+ *  displayErrorMessage(cause), which is how ActionBusy's note to itself turned up
+ *  inside a trash confirmation.
+ *
+ *  Past tense, like the rest of the sentences here, because the strip stays until
+ *  the reader dismisses it. */
+export function discardRefusedMessage(reason: "replaced" | "no-baseline", name?: string): string {
+  if (reason === "no-baseline") {
+    return "Nothing was discarded, because MDWN had no saved version to go back to."
+  }
+  const named = name ? `\u201C${shortenName(name)}\u201D` : "The document"
+  return `Nothing was discarded, because ${named} was closed and opened again while the prompt was open.`
 }

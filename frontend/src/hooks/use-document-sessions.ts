@@ -6,6 +6,7 @@ import type { DocumentSaveIssue } from "@/lib/document-save-issue"
 import { remapDismissedSaveIssues, remapDocumentSaveIssues, visibleDocumentSaveIssues } from "@/lib/document-save-issue-state"
 import { pathName, remapPath, remapPathMap } from "@/lib/remap-path"
 import type { DocumentSession } from "@/types"
+import { discardRefusedMessage } from "@/lib/guarded-save-message"
 export type { Conflict } from "@/hooks/use-document-recovery"
 export type { PersistedDocument } from "@/lib/document-discard-baseline"
 interface SaveSuspension { paths: Set<string>; pendingPaths: Set<string> }
@@ -237,15 +238,21 @@ export function useDocumentSessions(onIdentityChange: (path: string, identity?: 
   const suspendAndRollbackSaves = useCallback(async (baseline: (DiscardBaseline | undefined)[]) => {
     const currentBaseline = remapDiscardBaselines(baseline, pathRemaps.current)
     const paths = currentBaseline.flatMap((document) => document ? [document.path] : [])
-    if (paths.length !== baseline.length) throw new Error("cannot discard a document without a saved baseline")
+    // These three refusals are the reader's sentences, not notes to whoever
+    // maintains this: both surfaces that show a discard failure render
+    // displayErrorMessage(cause). See lib/guarded-save-message.
+    if (paths.length !== baseline.length) throw new Error(discardRefusedMessage("no-baseline"))
     const sessionsMatch = () => (currentBaseline as DiscardBaseline[]).every(
       (document) => sessionIds.current.get(document.path) === document.sessionId,
     )
-    if (!sessionsMatch()) throw new Error("cannot discard a document session that has been replaced")
+    const replaced = () => new Error(discardRefusedMessage("replaced", pathName(paths[0] ?? "")))
+    if (!sessionsMatch()) throw replaced()
     const resume = await suspendAndWaitForSaves(paths)
+    // Checked again after the await: the session can be replaced while the saves
+    // are settling.
     if (!sessionsMatch()) {
       resume()
-      throw new Error("cannot discard a document session that has been replaced")
+      throw replaced()
     }
     let rollbackPath = paths[0] ?? "discard"
     try {
