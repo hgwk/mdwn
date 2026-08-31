@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react"
+import { Component, type ComponentProps, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import rehypeSlug from "rehype-slug"
 import remarkGfm from "remark-gfm"
@@ -163,11 +163,40 @@ function languageClass(className?: string): string | undefined {
   return named?.[0]
 }
 
+/** A renderer that throws while React is drawing does not reach the caller's
+ *  catch: React unmounts the tree and the error escapes to window.onerror, so the
+ *  pane simply went blank. Measured in the running app on three thousand nested
+ *  block quotes - "Uncaught RangeError: Maximum call stack size exceeded" and an
+ *  empty pane with nothing said. The depth is absurd; the mechanism is not, and
+ *  the caller already has the sentence to show for it.
+ *
+ *  Only the failure is reported. What replaces the drawing is the caller's to
+ *  decide, so this renders nothing and lets it swap the whole pane.
+ */
+class ReportRenderFailure extends Component<
+  { onFailed: () => void; children: ReactNode }, { failed: boolean }
+> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  componentDidCatch() {
+    this.props.onFailed()
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
 /** Named by the scroller that holds it, not by itself: that is the focusable
     element a reader lands on, and it already says "Formatted Markdown preview".
     Both saying it meant moving into the preview announced it twice. */
-function PreviewDocument({ source }: { source: string }) {
+function PreviewDocument({ source, onFailed }: { source: string; onFailed: () => void }) {
   return (
+    <ReportRenderFailure onFailed={onFailed}>
     <div
       className={PREVIEW_DOCUMENT_CLASS}
       role="document"
@@ -178,10 +207,13 @@ function PreviewDocument({ source }: { source: string }) {
         {source}
       </Streamdown>
     </div>
+    </ReportRenderFailure>
   )
 }
 
-export async function createMarkdownPreview(root: HTMLElement, initialSource: string): Promise<MarkdownPreview> {
+export async function createMarkdownPreview(
+  root: HTMLElement, initialSource: string, onFailed: () => void = () => {},
+): Promise<MarkdownPreview> {
   let source = initialSource
   // Into a node of its own rather than the host. The host belongs to the app's
   // React tree and carries the click handler that keeps a link out of this
@@ -198,7 +230,7 @@ export async function createMarkdownPreview(root: HTMLElement, initialSource: st
   // the affordance is rendered with the table now instead. Nothing reads the DOM
   // straight after a draw any more, and asking for a flush React declines is
   // worse than not asking: it looks like a guarantee and is not one.
-  const draw = (next: string) => reactRoot?.render(<PreviewDocument source={next} />)
+  const draw = (next: string) => reactRoot?.render(<PreviewDocument source={next} onFailed={onFailed} />)
   draw(source)
   await new Promise<void>((resolve) => { setTimeout(resolve, 0) })
 

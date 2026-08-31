@@ -152,7 +152,12 @@ describe("the formatted preview while it is being built", () => {
     view.rerender(<MarkdownEditor documentSession={1} content="latest value" onChange={() => {}} mode="formatted" />)
 
     act(() => { frames.runNext(); frames.runNext() })
-    expect(createPreview).toHaveBeenCalledWith(expect.any(HTMLElement), "latest value")
+    // The third argument is how the renderer reports a draw it could not
+    // finish; what this test is about is the second one being the latest
+    // content rather than the superseded one.
+    expect(createPreview).toHaveBeenCalledWith(
+      expect.any(HTMLElement), "latest value", expect.any(Function),
+    )
     pending.resolve(instance)
 
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull())

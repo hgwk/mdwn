@@ -190,7 +190,12 @@ function FormattedMarkdownPreview(
       try {
         if (disposed || !host.current) return
         const initialSource = latestContentRef.current
-        instance = await createMarkdownPreview(host.current, initialSource)
+        // A throw while React draws does not reach the catch below - it
+        // escapes to window.onerror and leaves the pane blank - so the renderer
+        // reports one and the same failure is shown.
+        instance = await createMarkdownPreview(host.current, initialSource, () => {
+          if (!disposed) setState("failed")
+        })
         if (disposed) {
           destroyPreview(instance)
           return
