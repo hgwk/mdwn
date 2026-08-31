@@ -129,7 +129,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
         />
         <SettingsChoice
           label="Documents open in"
-          hint="The footer switches the document in front of you; this is where the next one starts."
+          hint="The footer changes this same choice, and every document follows it - the one in front of you and the one you open next."
           value={props.editorMode}
           onChange={props.onEditorMode}
           options={[

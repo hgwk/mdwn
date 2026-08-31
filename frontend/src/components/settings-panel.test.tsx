@@ -197,4 +197,22 @@ describe("the settings panel", () => {
     expect(dark.className).toContain("var(--spine)")
     expect(toggleVariants()).toContain("data-pressed:bg-muted")
   })
+
+  /** The hint said "The footer switches the document in front of you; this is
+      where the next one starts", which reads as two separate things: a
+      momentary switch and a default sitting behind it. Measured in the running
+      app, both ways: pressing the footer's toggle flips this choice and writes
+      it to storage, and picking a choice here switches the document already
+      open. There is one setting, and the sentence promised two.
+
+      Asserted against the whole panel rather than the hint's own element,
+      because "the footer" appears again further down about skipped symbolic
+      links and a text query for it matches both. */
+  it("does not promise the footer is a separate thing from this choice", () => {
+    show()
+
+    const panel = screen.getByRole("complementary", { name: "Settings" }).textContent ?? ""
+    expect(panel).not.toContain("the next one starts")
+    expect(panel).toMatch(/same choice/i)
+  })
 })
