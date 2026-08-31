@@ -78,6 +78,7 @@ export function App() {
     dirty: activeDocument?.dirty ?? false,
     saveDocument: workspace.saveDocument,
     toggle: editorMode.toggle,
+    onRefused: (message) => workspace.reportActionError(message),
   })
   const favoriteEntryActions = useFavoriteEntryActions(
     favorites.remap, workspace.moveEntry, workspace.renameEntry,
