@@ -15,6 +15,7 @@ import { searchPhrases } from "@/editor/search-phrases"
 import { inkHighlightStyle, sourceTheme } from "@/editor/source-theme"
 import { leaveEditor } from "@/lib/editor-escape"
 import { scrollSnapshotOf, topVisibleOffset } from "@/lib/editor-viewport"
+import { withLineBreaksOf } from "@/lib/line-breaks"
 
 interface SourceMarkdownEditorProps {
   /** Which open document this is. Undefined means nothing is remembered, which
@@ -96,7 +97,7 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
           // reader needs to hear it.
           EditorView.contentAttributes.of({ "aria-label": "Markdown source", "aria-describedby": hintId }),
           EditorView.lineWrapping,
-          pasteWithTheFilesLineBreaks,
+          pastedTextKeepsTheFilesLineBreaks,
           EditorView.updateListener.of((update) => {
             if (update.docChanged && !synchronizingExternalContent.current) {
               onChangeRef.current(documentText(update.state))
@@ -265,27 +266,40 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
  *
  *  Text the reader is inserting is theirs to write the file's way, and no byte
  *  already on disk is touched by this - the fidelity the tests guard is about what
- *  opening and saving do to content that is already there. Drag-and-drop of text
- *  goes through a different event and is left as it is; a paste is the one people
- *  actually do.
+ *  opening and saving do to content that is already there.
+ *
+ *  Dropped text is left to CodeMirror and still arrives unconverted - measured:
+ *  dropping three newline-separated lines into a CRLF document puts two lone
+ *  newlines on disk, the same as the paste did. A drop handler was written for it
+ *  and reverted: posAtCoords answered null for every synthetic drop, so it bailed
+ *  out every time and would have looked like a guarantee it was not making. There
+ *  is no way here to perform a real drag and find out whether it would resolve a
+ *  position, and inserting text somewhere the reader did not aim for is worse than
+ *  a line ending they can see.
  */
-const pasteWithTheFilesLineBreaks = EditorView.domEventHandlers({
+const pastedTextKeepsTheFilesLineBreaks = EditorView.domEventHandlers({
   paste(event, view) {
     // A dom event handler runs whether or not the editor is editable, and this
     // pane is made read-only while an unsaved-changes prompt is being resolved.
     // CodeMirror's own paste honours that; taking the paste over had to take
     // that with it, and did not until a test asked.
     if (view.state.readOnly) return false
-    const pasted = event.clipboardData?.getData("text/plain")
-    if (!pasted) return false
-    const separator = view.state.lineBreak
-    const written = pasted.replace(/\r\n|\r|\n/g, separator)
-    if (written === pasted) return false
+    const arriving = event.clipboardData?.getData("text/plain")
+    const written = arrivingText(arriving, view)
+    if (written === null) return false
     event.preventDefault()
     view.dispatch(view.state.replaceSelection(written), { scrollIntoView: true })
     return true
   },
 })
+
+/** The text to insert, or null when there is nothing to do and the event belongs
+    to CodeMirror after all. */
+function arrivingText(arriving: string | undefined, view: EditorView): string | null {
+  if (!arriving) return null
+  const written = withLineBreaksOf(arriving, view.state.lineBreak)
+  return written === arriving ? null : written
+}
 
 /** CodeMirror splits a document on any of \n, \r\n and \r and rejoins it with
     \n, so a file authored on Windows came back out of the editor with every line
