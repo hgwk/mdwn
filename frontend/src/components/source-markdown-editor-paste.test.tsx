@@ -22,6 +22,16 @@ import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
 describe("pasting into a document that does not use newlines", () => {
   afterEach(cleanup)
 
+  const dropInto = (editor: EditorView, text: string) => {
+    const event = new Event("drop", { bubbles: true, cancelable: true })
+    Object.defineProperty(event, "dataTransfer", {
+      value: { getData: (type: string) => (type === "text/plain" ? text : "") },
+    })
+    Object.defineProperty(event, "clientX", { value: 0 })
+    Object.defineProperty(event, "clientY", { value: 0 })
+    editor.contentDOM.dispatchEvent(event)
+  }
+
   const pasteInto = (editor: EditorView, text: string) => {
     const event = new Event("paste", { bubbles: true, cancelable: true }) as Event & {
       clipboardData: { getData: (type: string) => string }
@@ -105,6 +115,52 @@ describe("pasting into a document that does not use newlines", () => {
     const editor = editorFor("alpha\r\n", onChange, true)
 
     pasteInto(editor, "one\ntwo")
+
+    expect(onChange).not.toHaveBeenCalled()
+    expect(editor.state.doc.toString()).toBe("alpha\n")
+  })
+
+  /** Text dropped in arrives by a different event and needed the same conversion.
+      The position is not asserted here - jsdom lays nothing out, so every
+      coordinate resolves to the same place - and it is checked in the running app
+      instead. What is asserted is the thing that was wrong: the line breaks. */
+  it("writes dropped line breaks the way the rest of the file writes them", () => {
+    const onChange = vi.fn()
+    const editor = editorFor("alpha\r\n", onChange)
+
+    dropInto(editor, "one\ntwo\nthree")
+
+    expect(onChange).toHaveBeenCalled()
+    const written = onChange.mock.lastCall?.[0] as string
+    expect(written).toContain("one\r\ntwo\r\nthree")
+    expect(written).not.toContain("one\ntwo")
+  })
+
+  it("gives the reader the lines they dropped", () => {
+    const onChange = vi.fn()
+    const editor = editorFor("alpha\r\n", onChange)
+
+    dropInto(editor, "one\ntwo\nthree")
+
+    expect(editor.state.doc.lines).toBe(4)
+  })
+
+  it("leaves a drop with no line breaks to CodeMirror", () => {
+    const onChange = vi.fn()
+    const editor = editorFor("alpha\r\n", onChange)
+
+    dropInto(editor, "just words")
+
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  /** Same reason as the paste: a dom event handler runs whether or not the editor
+      is editable, and this pane is read-only while an unsaved prompt is resolved. */
+  it("changes nothing on a drop while the pane is read-only", () => {
+    const onChange = vi.fn()
+    const editor = editorFor("alpha\r\n", onChange, true)
+
+    dropInto(editor, "one\ntwo")
 
     expect(onChange).not.toHaveBeenCalled()
     expect(editor.state.doc.toString()).toBe("alpha\n")
