@@ -3,6 +3,9 @@ import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
 const css = readFileSync(fileURLToPath(new URL("../styles/theme.css", import.meta.url)), "utf8")
+const settingsPanel = readFileSync(
+  fileURLToPath(new URL("../components/settings-panel.tsx", import.meta.url)), "utf8",
+)
 
 /** oklch to linear sRGB, enough of it to answer a contrast question. */
 function linear(colour: string): [number, number, number] {
@@ -169,5 +172,24 @@ describe("what every palette combination is legible at", () => {
   it.each(themes)("stays away from maximum contrast in %s", (selector) => {
     const t = tokens(selector)
     expect(contrast(t.get("--background")!, t.get("--foreground")!)).toBeLessThan(18)
+  })
+
+  /** The settings panel prints these ratios beside each contrast option, and a
+      number carries the authority of a measurement. They are written there by
+      hand while the palette is in CSS, so nothing kept the two together: adjust
+      a colour and the app goes on stating the old figure as fact.
+
+      Computed the same way as everything above it, and to one decimal because
+      that is how the panel writes them. */
+  it.each([
+    [":root", "light", "normal"],
+    [":root .dark", "dark", "normal"],
+    [":root .comfort-soft", "light", "softer"],
+    [":root .dark .comfort-soft", "dark", "softer"],
+  ])("prints what %s really measures, for %s %s", (selector, theme) => {
+    const t = tokens(selector)
+    const measured = contrast(t.get("--background")!, t.get("--foreground")!).toFixed(1)
+
+    expect(settingsPanel).toContain(`${measured}:1 ${theme}`)
   })
 })
