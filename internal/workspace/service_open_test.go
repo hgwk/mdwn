@@ -205,7 +205,7 @@ func TestOpenTreatsANonFolderAsSomethingToForget(t *testing.T) {
 // is what keeps catching it; the escapes are so the source cannot be quietly
 // renormalised by a tool that means well.
 const (
-	koreanComposed   = "\uBCF4\uB3C4\uC790\uB8CC"   // 보도자료 as four syllables
+	koreanComposed   = "\uBCF4\uB3C4\uC790\uB8CC"                         // 보도자료 as four syllables
 	koreanDecomposed = "\u1107\u1169\u1103\u1169\u110C\u1161\u1105\u116D" // the same word as eight jamo
 )
 

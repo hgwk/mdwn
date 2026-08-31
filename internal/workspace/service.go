@@ -202,7 +202,7 @@ func (s *Service) resolveWithinRoot(path string) (string, error) {
 		return "", err
 	}
 	relative, err := filepath.Rel(s.root, absolute)
-	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+	if err != nil || relativePathEscapes(relative) {
 		return "", errors.New("path is outside the workspace")
 	}
 	if err = rejectSymlinkComponents(s.root, relative); err != nil {

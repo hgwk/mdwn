@@ -1,12 +1,12 @@
 package workspace
 
 import (
-	"syscall"
 	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
