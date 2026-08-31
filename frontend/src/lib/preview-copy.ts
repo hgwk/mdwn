@@ -13,6 +13,11 @@
  * the whole paragraph's Markdown, which is more than was asked for but never
  * something the document does not say.
  */
+/** The href a document wrote, kept on the anchor beside the rendered one. Named
+    here with the other attributes the renderer and its readers have to agree on;
+    the reason it exists is written where it is set. */
+export const DOCUMENT_HREF = "data-md-href"
+
 export const SOURCE_START = "data-md-start"
 export const SOURCE_END = "data-md-end"
 

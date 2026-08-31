@@ -137,7 +137,15 @@ const plain: Renderers = {
   // while the padding and type scale the library brings do not.
   th: (props) => <th style={props.style}>{kids(props)}</th>,
   td: (props) => <td style={props.style}>{kids(props)}</td>,
-  a: (props) => <a href={props.href} title={props.title}>{kids(props)}</a>,
+  // The href the document wrote, kept beside the one React renders. React
+  // rewrites a javascript: URL into a fabricated one of its own - "javascript:
+  // throw new Error('React has blocked a javascript: URL as a security
+  // precaution.')" - and the preview's link handler reads the href off the DOM,
+  // so a document containing [click me](javascript:...) told the reader that
+  // React's internals were the link in their file. Measured in the running app.
+  // Read from here instead, the handler says what the document says whatever the
+  // framework does to the attribute it was handed.
+  a: (props) => <a href={props.href} data-md-href={props.href} title={props.title}>{kids(props)}</a>,
   img: (props) => <img src={props.src} alt={props.alt ?? ""} title={props.title} />,
   // The library draws a fenced block as a panel with a header bar naming the
   // language and a line number down every line - a chat affordance. A fence in a

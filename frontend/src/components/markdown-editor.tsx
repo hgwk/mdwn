@@ -5,7 +5,7 @@ import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
 import { recallPreviewPosition, rememberPreviewPosition } from "@/lib/preview-position"
 import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
 import { PREVIEW_BLOCK_SELECTOR, PREVIEW_DOCUMENT_CLASS, PREVIEW_PANE_CLASS } from "@/editor/preview-markup"
-import { markdownForSelection } from "@/lib/preview-copy"
+import { DOCUMENT_HREF, markdownForSelection } from "@/lib/preview-copy"
 import type { EditorMode } from "@/hooks/use-editor-mode"
 import { cn } from "@/lib/utils"
 import {
@@ -75,7 +75,9 @@ function openPreviewLink(event: React.MouseEvent<HTMLDivElement>, refused?: (mes
   const anchor = event.target instanceof Element ? event.target.closest("a") : null
   if (!anchor) return
   event.preventDefault()
-  const href = anchor.getAttribute("href")
+  // What the document wrote, not what the framework rendered - see the anchor
+  // renderer in editor/create-editor.
+  const href = anchor.getAttribute(DOCUMENT_HREF) ?? anchor.getAttribute("href")
   if (!href) return
 
   if (href.startsWith("#")) {

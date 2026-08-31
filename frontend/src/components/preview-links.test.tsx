@@ -200,6 +200,53 @@ describe("a link in the formatted preview", () => {
     expect(refused[0]).toContain("\u201Cftp://example.com/dddd")
     expect(refused[0]).toContain("\u2026\u201D")
   })
+
+  /** React rewrites a javascript: href into a fabricated URL of its own -
+      "javascript:throw new Error('React has blocked a javascript: URL as a
+      security precaution.')" - and the refusal above reads the href off the DOM.
+      So a document containing [click me](javascript:...) told the reader:
+
+        “javascript:throw new Error('React has blocked a …” is not a link MDWN
+        opens: it follows Markdown documents in this workspace, web addresses and
+        email addresses.
+
+      naming React's internals as if they were the link in their file. Measured in
+      the running app. The document's own href is kept beside the rendered one so
+      the handler reads what the file says, whatever the framework does to the
+      attribute it was given. */
+  it("names the link the document wrote, not what React put in its place", async () => {
+    const refused: string[] = []
+    const view = render(<MarkdownEditor documentSession={1} content="[click me](javascript:danger())" onChange={() => {}} mode="formatted" onLinkRefused={(message) => refused.push(message)} />)
+    const anchor = await waitFor(() => {
+      const found = view.container.querySelector("a")
+      if (!found) throw new Error("no anchor yet")
+      return found
+    })
+
+    anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+
+    expect(refused).toEqual(["\u201Cjavascript:danger()\u201D is not a link MDWN opens: it follows Markdown documents in this workspace, web addresses and email addresses."])
+    expect(refused[0]).not.toContain("React")
+    expect(openExternally).not.toHaveBeenCalled()
+  })
+
+  /** And the ordinary links still come from the same place. */
+  it.each(["https://example.com/page", "notes/reference.md", "#a-heading"])(
+    "still reads %s from the document",
+    async (href) => {
+      const refused: string[] = []
+      const view = render(<MarkdownEditor documentSession={1} content={`[link](${href})`} onChange={() => {}} mode="formatted" onLinkRefused={(message) => refused.push(message)} />)
+      const anchor = await waitFor(() => {
+        const found = view.container.querySelector("a")
+        if (!found) throw new Error("no anchor yet")
+        return found
+      })
+
+      anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+
+      expect(refused).toEqual([])
+    },
+  )
 })
 
 async function renderLink(href: string): Promise<HTMLAnchorElement> {
