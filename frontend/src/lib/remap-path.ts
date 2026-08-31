@@ -120,8 +120,24 @@ export function pathSegments(path: string, flavor = pathFlavor(path)): string[] 
   return (flavor === "windows" ? path.replaceAll("\\", "/") : path).split("/").filter(Boolean)
 }
 
+/** Whether two path segments name the same thing.
+ *
+ * Compared composed, because a filesystem does not care which spelling it was
+ * handed. macOS resolves 보도자료 written as syllables and the same word written
+ * as jamo to one folder - HFS+ stored the decomposed form, APFS keeps whatever it
+ * is given, and the lookup ignores the difference. Comparing the strings as they
+ * arrive made the app the only party that thought they were two places: a
+ * favorite stored under one spelling vanished when the tree was scanned under the
+ * other, a rename left the open tabs pointing at the old one, and the prompt that
+ * asks whether an open document lives inside a folder going to Trash answered no.
+ *
+ * Only for comparing. Nothing here is written back to disk, so a name still
+ * reaches the filesystem exactly as the reader typed it.
+ */
 function samePathPart(left: string, right: string, flavor: PathFlavor): boolean {
-  return flavor === "windows" ? left.toLowerCase() === right.toLowerCase() : left === right
+  const a = left.normalize("NFC")
+  const b = right.normalize("NFC")
+  return flavor === "windows" ? a.toLowerCase() === b.toLowerCase() : a === b
 }
 
 function normalizeSegments(parts: string[]): string[] | null {
