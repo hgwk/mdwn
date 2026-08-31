@@ -76,6 +76,7 @@ export function WorkspaceSidebar({
 }: WorkspaceSidebarProps) {
   const total = useMemo(() => countDocuments(snapshot.tree), [snapshot.tree])
   const skippedLinks = snapshot.skippedLinks ?? 0
+  const unreadableFolders = snapshot.unreadableFolders ?? 0
   const favorites = useMemo(() => {
     const entries = indexEntries(snapshot.tree)
     return [...favoritePaths].map((path) => entries.get(path)).filter((entry): entry is WorkspaceEntry => Boolean(entry))
@@ -153,6 +154,14 @@ export function WorkspaceSidebar({
                 are already counted, and silent when there are none to report. */}
             {skippedLinks > 0 && (
               <> · {skippedLinks} {skippedLinks === 1 ? "symbolic link" : "symbolic links"} skipped</>
+            )}
+            {/* A folder the account cannot read is not allowed to fail the scan of
+                every other folder, and the row it leaves behind expands to nothing
+                - measured in the running app at mode 000, indistinguishable from an
+                empty folder. Counted apart from the links above: those are passed
+                over on purpose and this one is not. */}
+            {unreadableFolders > 0 && (
+              <> · {unreadableFolders} {unreadableFolders === 1 ? "folder" : "folders"} could not be read</>
             )}
           </span>
         </div>

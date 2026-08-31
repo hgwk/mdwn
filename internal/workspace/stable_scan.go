@@ -13,21 +13,23 @@ var errScanChanged = errors.New("workspace changed while it was being scanned")
 func scanStableWorkspace(
 	root, realRoot string, expectedInfo os.FileInfo, expectedIdentity string,
 	initial *saveDirectory,
-) ([]Entry, int, error) {
+) ([]Entry, int, int, error) {
 	skipped := 0
+	unreadable := 0
 	tree, err := scanStableWorkspaceWith(
 		root, realRoot, expectedInfo, expectedIdentity, initial,
 		func(scanRoot, relative string, directory *saveDirectory) ([]Entry, error) {
 			// Only ever called for the top of an attempt; the recursion below
 			// happens inside scanStableDirectory. A retry rescans everything, so
-			// this is where the tally starts over rather than doubling.
+			// this is where the tallies start over rather than doubling.
 			if relative == "." {
 				skipped = 0
+				unreadable = 0
 			}
-			return scanStableDirectory(scanRoot, relative, directory, &skipped)
+			return scanStableDirectory(scanRoot, relative, directory, &skipped, &unreadable)
 		},
 	)
-	return tree, skipped, err
+	return tree, skipped, unreadable, err
 }
 
 func scanStableWorkspaceWith(
@@ -74,7 +76,7 @@ func scanStableWorkspaceWith(
 }
 
 func scanStableDirectory(
-	root, relative string, directory *saveDirectory, skipped *int,
+	root, relative string, directory *saveDirectory, skipped, unreadable *int,
 ) ([]Entry, error) {
 	items, err := directory.file.ReadDir(-1)
 	if err != nil {
@@ -127,7 +129,7 @@ func scanStableDirectory(
 				if validChild {
 					entry.Label = finderLabelFromFile(child.file)
 					var childErr error
-					entry.Children, childErr = scanStableDirectory(root, entryRelative, child, skipped)
+					entry.Children, childErr = scanStableDirectory(root, entryRelative, child, skipped, unreadable)
 					if childErr != nil && !errors.Is(childErr, os.ErrPermission) {
 						_ = child.Close()
 						return nil, childErr
@@ -137,7 +139,14 @@ func scanStableDirectory(
 				if !validChild {
 					return nil, errScanChanged
 				}
-			} else if !errors.Is(openErr, os.ErrPermission) {
+			} else if errors.Is(openErr, os.ErrPermission) {
+				// One folder the account cannot read must not fail the scan of
+				// every other folder, and passing over it silently left a row
+				// that expands to nothing - exactly what an empty folder looks
+				// like. Measured in the running app at mode 000 with a document
+				// inside it.
+				*unreadable++
+			} else {
 				if errors.Is(openErr, os.ErrNotExist) || isNotDirectoryError(openErr) ||
 					isSymlinkTraversalError(openErr) {
 					return nil, errScanChanged

@@ -173,6 +173,34 @@ describe("the workspace sidebar", () => {
     expect(summary(view.container)).not.toMatch(/skipped/i)
   })
 
+  /** A folder the account cannot read is deliberately not allowed to fail the
+      whole scan, and the row it leaves behind expands to nothing - measured in
+      the running app at mode 000 with a document inside it, indistinguishable
+      from an empty folder. Counted apart from the links: one is on purpose and
+      the other is not, and calling an unreadable folder a skipped link would say
+      the wrong one. */
+  it.each([
+    [2, "2 folders could not be read"],
+    [1, "1 folder could not be read"],
+  ])("accounts for %i folders the scan could not read", (unreadableFolders, expected) => {
+    const view = show({ snapshot: { ...snapshot, unreadableFolders } as unknown as WorkspaceSnapshot })
+
+    expect(summary(view.container)).toContain(expected)
+  })
+
+  it("says nothing about unreadable folders when it could read them all", () => {
+    const view = show()
+
+    expect(summary(view.container)).not.toMatch(/could not be read/i)
+  })
+
+  it("reports links and unreadable folders separately when both happened", () => {
+    const view = show({ snapshot: { ...snapshot, skippedLinks: 1, unreadableFolders: 1 } as unknown as WorkspaceSnapshot })
+
+    expect(summary(view.container)).toContain("1 symbolic link skipped")
+    expect(summary(view.container)).toContain("1 folder could not be read")
+  })
+
   // The empty tree is still where a drop lands, so the message goes beside it
   // rather than instead of it.
   it("keeps the tree as a drop target while it is empty", () => {

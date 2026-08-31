@@ -103,7 +103,7 @@ func (s *Service) Open(path string) (Snapshot, error) {
 		return Snapshot{}, workspaceRefusal(identityErr, root)
 	}
 
-	tree, skippedLinks, scanErr := scanStableWorkspace(root, realRoot, info, rootIdentity, rootDirectory)
+	tree, skippedLinks, unreadableFolders, scanErr := scanStableWorkspace(root, realRoot, info, rootIdentity, rootDirectory)
 	if identityErr := validateRootIdentity(root, realRoot, info); identityErr != nil {
 		return Snapshot{}, identityErr
 	}
@@ -117,7 +117,7 @@ func (s *Service) Open(path string) (Snapshot, error) {
 	s.identityLineage = nil
 	snapshot := Snapshot{
 		Name: filepath.Base(root), Path: root, Tree: tree,
-		Identity: rootIdentity, SkippedLinks: skippedLinks,
+		Identity: rootIdentity, SkippedLinks: skippedLinks, UnreadableFolders: unreadableFolders,
 	}
 	s.rememberSnapshot(snapshot)
 	return snapshot, nil

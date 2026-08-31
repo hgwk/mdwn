@@ -20,6 +20,12 @@ type Snapshot struct {
 	// without a count nothing could tell the reader that a file they can see in
 	// Finder is missing here on purpose.
 	SkippedLinks int `json:"skippedLinks,omitempty"`
+	// UnreadableFolders counts the folders the scan could not read anywhere in
+	// this workspace. One of them is deliberately not allowed to fail the whole
+	// scan, and without a count the row it left behind is indistinguishable from
+	// an empty folder - the same reason SkippedLinks exists, except that this is
+	// not on purpose.
+	UnreadableFolders int `json:"unreadableFolders,omitempty"`
 }
 
 type OpenedWorkspace struct {
