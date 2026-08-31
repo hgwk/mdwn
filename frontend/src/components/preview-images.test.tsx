@@ -100,4 +100,56 @@ describe("an image the preview could not load", () => {
 
     expect(image.getAttribute("alt")).toBe("Missing image")
   })
+
+  /** The label is read aloud, and it came from the reference the document made
+      with no bound on it. A base64 data URL is an ordinary way to embed an image
+      in a self-contained Markdown file: measured in the running app on a 4000
+      character one, the placeholder's alt was 4022 characters. WebKit clips what
+      it draws - the box grew from 58 to 74 pixels - so the cost is not on screen,
+      it is in the accessibility tree, where four thousand characters of base64
+      get announced.
+
+      Bounded from the front, like the refused-link message that names the same
+      kind of thing: what is long here is a URL, and its scheme and beginning are
+      the part that says which image this was. A path short enough to identify by
+      its name is under the limit and is not touched. */
+  it("bounds a reference long enough to be read aloud for a minute", async () => {
+    const host = await previewHost()
+    const image = document.createElement("img")
+    image.setAttribute("src", `data:image/png;base64,${"A".repeat(4000)}`)
+    host.append(image)
+
+    image.dispatchEvent(new Event("error"))
+
+    const label = image.getAttribute("alt") ?? ""
+    expect(label.length).toBeLessThan(60)
+    expect(label.startsWith("data:image/png;base64,AAAA")).toBe(true)
+    expect(label.endsWith("\u2026")).toBe(true)
+  })
+
+  it("leaves an ordinary reference whole", async () => {
+    const host = await previewHost()
+    const image = document.createElement("img")
+    image.setAttribute("src", "photos/holiday.png")
+    host.append(image)
+
+    image.dispatchEvent(new Event("error"))
+
+    expect(image.getAttribute("alt")).toBe("photos/holiday.png")
+  })
+
+  /** The author's own alt text is theirs and can be any length; bounding it would
+      be editing what they wrote rather than describing what MDWN did. */
+  it("does not bound the alt text the document wrote", async () => {
+    const host = await previewHost()
+    const written = "a very long description ".repeat(10)
+    const image = document.createElement("img")
+    image.setAttribute("alt", written)
+    image.setAttribute("src", "photos/holiday.png")
+    host.append(image)
+
+    image.dispatchEvent(new Event("error"))
+
+    expect(image.getAttribute("alt")).toBe(written)
+  })
 })

@@ -5,6 +5,7 @@ import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
 import { recallPreviewPosition, rememberPreviewPosition } from "@/lib/preview-position"
 import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
 import { PREVIEW_BLOCK_SELECTOR, PREVIEW_DOCUMENT_CLASS, PREVIEW_PANE_CLASS } from "@/editor/preview-markup"
+import { shortenName } from "@/lib/display-name"
 import { DOCUMENT_HREF, markdownForSelection } from "@/lib/preview-copy"
 import type { EditorMode } from "@/hooks/use-editor-mode"
 import { cn } from "@/lib/utils"
@@ -252,7 +253,15 @@ function FormattedMarkdownPreview(
       // made is what identifies it - read off the attribute rather than .src,
       // which has been resolved against this window's own origin by now.
       if (event.target.getAttribute("alt")) return
-      event.target.setAttribute("alt", event.target.getAttribute("src") || "Missing image")
+      // Bounded, because this is read aloud. A base64 data URL is an ordinary way
+      // to embed an image in a self-contained file, and one of 4000 characters
+      // made a 4022 character label - clipped on screen by WebKit, not clipped in
+      // the accessibility tree. From the front, like the refused-link message
+      // that names the same kind of thing: what is long here is a URL, and its
+      // scheme and beginning say which image this was. The author's own alt text
+      // is left whole above - bounding that would be editing what they wrote.
+      const reference = event.target.getAttribute("src")
+      event.target.setAttribute("alt", reference ? shortenName(reference) : "Missing image")
     }
     element.addEventListener("error", mark, true)
     return () => element.removeEventListener("error", mark, true)
