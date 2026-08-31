@@ -179,17 +179,29 @@ describe("what every palette combination is legible at", () => {
       hand while the palette is in CSS, so nothing kept the two together: adjust
       a colour and the app goes on stating the old figure as fact.
 
-      Computed the same way as everything above it, and to one decimal because
-      that is how the panel writes them. */
+      Read out of the option it belongs to, not looked for anywhere in the panel.
+      The first version of this asked only whether the measured figure appeared
+      somewhere, and that is not the same question: renaming the softer class in
+      the stylesheet makes softer measure exactly what normal measures, and the
+      normal row's own figure answered for it. Both rows passed while the softer
+      palette had stopped existing. */
+  const detailFor = (option: string) => {
+    const found = settingsPanel.match(
+      new RegExp(`value: "${option}"[^}]*detail: "([^"]+)"`),
+    )
+    if (!found) throw new Error(`the settings panel has no ${option} contrast option`)
+    return found[1]
+  }
+
   it.each([
-    [":root", "light", "normal"],
-    [":root .dark", "dark", "normal"],
-    [":root .comfort-soft", "light", "softer"],
-    [":root .dark .comfort-soft", "dark", "softer"],
-  ])("prints what %s really measures, for %s %s", (selector, theme) => {
+    [":root", "normal", "light"],
+    [":root .dark", "normal", "dark"],
+    [":root .comfort-soft", "soft", "light"],
+    [":root .dark .comfort-soft", "soft", "dark"],
+  ])("prints what %s really measures, beside %s", (selector, option, theme) => {
     const t = tokens(selector)
     const measured = contrast(t.get("--background")!, t.get("--foreground")!).toFixed(1)
 
-    expect(settingsPanel).toContain(`${measured}:1 ${theme}`)
+    expect(detailFor(option)).toContain(`${measured}:1 ${theme}`)
   })
 })
