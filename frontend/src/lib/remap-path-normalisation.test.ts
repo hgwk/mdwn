@@ -47,3 +47,31 @@ it("carries a path across a rename written the other way", () => {
   expect(remapPath(`/w/${nfd}/note.md`, `/w/${nfc}`, "/w/renamed", true)).toBe("/w/renamed/note.md")
   expect(remapPath(`/w/${nfc}`, `/w/${nfd}`, "/w/renamed", true)).toBe("/w/renamed")
 })
+
+/** Comparing composed must not put a composed name into the result. These paths
+    are used for writing - a rename target, a save - so a spelling that changed on
+    the way through would change the name on disk, and the reader never asked for
+    that. The obvious wrong way to fix the comparison is to normalise the inputs
+    somewhere upstream, which passes every test above.
+
+    Catching that needs a decomposed name that survives *into* the result, so the
+    folder being renamed is an outer one and the decomposed name is on a segment
+    below it. My first attempt put the decomposed name on the folder being renamed
+    away, where it does not appear in the output at all, and the wrong fix passed. */
+it("leaves both spellings exactly as they arrived", () => {
+  const inner = `/w/outer/${nfd}/note.md`
+
+  const out = remapPath(inner, "/w/outer", "/w/renamed", true)
+
+  expect(out).toBe(`/w/renamed/${nfd}/note.md`)
+  // Said again as bytes, because the two spellings look the same written down.
+  expect(out.length).toBe(`/w/renamed/${nfd}/note.md`.length)
+  expect(out).not.toBe(`/w/renamed/${nfc}/note.md`)
+})
+
+/** And the name the reader typed reaches the result as they typed it. */
+it("keeps the typed spelling of a rename target", () => {
+  const typed = `/w/${nfc} 최신`
+
+  expect(remapPath(`/w/${nfd}/note.md`, `/w/${nfd}`, typed, true)).toBe(`${typed}/note.md`)
+})
