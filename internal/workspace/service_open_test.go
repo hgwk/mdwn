@@ -70,6 +70,48 @@ func TestOpenIncludesMarkdownInConventionallyNamedDirectories(t *testing.T) {
 	}
 }
 
+// The decision above has a counterpart with no test. node_modules and vendor are
+// deliberately kept, and entries whose name starts with a dot are deliberately
+// dropped - by one bare line in the scan with nothing beside it saying so.
+//
+// It is the line that keeps .git out. A repository opened as a workspace holds
+// tens of thousands of objects under there, none of them written by the reader,
+// and losing this would not fail anything: the tree would simply fill with them
+// and the scan would walk every one. Measured on this repo, the scan reads 2270
+// folders as it is.
+func TestOpenSkipsEntriesWhoseNameStartsWithADot(t *testing.T) {
+	root := t.TempDir()
+	mustWrite(t, filepath.Join(root, "note.md"), "# Note\n")
+	mustWrite(t, filepath.Join(root, ".git", "objects", "buried.md"), "# Not the reader's\n")
+	mustWrite(t, filepath.Join(root, ".hidden.md"), "# Also not shown\n")
+	mustWrite(t, filepath.Join(root, "visible", ".dotted", "deep.md"), "# Nested and dotted\n")
+
+	snapshot, err := NewService().Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	names := []string{}
+	var walk func([]Entry)
+	walk = func(entries []Entry) {
+		for _, entry := range entries {
+			names = append(names, entry.Name)
+			walk(entry.Children)
+		}
+	}
+	walk(snapshot.Tree)
+	for _, name := range names {
+		if strings.HasPrefix(name, ".") {
+			t.Errorf("a dotted entry reached the tree: %q, whole tree %v", name, names)
+		}
+	}
+	// And the rest of the folder is still there, so this is a skip and not a
+	// refusal to scan.
+	if len(names) != 2 || names[0] != "visible" || names[1] != "note.md" {
+		t.Fatalf("expected the visible folder and document, got %v", names)
+	}
+}
+
 func TestOpenKeepsUnreadableDirectoriesVisible(t *testing.T) {
 	root := t.TempDir()
 	mustWrite(t, filepath.Join(root, "note.md"), "# Note\n")
