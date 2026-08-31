@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { SettingsPanel } from "@/components/settings-panel"
 import { toggleVariants } from "@/components/ui/toggle"
 
+const stubPane = { width: 288, beginResize: () => {}, adjust: () => {} }
+
 function show(overrides: Partial<Parameters<typeof SettingsPanel>[0]> = {}) {
   const props = {
     focusNonce: 1,
@@ -15,6 +17,8 @@ function show(overrides: Partial<Parameters<typeof SettingsPanel>[0]> = {}) {
     onComfort: () => {},
     editorMode: "source" as const,
     onEditorMode: () => {},
+    pane: stubPane,
+    drawnWidth: 288,
     ...overrides,
   }
   return render(<SettingsPanel {...props} />)
@@ -157,6 +161,7 @@ describe("the settings panel", () => {
       themeMode="system" onThemeMode={() => {}}
       comfort="normal" onComfort={() => {}}
       editorMode="source" onEditorMode={() => {}}
+      pane={stubPane} drawnWidth={288}
     />)
 
     expect(document.activeElement).toBe(panel)

@@ -5,7 +5,7 @@ import { ConsumeLaunchPath } from "../wailsjs/go/main/App"
 import { EventsOn, WindowToggleMaximise } from "../wailsjs/runtime/runtime"
 
 import { ComparisonDialog } from "@/components/comparison-dialog"
-import { SettingsPanel } from "@/components/settings-panel"
+import { SettingsPanel, useSettingsPaneWidth } from "@/components/settings-panel"
 import { DocumentComparison } from "@/components/document-comparison"
 import { DocumentFooter } from "@/components/document-footer"
 import { EmptyDocumentPanel } from "@/components/empty-document-panel"
@@ -22,6 +22,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 import { Wordmark } from "@/components/wordmark"
 import { useTheme } from "@/hooks/use-theme"
+import { useWindowWidth } from "@/hooks/use-window-width"
+import { fitPanes } from "@/lib/fit-panes"
 import { useFavorites } from "@/hooks/use-favorites"
 import { useAppCommands } from "@/hooks/use-app-commands"
 import { useDocumentComparison } from "@/hooks/use-document-comparison"
@@ -48,6 +50,14 @@ export function App() {
   const sidebar = useSidebarWidth()
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const settingsPane = useSettingsPaneWidth()
+  const room = useWindowWidth()
+  // Both panes remember a width and neither knows about the other or about
+  // the window, which left the document 0 pixels wide at 760x520 with both
+  // widened. Drawn to fit; what the reader set is still remembered.
+  const drawn = fitPanes({
+    room, sidebar: sidebarOpen ? sidebar.width : 0, settings: settingsOpen ? settingsPane.width : 0,
+  })
   // Asking for settings a second time is asking to be back in the panel.
   const [settingsFocusNonce, setSettingsFocusNonce] = useState(0)
   const {
@@ -186,7 +196,7 @@ export function App() {
             activePath={workspace.activePath}
             themeMode={mode}
             favoritePaths={favorites.pathSet}
-            width={sidebar.width}
+            width={drawn.sidebar}
             onOpenDocument={workspace.openDocument}
             onCycleTheme={cycleTheme}
             onToggleFavorite={favorites.toggle}
@@ -254,6 +264,8 @@ export function App() {
 
         {settingsOpen && (
           <SettingsPanel
+            pane={settingsPane}
+            drawnWidth={drawn.settings}
             focusNonce={settingsFocusNonce}
             onClose={() => setSettingsOpen(false)}
             themeMode={mode}

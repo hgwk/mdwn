@@ -4,7 +4,7 @@ import { XIcon } from "lucide-react"
 import { PaneResizeHandle } from "@/components/pane-resize-handle"
 import { SettingsChoice } from "@/components/settings-choice"
 import { Button } from "@/components/ui/button"
-import { usePaneWidth } from "@/hooks/use-pane-width"
+import { usePaneWidth, type PaneWidth } from "@/hooks/use-pane-width"
 import type { EditorMode } from "@/hooks/use-editor-mode"
 import type { Comfort, ThemeMode } from "@/lib/theme"
 
@@ -20,9 +20,18 @@ interface SettingsPanelProps {
   onComfort: (comfort: Comfort) => void
   editorMode: EditorMode
   onEditorMode: (mode: EditorMode) => void
+  /** Supplied by the caller rather than held here, because fitting the panes
+      around the document needs both widths at once - see lib/fit-panes. */
+  pane: PaneWidth
+  /** What the panel is actually drawn at, which is its remembered width unless
+      there is not room for it. The separator still announces the remembered one:
+      that is what the reader set and what comes back in a larger window. */
+  drawnWidth: number
 }
 
-const widthRange = { minimum: 232, maximum: 420 } as const
+// Named for lib/fit-panes, which has to know how narrow this panel may get
+// before the document has to give up room instead.
+export const settingsWidthRange = { minimum: 232, maximum: 420 } as const
 
 /**
  * The three things MDWN remembers about how it looks, and the three it will not
@@ -49,13 +58,17 @@ const widthRange = { minimum: 232, maximum: 420 } as const
  * brightness of the room, which following the system already does. One list would
  * make the reader choose between softer and matching the room.
  */
-export function SettingsPanel(props: SettingsPanelProps) {
-  const pane = usePaneWidth({
+export function useSettingsPaneWidth(): PaneWidth {
+  return usePaneWidth({
     storageKey: "mdwn.settings-width",
-    range: widthRange,
+    range: settingsWidthRange,
     defaultWidth: 288,
     edge: "end",
   })
+}
+
+export function SettingsPanel(props: SettingsPanelProps) {
+  const { pane, drawnWidth } = props
   const panel = useRef<HTMLElement>(null)
 
   // Handed back on the way out, because a panel that closes and leaves the focus
@@ -80,7 +93,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
       ref={panel}
       aria-label="Settings"
       tabIndex={-1}
-      style={{ width: pane.width }}
+      style={{ width: drawnWidth }}
       className="mdwn-settings relative flex min-w-[232px] flex-col border-s bg-sidebar font-sans text-sidebar-foreground outline-none"
       onKeyDown={(event) => {
         if (event.key !== "Escape") return
@@ -153,7 +166,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
         label="Resize settings"
         edge="end"
         width={pane.width}
-        range={widthRange}
+        range={settingsWidthRange}
         onPointerDown={pane.beginResize}
         onResizeBy={pane.adjust}
       />
