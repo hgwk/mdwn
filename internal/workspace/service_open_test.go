@@ -198,12 +198,15 @@ func TestOpenTreatsANonFolderAsSomethingToForget(t *testing.T) {
 // paths are built from the spelling it was opened by, so everything Rel compares
 // is internally consistent, and the segment names go to openat where the
 // filesystem resolves either spelling.
-// Written as escapes so no shell between here and the file can flatten one into
-// the other - which is exactly what happened to the first attempt at this, and
-// it passed while comparing a name against itself.
+// Written as escapes so nothing between an editor and this file can flatten one
+// spelling into the other. Two attempts at this were written as literal
+// characters and one of them was flattened in transit, so the test compared a
+// name against itself and passed. The check below is what actually caught it and
+// is what keeps catching it; the escapes are so the source cannot be quietly
+// renormalised by a tool that means well.
 const (
-	koreanComposed   = "보도자료"                                     // 보도자료, 4 runes
-	koreanDecomposed = "보도자료"             // the same, 8 jamo
+	koreanComposed   = "\uBCF4\uB3C4\uC790\uB8CC"   // 보도자료 as four syllables
+	koreanDecomposed = "\u1107\u1169\u1103\u1169\u110C\u1161\u1105\u116D" // the same word as eight jamo
 )
 
 func TestAWorkspaceRootNamedInKoreanOpensEitherSpelling(t *testing.T) {
