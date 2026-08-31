@@ -3,6 +3,7 @@ import { flushSync } from "react-dom"
 
 import type { useDocumentSessions } from "@/hooks/use-document-sessions"
 import type { DocumentSession } from "@/types"
+import { guardedSaveFailureMessage } from "@/lib/guarded-save-message"
 
 export interface UnsavedAction {
   title: string
@@ -98,15 +99,14 @@ export function useUnsavedGuard(sessions: Sessions) {
 
       if (choice === "save") {
         if (!(await sessions.settleMatching(pending.affected))) {
-          // The banner above already says why the save failed. What is missing
-          // is which document stopped the action the reader asked for.
+          // The banner above already says why the save failed. What is missing is
+          // that the action did not happen, and which documents stopped it - see
+          // lib/guarded-save-message, which is also where the restatement this
+          // line used to make is written down.
           const blocked = sessions.documentsRef.current
             .filter((document) => pending.affected(document) && document.dirty)
-          const names = blocked.map((document) => `“${document.name}”`)
           throw new GuardedSaveFailure(
-            names.length
-              ? `${names.join(", ")} could not be saved, so nothing was changed.`
-              : "A document could not be saved, so nothing was changed.",
+            guardedSaveFailureMessage(blocked.map((document) => document.name)),
             blocked.map((document) => document.path),
           )
         }

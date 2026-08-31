@@ -1,0 +1,33 @@
+import { summarizeNames } from "@/lib/display-name"
+
+/** What the reader is told when they chose Save in the unsaved-changes prompt
+ *  and the save did not succeed, so the action they asked for did not happen.
+ *
+ *  This lands in the strip directly under the banner that already reported the
+ *  failure, and it used to restate it. Measured in the running app on a document
+ *  in a folder the account cannot write, the strip read:
+ *
+ *    “note.md” could not be saved.
+ *    Cannot be written here: permission denied
+ *    “note.md” could not be saved, so nothing was changed.
+ *
+ *  first line and last saying the same thing. save-alert.tsx guards against that
+ *  and its comment says why this slipped past: the guard "only caught a detail
+ *  that repeated the whole headline word for word, which no real message does".
+ *  This one did, with a clause on the end.
+ *
+ *  So this says only what the banner cannot: that the action did not happen, and
+ *  which documents stopped it - the banner reports one save issue, and closing a
+ *  folder can be stopped by several. The list is bounded by the same formatter
+ *  the prompt above it uses; it used to join every name with no bound, in a strip
+ *  that has been made unbounded once before.
+ *
+ *  Past tense throughout. These strips stay until the reader dismisses them, so a
+ *  sentence about how things are goes false: "Still unsaved: note.md" was left on
+ *  screen after the reader chose Discard and the document closed - measured. What
+ *  happened at the time stays true.
+ */
+export function guardedSaveFailureMessage(names: readonly string[]): string {
+  if (!names.length) return "Nothing was changed."
+  return `Nothing was changed. Left unsaved: ${summarizeNames(names)}`
+}
