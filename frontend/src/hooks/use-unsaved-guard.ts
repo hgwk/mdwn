@@ -3,7 +3,7 @@ import { flushSync } from "react-dom"
 
 import type { useDocumentSessions } from "@/hooks/use-document-sessions"
 import type { DocumentSession } from "@/types"
-import { guardedSaveFailureMessage } from "@/lib/guarded-save-message"
+import { actionBusyMessage, guardedSaveFailureMessage } from "@/lib/guarded-save-message"
 
 export interface UnsavedAction {
   title: string
@@ -44,7 +44,9 @@ export function useUnsavedGuard(sessions: Sessions) {
     run: () => Promise<T>,
   ): Promise<T> => {
     if (guardedAction.current || resolving.current) {
-      return Promise.reject(new ActionBusy("another action is awaiting confirmation or still running"))
+      // The message is the reader's, not a note to whoever wrote this: the
+      // dialogs show it. See lib/guarded-save-message.
+      return Promise.reject(new ActionBusy(actionBusyMessage(Boolean(guardedAction.current))))
     }
     let affectedDocuments = sessions.documentsRef.current.filter(affected)
     let dirty = affectedDocuments.filter((document) => document.dirty)

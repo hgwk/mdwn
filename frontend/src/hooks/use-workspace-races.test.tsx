@@ -2,6 +2,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
 import { bindings, deferred, document, openDocument, openedWorkspace, resetBindings, trashIdentity, workspace } from "./use-workspace.test-support"
+import { actionBusyMessage } from "@/lib/guarded-save-message"
 const { useWorkspace } = await import("@/hooks/use-workspace")
 
 describe("workspace lifecycle races", () => {
@@ -223,7 +224,7 @@ describe("a quit requested while another prompt is open", () => {
     // Clicking the window's close button lands here, and used to vanish.
     await act(async () => { await view.result.current.quitApplication() })
 
-    await waitFor(() => expect(view.result.current.actionError).toMatch(/open prompt/i))
+    await waitFor(() => expect(view.result.current.actionError).toBe(actionBusyMessage(true)))
     expect(bindings.QuitApplication).not.toHaveBeenCalled()
   })
 

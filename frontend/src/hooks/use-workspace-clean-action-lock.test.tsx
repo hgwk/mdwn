@@ -2,6 +2,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
 
+import { actionBusyMessage } from "@/lib/guarded-save-message"
 import {
   bindings, deferred, document, openedWorkspace, resetBindings, trashIdentity,
 } from "./use-workspace.test-support"
@@ -79,7 +80,7 @@ describe("clean guarded actions", () => {
     expect(view.result.current.resolvingUnsaved).toBe(true)
     await act(async () => { await view.result.current.quitApplication() })
     expect(bindings.QuitApplication).not.toHaveBeenCalled()
-    expect(view.result.current.actionError).toMatch(/current action to finish/i)
+    expect(view.result.current.actionError).toBe(actionBusyMessage(false))
 
     await act(async () => {
       trashingBackend.resolve({

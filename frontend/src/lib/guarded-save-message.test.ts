@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { guardedSaveFailureMessage } from "@/lib/guarded-save-message"
+import { actionBusyMessage, guardedSaveFailureMessage } from "@/lib/guarded-save-message"
 
 /** Pressing Save in "Close without saving?" when the save cannot succeed puts
     this line in the strip under the banner that already reported the failure.
@@ -71,5 +71,42 @@ describe("what the guard says when the save it tried failed", () => {
 
     expect(message).not.toContain("Still")
     expect(message).toContain("Left unsaved:")
+  })
+})
+
+/** Asking for a second guarded action while one is still waiting is refused by
+    type, and the string that came with that type was a developer's note:
+    "another action is awaiting confirmation or still running". Measured in the
+    running app - a trash requested while "Close without saving?" was open put
+    that sentence, lowercase and unpunctuated, in the trash confirmation itself,
+    because the dialog shows displayErrorMessage(cause). The strip beside it said
+    "Answer the open prompt before continuing." for the same event: two wordings
+    for one refusal, one of them not in the app's voice.
+
+    The thrower knows which of the two conditions it is; the reporter was
+    guessing from whether a prompt happened to be on screen by the time it ran. */
+describe("what the guard says when it is already busy", () => {
+  it("speaks to the reader rather than to whoever wrote it", () => {
+    for (const message of [actionBusyMessage(true), actionBusyMessage(false)]) {
+      expect(message).not.toContain("awaiting confirmation")
+      expect(message[0]).toBe(message[0].toUpperCase())
+      expect(message.endsWith(".")).toBe(true)
+    }
+  })
+
+  it("says which of the two things was in the way", () => {
+    expect(actionBusyMessage(true))
+      .toBe("Nothing was started while another prompt was waiting for an answer.")
+    expect(actionBusyMessage(false))
+      .toBe("Nothing was started while another action was still running.")
+  })
+
+  /** It lands in the strip that stays until dismissed, and the prompt it names
+      is answered moments later. */
+  it("describes what happened rather than how things are", () => {
+    for (const message of [actionBusyMessage(true), actionBusyMessage(false)]) {
+      expect(message).not.toMatch(/\b(is|are)\b/)
+      expect(message).toContain("was")
+    }
   })
 })

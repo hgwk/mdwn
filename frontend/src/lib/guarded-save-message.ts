@@ -31,3 +31,25 @@ export function guardedSaveFailureMessage(names: readonly string[]): string {
   if (!names.length) return "Nothing was changed."
   return `Nothing was changed. Left unsaved: ${summarizeNames(names)}`
 }
+
+/** What the reader is told when a guarded action was refused because the guard
+ *  was already busy.
+ *
+ *  ActionBusy carries the refusal as a type, deliberately, "so the distinction
+ *  cannot rot" - but the string that came with it was a note to whoever wrote it:
+ *  "another action is awaiting confirmation or still running". The dialogs show
+ *  displayErrorMessage(cause), so that note reached the reader. Measured in the
+ *  running app: a trash requested while "Close without saving?" was open put it,
+ *  lowercase and unpunctuated, inside the trash confirmation, while the strip
+ *  beside it said "Answer the open prompt before continuing." for the same event.
+ *
+ *  Said once here, and by the thrower, which knows which of the two conditions
+ *  applied - the reporter was guessing from whether a prompt happened to still be
+ *  on screen by the time it ran. Past tense, because the strip it lands in stays
+ *  until dismissed and the prompt it names is answered moments later.
+ */
+export function actionBusyMessage(promptWasOpen: boolean): string {
+  return promptWasOpen
+    ? "Nothing was started while another prompt was waiting for an answer."
+    : "Nothing was started while another action was still running."
+}

@@ -2,6 +2,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { bindings, document, openedWorkspace, resetBindings, trashIdentity } from "./use-workspace.test-support"
+import { actionBusyMessage } from "@/lib/guarded-save-message"
 const { useWorkspace } = await import("@/hooks/use-workspace")
 
 const entry = { name: "note.md", path: document.path, relative: "note.md", isDir: false, label: 0 }
@@ -83,6 +84,10 @@ describe("stale destructive actions", () => {
 describe("a second guarded action", () => {
   beforeEach(resetBindings)
 
+  // Compared against the function rather than a phrase: these four assertions
+  // froze the old wording in four places, so rewording the refusal broke them
+  // all while the behaviour they check - that it says a prompt was in the way
+  // and not a running action - was unchanged.
   it("reports the open prompt even after autosave makes its document clean", async () => {
     const view = await openWorkspace()
     bindings.ReadDocument.mockResolvedValue(document)
@@ -98,7 +103,7 @@ describe("a second guarded action", () => {
     await act(async () => { await view.result.current.openWorkspace() })
 
     expect(view.result.current.snapshot?.path).toBe("/w")
-    expect(view.result.current.actionError).toMatch(/open prompt/i)
+    expect(view.result.current.actionError).toBe(actionBusyMessage(true))
     expect(bindings.ReopenWorkspace).toHaveBeenCalledTimes(1)
   })
 })

@@ -67,11 +67,11 @@ export function useWorkspace() {
     sessions, snapshotRef, setSnapshot, setActivePath, setOperationError, runWorkspaceOperation,
   })
   const reportGuardFailure = useCallback((cause: unknown) => {
-    if (cause instanceof ActionBusy) {
-      setOperationError(unsavedAction
-        ? "Answer the open prompt before continuing."
-        : "Wait for the current action to finish before continuing.")
-    }
+    // The refusal's own sentence, so the strip and the dialog that also shows it
+    // cannot come to say different things about one event. This used to pick
+    // between two wordings of its own from whether a prompt was still on screen
+    // by the time it ran, which is not what the guard actually refused on.
+    if (cause instanceof ActionBusy) setOperationError(cause.message)
     else if (cause instanceof GuardedSaveFailure) setOperationError(cause.message, cause.relatedPaths)
     else if (!(cause instanceof ActionCancelled)) setOperationError(displayErrorMessage(cause))
   }, [setOperationError, unsavedAction])

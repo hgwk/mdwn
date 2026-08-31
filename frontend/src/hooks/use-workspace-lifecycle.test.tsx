@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { bindings, deferred, document, openedWorkspace, resetBindings, trashIdentity } from "./use-workspace.test-support"
+import { actionBusyMessage } from "@/lib/guarded-save-message"
 
 const { useWorkspace } = await import("@/hooks/use-workspace")
 
@@ -284,7 +285,7 @@ describe("guard completion", () => {
 
     await act(async () => { await view.result.current.quitApplication() })
     expect(bindings.QuitApplication).not.toHaveBeenCalled()
-    expect(view.result.current.actionError).toMatch(/open prompt/i)
+    expect(view.result.current.actionError).toBe(actionBusyMessage(true))
     await act(async () => {
       reopening.resolve(other)
       await switching
