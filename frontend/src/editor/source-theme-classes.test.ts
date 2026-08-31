@@ -1,0 +1,39 @@
+import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+import { expect, it } from "vitest"
+
+const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8")
+const decorations = read("./live-preview.ts")
+const theme = read("./source-theme.ts")
+
+/**
+ * The source editor's own markup classes are written twice: live-preview.ts puts
+ * them on a decoration, source-theme.ts gives them a weight or a size. Nothing
+ * tied the two, and the failure says nothing - rename one and bold text in the
+ * source view quietly stops being bold, with no error and nothing to retry.
+ *
+ * Both directions, because a style with no decoration left is the same mistake
+ * seen from the other end: someone removed the decoration and left the rule
+ * behind, and the next reader has no way to tell it is dead.
+ */
+const emitted = new Set(
+  [...decorations.matchAll(/class:\s*"([^"]+)"/g)]
+    .flatMap((match) => match[1].split(/\s+/))
+    .filter((name) => name.startsWith("cm-md-")),
+)
+const styled = new Set(
+  [...theme.matchAll(/"\.(cm-md-[a-zA-Z0-9-]+)"/g)].map((match) => match[1]),
+)
+
+it("has classes to compare, so this is not vacuous", () => {
+  expect(emitted.size).toBeGreaterThan(4)
+  expect(styled.size).toBeGreaterThan(4)
+})
+
+it("styles every class the decorations put on", () => {
+  expect([...emitted].filter((name) => !styled.has(name))).toEqual([])
+})
+
+it("leaves no rule behind for a decoration that has gone", () => {
+  expect([...styled].filter((name) => !emitted.has(name))).toEqual([])
+})
