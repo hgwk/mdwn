@@ -13,10 +13,10 @@ const folder = [
   { name: "folder", path: "/w/folder", isDir: true, label: 0, identity: "f", children: [] },
 ] as unknown as WorkspaceEntry[]
 
-function show(entries: WorkspaceEntry[], depth: number) {
+function show(entries: WorkspaceEntry[], depth: number, width?: number) {
   return render(
     <FileTree
-      entries={entries} activePath={null} favoritePaths={new Set()} depth={depth}
+      entries={entries} activePath={null} favoritePaths={new Set()} depth={depth} sidebarWidth={width}
       onOpen={async () => {}} onToggleFavorite={() => {}} onRename={() => {}}
       onRenameTo={async () => {}} onTrash={() => {}} onMoveRequest={() => {}}
       onMove={async () => {}} onSetLabel={() => {}} onSetIcon={async () => {}}
@@ -55,4 +55,34 @@ it("still steps right at the depths a reader actually has", () => {
   cleanup()
   show(file, 3)
   expect(indentOf()).toBeGreaterThan(near)
+})
+
+/** The floor was measured against a hardcoded 256, and the sidebar is resizable
+    - 196 to 420, and the width is remembered. Read out of the running app's own
+    storage: this reader has it at 420. So the clamp was wrong at both ends. At
+    420 it stopped six levels earlier than there was room for, in a sidebar
+    widened to see deeper structure. At 196 it was worse: still allowing eight
+    levels of indent, which leaves 38 pixels for the name - under the floor this
+    was written to protect, which is the failure it was supposed to prevent. */
+it("keeps the name column at the narrowest the sidebar goes", () => {
+  const narrow = 196
+  show(file, 40, narrow)
+
+  expect(narrow - indentOf()).toBeGreaterThanOrEqual(nameFloor)
+})
+
+it("allows a deeper indent when the sidebar has been widened", () => {
+  show(file, 40, 196)
+  const atNarrow = indentOf()
+  cleanup()
+  show(file, 40, 420)
+
+  expect(indentOf()).toBeGreaterThan(atNarrow)
+})
+
+it("still stops before the floor at the widest the sidebar goes", () => {
+  const wide = 420
+  show(file, 40, wide)
+
+  expect(wide - indentOf()).toBeGreaterThanOrEqual(nameFloor)
 })

@@ -27,6 +27,7 @@ interface FileTreeProps {
   onResetIcon: (path: string, expectedIdentity: string) => void
   trashSupported: boolean
   trashDisplayName: string
+  sidebarWidth?: number
   rootDropPath?: string
   rootDropIdentity?: string
   ariaLabel?: string
@@ -79,20 +80,30 @@ const indentStep = 16
     that point still reads from the guides and from the row above it. The floor
     is measured against the document offset, the larger of the two, so a folder
     and the documents inside it stop at the same place and stay aligned. */
+const defaultSidebarWidth = 256
 const nameFloor = 96
-const sidebarWidth = 256
-const deepestIndent = Math.floor((sidebarWidth - nameFloor - arrowGutter - rowInset) / indentStep)
-const indentDepth = (depth: number) => Math.min(depth, deepestIndent)
+/** Measured against the width the sidebar actually has, not a constant. It was
+    256 here, which is only the default: the sidebar is resizable and the width
+    is remembered, so the clamp was wrong at both ends of the range. At the widest
+    it stopped six levels early, in a sidebar widened to see deeper structure. At
+    the narrowest it was worse - still allowing eight levels, which leaves 38
+    pixels for the name, under this floor and back to the failure the clamp exists
+    to prevent. */
+const deepestIndent = (sidebarWidth: number) =>
+  Math.max(0, Math.floor((sidebarWidth - nameFloor - arrowGutter - rowInset) / indentStep))
+const indentDepth = (depth: number, sidebarWidth: number) =>
+  Math.min(depth, deepestIndent(sidebarWidth))
 
-const nameOffset = (depth: number) => rowInset + arrowGutter + indentDepth(depth) * indentStep
+const nameOffset = (depth: number, sidebarWidth: number) =>
+  rowInset + arrowGutter + indentDepth(depth, sidebarWidth) * indentStep
 
 /** One vertical rule per level of nesting, drawn on the row itself so a row three
     deep carries three of them and a top level row carries none. The indent alone
     said how deep a row was but not which folder it belonged to, and with the
     icons gone there was nothing else to read it from. Placed under the arrow of
     the folder each rule stands for, in the same ink as every other line here. */
-function nestingGuides(depth: number) {
-  const drawn = indentDepth(depth)
+function nestingGuides(depth: number, sidebarWidth: number) {
+  const drawn = indentDepth(depth, sidebarWidth)
   if (drawn < 1) return undefined
   return {
     backgroundImage: `repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px ${indentStep}px)`,
@@ -106,6 +117,7 @@ const rowBase = "group relative flex h-8 w-full items-center transition-colors [
 
 export function FileTree(props: FileTreeProps) {
   const { entries, depth = 0, grow = false, ariaLabel, rootDropPath, rootDropIdentity = "", onMove } = props
+  const sidebarWidth = props.sidebarWidth ?? defaultSidebarWidth
   // Resolved once at the root and handed down, so every level agrees on which
   // single row Tab can reach.
   const tabbablePath = depth > 0
@@ -148,6 +160,7 @@ export function FileTree(props: FileTreeProps) {
         entry={entry}
         active={props.activePath === entry.path}
         favorite={props.favoritePaths.has(entry.path)}
+        sidebarWidth={sidebarWidth}
         tabbable={tabbablePath === entry.path}
         depth={depth}
         {...actions}
@@ -262,15 +275,15 @@ function onFileKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, opens: boo
   onRowKeyDown(event)
 }
 
-function FileRow({ entry, active, favorite, tabbable, depth, ...actions }: RowActions & { entry: WorkspaceEntry; active: boolean; favorite: boolean; tabbable: boolean; depth: number }) {
+function FileRow({ entry, active, favorite, tabbable, depth, sidebarWidth, ...actions }: RowActions & { entry: WorkspaceEntry; active: boolean; favorite: boolean; tabbable: boolean; depth: number; sidebarWidth: number }) {
   const color = finderLabelColor(entry.label)
   const [renaming, setRenaming] = useState(false)
   const row = useFocusRowAfterRenaming(renaming)
   return (
     <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
-      <div ref={row} style={nestingGuides(depth)} className={cn(rowBase, active && "bg-sidebar-accent")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)}>
+      <div ref={row} style={nestingGuides(depth, sidebarWidth)} className={cn(rowBase, active && "bg-sidebar-accent")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)}>
         {(active || entry.label > 0) && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: entry.label > 0 ? color : "var(--spine)" }} />}
-        {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbable ? 0 : -1} onKeyDown={(event) => onFileKeyDown(event, !active)} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: nameOffset(depth) }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
+        {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbable ? 0 : -1} onKeyDown={(event) => onFileKeyDown(event, !active)} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: nameOffset(depth, sidebarWidth) }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
           <span className="truncate" title={entry.name}>{entry.name.replace(/\.(md|markdown)$/i, "")}</span>
           {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}
         </button>}
@@ -282,6 +295,7 @@ function FileRow({ entry, active, favorite, tabbable, depth, ...actions }: RowAc
 const MemoFileRow = memo(FileRow)
 
 function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbablePath, ...actions }: FileTreeProps & { entry: WorkspaceEntry; depth: number }) {
+  const sidebarWidth = actions.sidebarWidth ?? defaultSidebarWidth
   const [open, setOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   // Set Icon from the menu opens the field on this row rather than a dialog, so
@@ -327,9 +341,9 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
   return (
     <div>
       <EntryContextMenu entry={entry} favorite={favorite} {...actions} onSetIconRequest={() => setPickingIcon(true)}>
-        <div ref={row} style={nestingGuides(depth)} className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragEnd={endDrag} onDragOver={(event) => { if (!carriesARow(event) || !couldHold(entry.path)) return; event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); if (!couldHold(entry.path)) return; dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
+        <div ref={row} style={nestingGuides(depth, sidebarWidth)} className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragEnd={endDrag} onDragOver={(event) => { if (!carriesARow(event) || !couldHold(entry.path)) return; event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); if (!couldHold(entry.path)) return; dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
           {entry.label > 0 && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: color }} />}
-          {pickingIcon ? <TreeRowIcon name={entry.name} depth={depth} onCommit={async (icon) => { await actions.onSetIcon(entry.path, icon, entry.identity ?? ""); returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} onCancel={() => { returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} /> : renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2 pe-3 text-left", holdsActive && "font-medium")} style={{ paddingInlineStart: rowInset + indentDepth(depth) * indentStep }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
+          {pickingIcon ? <TreeRowIcon name={entry.name} depth={depth} onCommit={async (icon) => { await actions.onSetIcon(entry.path, icon, entry.identity ?? ""); returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} onCancel={() => { returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} /> : renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2 pe-3 text-left", holdsActive && "font-medium")} style={{ paddingInlineStart: rowInset + indentDepth(depth, sidebarWidth) * indentStep }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
             <ChevronDown className={cn("size-3 shrink-0 text-muted-foreground transition-transform duration-150", open && "rotate-180")} />
             <span className="truncate" title={entry.name}>{entry.name}</span>
             {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}
