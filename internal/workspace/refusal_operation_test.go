@@ -278,3 +278,55 @@ func TestOperationsThroughAnUnsearchableFolderDoNotSayCreated(t *testing.T) {
 		})
 	}
 }
+
+// The other door into the same wording, and the reason the two are separate
+// tests: a folder that is searchable but not readable - mode 111 - lets the
+// component walk lstat its way through, and the failure comes one step later,
+// when the folder itself is opened. Measured: read and rename both said
+// "\"sub\" cannot be created here". The name is the folder here rather than the
+// document, which is the more useful of the two; the verb was the wrong part.
+func TestOpeningAnUnreadableFolderOnTheWayDoesNotSayCreated(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every folder, so the open never fails")
+	}
+	root := resolvedTempDir(t)
+	sub := filepath.Join(root, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	inside := filepath.Join(sub, "inside.md")
+	if err := os.WriteFile(inside, []byte("# inside\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(sub, 0o111); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(sub, 0o755) })
+
+	attempts := map[string]func() error{
+		"read":   func() error { _, err := service.Read(inside); return err },
+		"rename": func() error { _, err := service.Rename(inside, "other.md", ""); return err },
+	}
+	for name, attempt := range attempts {
+		t.Run(name, func(t *testing.T) {
+			err := attempt()
+			if err == nil {
+				t.Fatal("the operation should have been refused")
+			}
+			message := err.Error()
+			if strings.Contains(message, "created") {
+				t.Fatalf("a %s reported as a creation: %s", name, message)
+			}
+			if !strings.Contains(message, "permissions") {
+				t.Fatalf("does not say permissions are why: %s", message)
+			}
+			if strings.Contains(message, root) {
+				t.Fatalf("puts the reader's folders on screen: %s", message)
+			}
+		})
+	}
+}

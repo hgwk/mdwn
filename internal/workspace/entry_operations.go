@@ -241,7 +241,8 @@ func (s *Service) entry(path string) (string, os.FileInfo, error) {
 	}
 	info, err := os.Stat(resolved)
 	if err != nil {
-		return "", nil, entryRefusal(err, filepath.Base(resolved))
+		// Trash and the identity check share this, and neither creates anything.
+		return "", nil, unexaminableRefusal(err, filepath.Base(resolved))
 	}
 	if err = s.validateWorkspaceRoot(); err != nil {
 		return "", nil, err

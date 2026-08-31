@@ -81,7 +81,9 @@ func (s *Service) openRelativeWorkspaceDirectory(relative string) (*saveDirector
 		if relative == "." {
 			return nil, workspaceRefusal(err, s.root)
 		}
-		return nil, entryRefusal(err, component)
+		// Whatever asked. Every operation opens its way down through here, so
+		// this cannot name one - see unexaminableRefusal.
+		return nil, unexaminableRefusal(err, component)
 	}
 	if err := s.validateWorkspaceRoot(); err != nil {
 		opened.Close()

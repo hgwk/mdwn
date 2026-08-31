@@ -41,7 +41,10 @@ func (s *Service) openStableEntry(path string) (*stableEntry, error) {
 	inspected, err := inspectEntryIdentity(directory, name)
 	if err != nil {
 		_ = directory.Close()
-		return nil, entryRefusal(err, filepath.Base(resolved))
+		// Rename, move, colour and icon all come through here, so this says what
+		// it did rather than naming one of them - and matches the wording the
+		// other identity inspections use.
+		return nil, inspectionRefusal(err, filepath.Base(resolved))
 	}
 	if !inspected.isDir && !isMarkdown(resolved) {
 		_ = directory.Close()
