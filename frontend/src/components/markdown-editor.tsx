@@ -8,7 +8,6 @@ import { PREVIEW_BLOCK_SELECTOR, PREVIEW_DOCUMENT_CLASS, PREVIEW_PANE_CLASS } fr
 import { markdownForSelection } from "@/lib/preview-copy"
 import type { EditorMode } from "@/hooks/use-editor-mode"
 import { cn } from "@/lib/utils"
-import { annotatePreviewAccessibility } from "@/lib/preview-accessibility"
 import {
   decodeMarkdownFragment,
   isLocalMarkdownHref,
@@ -189,7 +188,6 @@ function FormattedMarkdownPreview(
         previewRef.current = instance
         const latestSource = latestContentRef.current
         if (latestSource !== initialSource) instance.update(latestSource)
-        if (host.current) annotatePreviewAccessibility(host.current)
         setState("ready")
       } catch {
         if (instance) {
@@ -215,7 +213,6 @@ function FormattedMarkdownPreview(
     if (!instance) return
     try {
       instance.update(content)
-      if (host.current) annotatePreviewAccessibility(host.current)
     } catch {
       previewRef.current = null
       destroyPreview(instance)

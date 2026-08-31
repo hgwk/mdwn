@@ -26,6 +26,12 @@ describe("Markdown preview", () => {
     const preview = await createMarkdownPreview(root, "* first")
 
     preview.update("## Latest\n\nA line with  \na hard break.\n")
+    // Awaited, because the render is scheduled rather than flushed. It used to be
+    // flushed, for a caller that read the DOM on the next line and no longer
+    // exists - and React declined the flush anyway whenever the update came from
+    // an effect, which is every update the app makes. Asserting it lands within
+    // the same tick was pinning that, not the promise, which is that it lands.
+    await new Promise<void>((resolve) => { setTimeout(resolve, 0) })
 
     expect(root.querySelector("h2")?.textContent).toBe("Latest")
     expect(preview.source).toBe("## Latest\n\nA line with  \na hard break.\n")

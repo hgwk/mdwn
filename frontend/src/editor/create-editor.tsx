@@ -1,5 +1,4 @@
 import type { ComponentProps, ReactNode } from "react"
-import { flushSync } from "react-dom"
 import { createRoot, type Root } from "react-dom/client"
 import rehypeSlug from "rehype-slug"
 import remarkGfm from "remark-gfm"
@@ -99,7 +98,25 @@ const plain: Renderers = {
   ol: (props) => <ol start={props.start} {...from(props)}>{kids(props)}</ol>,
   li: (props) => <li {...from(props)}>{kids(props)}</li>,
   blockquote: (props) => <blockquote {...from(props)}>{kids(props)}</blockquote>,
-  table: (props) => <table {...from(props)}>{kids(props)}</table>,
+  // The affordance travels with the table rather than being patched onto the DOM
+  // after the fact. A task item deliberately gets nothing: it used to be labelled
+  // too, because the renderer of the day marked its state with an attribute only
+  // a stylesheet could see, and it is a real disabled checkbox now that reports
+  // its own state - labelling the item as well would say it twice. It used to be added by a pass that ran on the line after the
+  // render was asked for, which needs that render to have already happened -
+  // React refuses to flush from inside an effect, so on a content replacement
+  // the pass read the previous document and a new table arrived with no tab stop
+  // and no name. Rendered here there is no moment to be early for. A Markdown
+  // table cannot carry a label of its own, so this one is never overwriting one.
+  table: (props) => (
+    <table
+      tabIndex={0}
+      aria-label="Markdown table. Use arrow keys to scroll horizontally."
+      {...from(props)}
+    >
+      {kids(props)}
+    </table>
+  ),
   thead: (props) => <thead {...from(props)}>{kids(props)}</thead>,
   tbody: (props) => <tbody {...from(props)}>{kids(props)}</tbody>,
   tr: (props) => <tr {...from(props)}>{kids(props)}</tr>,
@@ -160,11 +177,15 @@ export async function createMarkdownPreview(root: HTMLElement, initialSource: st
   const mount = document.createElement("div")
   root.append(mount)
   let reactRoot: Root | null = createRoot(mount)
-  // Rendered now, not scheduled. The caller annotates the preview for assistive
-  // technology on the line after it asks for content, reading the DOM as it
-  // stands: left to React's own timing that pass would describe the document
-  // before the change, every time, and nothing would look wrong.
-  const draw = (next: string) => flushSync(() => reactRoot?.render(<PreviewDocument source={next} />))
+  // Scheduled, the way React renders everything else. This used to ask for the
+  // render synchronously, because the caller patched the table affordance onto
+  // the DOM on the line after and needed it to be there. React refused that from
+  // inside an effect - "React cannot flush when React is already rendering",
+  // printed on every content change - so the pass read the previous document and
+  // the affordance is rendered with the table now instead. Nothing reads the DOM
+  // straight after a draw any more, and asking for a flush React declines is
+  // worse than not asking: it looks like a guarantee and is not one.
+  const draw = (next: string) => reactRoot?.render(<PreviewDocument source={next} />)
   draw(source)
   await new Promise<void>((resolve) => { setTimeout(resolve, 0) })
 
