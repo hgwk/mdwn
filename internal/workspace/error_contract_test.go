@@ -58,21 +58,6 @@ func TestErrorPhrasesTheFrontendMatchesOn(t *testing.T) {
 			"is outside the active workspace",
 			"external file activation",
 		},
-		"openedFileChanged": {
-			ErrOpenedFileChanged,
-			"changed before the file could be opened",
-			"external file activation",
-		},
-		"openedWorkspaceChanged": {
-			ErrOpenedWorkspaceChanged,
-			"workspace changed before it could be opened",
-			"folder picker activation",
-		},
-		"entryUnverified": {
-			ErrEntryUnverified,
-			"is not what MDWN listed here",
-			"tree entry mutation guard",
-		},
 		// entryRefusal produces this for a path component that has gone. The
 		// classifier keys on it to tell a missing document from a missing parent
 		// folder, so it decides which recovery the reader is offered.
@@ -89,6 +74,95 @@ func TestErrorPhrasesTheFrontendMatchesOn(t *testing.T) {
 				name, term.sentinel.Error(), term.phrase, term.usedBy)
 		}
 	}
+
+	// The other half of the same contract. Above only holds this side to it: the
+	// usedBy column names a frontend file and nothing reads it, so the matcher
+	// there could be reworded and every test would still pass while the
+	// classifier quietly stopped recognising the error. What the reader loses is
+	// not the wording but the recovery - a conflict that falls through to
+	// generic is reported without "Keep my version" and "Use the version on
+	// disk".
+	//
+	// Presence, not use: this asks whether the phrase is still written somewhere
+	// in the shipped sources, which a rewording removes and a rename does not.
+	// Checked by rewording every occurrence of one, the way a refactor would, and
+	// it fails. Changing a single constant while a sibling literal keeps the same
+	// substring does not, and nothing short of reading the TypeScript's meaning
+	// would.
+	frontend := frontendSources(t)
+	for name, term := range contract {
+		if !strings.Contains(frontend, term.phrase) {
+			t.Errorf("%s: nothing in frontend/src carries %q any more, which %s is supposed to match on",
+				name, term.phrase, term.usedBy)
+		}
+	}
+
+	// Pinned for the reader rather than for a matcher. These three used to sit in
+	// the table above, under a test named for what the frontend matches on, and
+	// the frontend matches on none of them - it composes its own sentence for
+	// that situation instead. Nobody had checked, because only this side was ever
+	// read. Their wording still matters, because the reader reads it, so it stays
+	// held here; what it must not do is claim a matcher that does not exist.
+	shownToTheReader := map[string]struct {
+		sentinel error
+		phrase   string
+		shownBy  string
+	}{
+		"entryUnverified": {
+			ErrEntryUnverified,
+			"is not what MDWN listed here",
+			"a tree mutation the reader is told was refused",
+		},
+		"openedWorkspaceChanged": {
+			ErrOpenedWorkspaceChanged,
+			"workspace changed before it could be opened",
+			"the folder picker",
+		},
+		"openedFileChanged": {
+			ErrOpenedFileChanged,
+			"changed before the file could be opened",
+			"a file handed over by Finder",
+		},
+	}
+	for name, term := range shownToTheReader {
+		if !strings.Contains(term.sentinel.Error(), term.phrase) {
+			t.Errorf("%s: %q no longer contains %q, which the reader reads after %s",
+				name, term.sentinel.Error(), term.phrase, term.shownBy)
+		}
+		if strings.Contains(frontend, term.phrase) {
+			t.Errorf("%s: frontend/src now carries %q - if something matches on it, move it into the table above",
+				name, term.phrase)
+		}
+	}
+}
+
+// Test files are left out deliberately: one of them naming a phrase while
+// mocking the backend away would answer for a matcher that is no longer there.
+func frontendSources(t *testing.T) string {
+	t.Helper()
+	var all strings.Builder
+	root := filepath.Join("..", "..", "frontend", "src")
+	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return err
+		}
+		if !strings.HasSuffix(path, ".ts") && !strings.HasSuffix(path, ".tsx") {
+			return nil
+		}
+		if strings.Contains(path, ".test.") || strings.Contains(path, "test-support") {
+			return nil
+		}
+		body, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		all.Write(body)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return all.String()
 }
 
 func TestSavePreservesTypedParentMissingRefusal(t *testing.T) {
