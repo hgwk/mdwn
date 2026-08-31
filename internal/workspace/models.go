@@ -26,6 +26,13 @@ type Snapshot struct {
 	// an empty folder - the same reason SkippedLinks exists, except that this is
 	// not on purpose.
 	UnreadableFolders int `json:"unreadableFolders,omitempty"`
+	// SkippedEntries counts the entries that are neither a real file nor a real
+	// folder - a named pipe, a socket, a device. A pipe called pipe.md is a
+	// Markdown document by its name and nothing like one underneath, and the
+	// scan opens every document it lists: opening a pipe waits for a writer, so
+	// one in a workspace stopped that workspace opening at all. Counted apart
+	// from the symbolic links because a pipe is not a link.
+	SkippedEntries int `json:"skippedEntries,omitempty"`
 }
 
 type OpenedWorkspace struct {

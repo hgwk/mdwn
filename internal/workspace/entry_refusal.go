@@ -38,6 +38,12 @@ func unexaminableRefusal(err error, rawName string) error {
 	return refusal(err, rawName, missingFromWorkspace, "cannot be reached with the current permissions")
 }
 
+// Not a real file and not a folder: a named pipe, a socket, a device. Named the
+// way the other "this is not the kind of thing MDWN opens" refusals are.
+func notARealEntryRefusal(rawName string) error {
+	return fmt.Errorf("%q is not a file MDWN can open", shortName(rawName))
+}
+
 func openRefusal(err error, rawName string) error {
 	return refusal(err, rawName, missingFromWorkspace, "cannot be read")
 }

@@ -49,6 +49,7 @@ export namespace workspace {
 	    identity?: string;
 	    skippedLinks?: number;
 	    unreadableFolders?: number;
+	    skippedEntries?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Snapshot(source);
@@ -62,6 +63,7 @@ export namespace workspace {
 	        this.identity = source["identity"];
 	        this.skippedLinks = source["skippedLinks"];
 	        this.unreadableFolders = source["unreadableFolders"];
+	        this.skippedEntries = source["skippedEntries"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

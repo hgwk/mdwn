@@ -103,7 +103,7 @@ func (s *Service) Open(path string) (Snapshot, error) {
 		return Snapshot{}, workspaceRefusal(identityErr, root)
 	}
 
-	tree, skippedLinks, unreadableFolders, scanErr := scanStableWorkspace(root, realRoot, info, rootIdentity, rootDirectory)
+	tree, skippedLinks, unreadableFolders, skippedEntries, scanErr := scanStableWorkspace(root, realRoot, info, rootIdentity, rootDirectory)
 	if identityErr := validateRootIdentity(root, realRoot, info); identityErr != nil {
 		return Snapshot{}, identityErr
 	}
@@ -118,6 +118,7 @@ func (s *Service) Open(path string) (Snapshot, error) {
 	snapshot := Snapshot{
 		Name: filepath.Base(root), Path: root, Tree: tree,
 		Identity: rootIdentity, SkippedLinks: skippedLinks, UnreadableFolders: unreadableFolders,
+		SkippedEntries: skippedEntries,
 	}
 	s.rememberSnapshot(snapshot)
 	return snapshot, nil
@@ -236,6 +237,14 @@ func rejectSymlinkComponents(root, relative string) error {
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
 			return errors.New("symbolic links are not supported")
+		}
+		// A named pipe called pipe.md is a Markdown document by its name and
+		// nothing like one underneath, and opening one waits for a writer that
+		// may never come. Sockets and devices open the same way. Refused here,
+		// with the symbolic links, because this walk is what every operation
+		// resolves through - so nothing downstream ever opens one.
+		if !info.Mode().IsRegular() && !info.IsDir() {
+			return notARealEntryRefusal(part)
 		}
 		if index < len(parts)-1 && !info.IsDir() {
 			return parentMissingRefusal(part)

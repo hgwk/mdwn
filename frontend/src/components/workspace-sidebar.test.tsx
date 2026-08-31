@@ -188,6 +188,37 @@ describe("the workspace sidebar", () => {
     expect(summary(view.container)).toContain(expected)
   })
 
+  /** A named pipe called pipe.md is a Markdown document by its name and nothing
+      like one underneath, so the scan passes it over - it has to, because opening
+      one waits for a writer and a workspace holding one never finished opening.
+      A reader who can see it in Finder is owed the same account as for a link,
+      and it is not a link, so it is counted and said separately. */
+  it.each([
+    [2, "2 entries are not files or folders"],
+    [1, "1 entry is not a file or folder"],
+  ])("accounts for %i entries that are neither", (skippedEntries, expected) => {
+    const view = show({ snapshot: { ...snapshot, skippedEntries } as unknown as WorkspaceSnapshot })
+
+    expect(summary(view.container)).toContain(expected)
+  })
+
+  it("says nothing about them when every entry was a file or a folder", () => {
+    const view = show()
+
+    expect(summary(view.container)).not.toMatch(/not (a )?files? or/i)
+  })
+
+  it("keeps the three accounts apart when all of them happened", () => {
+    const view = show({ snapshot: {
+      ...snapshot, skippedLinks: 1, unreadableFolders: 1, skippedEntries: 1,
+    } as unknown as WorkspaceSnapshot })
+
+    const text = summary(view.container)
+    expect(text).toContain("1 symbolic link skipped")
+    expect(text).toContain("1 folder could not be read")
+    expect(text).toContain("1 entry is not a file or folder")
+  })
+
   it("says nothing about unreadable folders when it could read them all", () => {
     const view = show()
 

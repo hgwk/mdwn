@@ -13,9 +13,10 @@ var errScanChanged = errors.New("workspace changed while it was being scanned")
 func scanStableWorkspace(
 	root, realRoot string, expectedInfo os.FileInfo, expectedIdentity string,
 	initial *saveDirectory,
-) ([]Entry, int, int, error) {
+) ([]Entry, int, int, int, error) {
 	skipped := 0
 	unreadable := 0
+	irregular := 0
 	tree, err := scanStableWorkspaceWith(
 		root, realRoot, expectedInfo, expectedIdentity, initial,
 		func(scanRoot, relative string, directory *saveDirectory) ([]Entry, error) {
@@ -25,11 +26,12 @@ func scanStableWorkspace(
 			if relative == "." {
 				skipped = 0
 				unreadable = 0
+				irregular = 0
 			}
-			return scanStableDirectory(scanRoot, relative, directory, &skipped, &unreadable)
+			return scanStableDirectory(scanRoot, relative, directory, &skipped, &unreadable, &irregular)
 		},
 	)
-	return tree, skipped, unreadable, err
+	return tree, skipped, unreadable, irregular, err
 }
 
 func scanStableWorkspaceWith(
@@ -76,7 +78,7 @@ func scanStableWorkspaceWith(
 }
 
 func scanStableDirectory(
-	root, relative string, directory *saveDirectory, skipped, unreadable *int,
+	root, relative string, directory *saveDirectory, skipped, unreadable, irregular *int,
 ) ([]Entry, error) {
 	items, err := directory.file.ReadDir(-1)
 	if err != nil {
@@ -89,6 +91,15 @@ func scanStableDirectory(
 		}
 		if unsupportedScanType(item.Type()) {
 			*skipped++
+			continue
+		}
+		// Not a real file and not a real folder. Listing one would mean opening
+		// it below, to read its label and check its identity, and opening a named
+		// pipe waits for a writer: measured, a workspace holding one never
+		// finished opening at all. Counted apart from the links because a pipe is
+		// not a link and saying so would be wrong.
+		if irregularScanType(item.Type()) {
+			*irregular++
 			continue
 		}
 		inspected, inspectErr := inspectEntryIdentity(directory, item.Name())
@@ -129,7 +140,7 @@ func scanStableDirectory(
 				if validChild {
 					entry.Label = finderLabelFromFile(child.file)
 					var childErr error
-					entry.Children, childErr = scanStableDirectory(root, entryRelative, child, skipped, unreadable)
+					entry.Children, childErr = scanStableDirectory(root, entryRelative, child, skipped, unreadable, irregular)
 					if childErr != nil && !errors.Is(childErr, os.ErrPermission) {
 						_ = child.Close()
 						return nil, childErr

@@ -74,6 +74,7 @@ export function WorkspaceSidebar({
   const total = useMemo(() => countDocuments(snapshot.tree), [snapshot.tree])
   const skippedLinks = snapshot.skippedLinks ?? 0
   const unreadableFolders = snapshot.unreadableFolders ?? 0
+  const skippedEntries = snapshot.skippedEntries ?? 0
   const favorites = useMemo(() => {
     const entries = indexEntries(snapshot.tree)
     return [...favoritePaths].map((path) => entries.get(path)).filter((entry): entry is WorkspaceEntry => Boolean(entry))
@@ -159,6 +160,14 @@ export function WorkspaceSidebar({
                 over on purpose and this one is not. */}
             {unreadableFolders > 0 && (
               <> · {unreadableFolders} {unreadableFolders === 1 ? "folder" : "folders"} could not be read</>
+            )}
+            {/* Neither a real file nor a real folder - a named pipe, a socket, a
+                device. The scan has to pass these over: it opens every document it
+                lists, and opening a pipe waits for a writer, so one called pipe.md
+                stopped the workspace opening at all. Said apart from the links
+                above, because a pipe is not a link. */}
+            {skippedEntries > 0 && (
+              <> · {skippedEntries} {skippedEntries === 1 ? "entry is not a file or folder" : "entries are not files or folders"}</>
             )}
           </span>
         </div>
