@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { bindings, deferred, document, openDocument, openedWorkspace, resetBindings, workspace } from "./use-workspace.test-support"
+import { actionBlockedMessage } from "@/lib/guarded-save-message"
 
 const { useWorkspace } = await import("@/hooks/use-workspace")
 
@@ -132,7 +133,7 @@ describe("path-scoped document save issues", () => {
 
     await act(async () => { await view.result.current.duplicateDocument(first.path) })
 
-    expect(view.result.current.actionError).toMatch(/not duplicated/i)
+    expect(view.result.current.actionError).toContain(actionBlockedMessage("duplicate", []))
     act(() => view.result.current.activateDocument(second.path))
     expect(view.result.current.actionError).toBeNull()
   })
@@ -140,7 +141,7 @@ describe("path-scoped document save issues", () => {
   it.each([
     ["rename", (view: Awaited<ReturnType<typeof workspaceWithDocuments>>) => view.result.current.renameEntry("/w/a", "renamed", "entry-id")],
     ["move", (view: Awaited<ReturnType<typeof workspaceWithDocuments>>) => view.result.current.moveEntry("/w/a", "/w/target", "entry-id", "target-id")],
-  ] as const)("shows a %s refusal only beside issues inside its target", async (_name, run) => {
+  ] as const)("shows a %s refusal only beside issues inside its target", async (action, run) => {
     const view = await workspaceWithDocuments()
     bindings.SaveDocument.mockRejectedValue(new Error('"note.md" is read-only'))
     await act(async () => { await view.result.current.saveDocuments([first.path, second.path]) })
@@ -148,7 +149,7 @@ describe("path-scoped document save issues", () => {
 
     await act(async () => { await run(view).catch(() => undefined) })
 
-    expect(view.result.current.actionError).toMatch(/requested (rename|move) did not happen/i)
+    expect(view.result.current.actionError).toContain(actionBlockedMessage(action, []))
     act(() => view.result.current.activateDocument(second.path))
     expect(view.result.current.actionError).toBeNull()
   })

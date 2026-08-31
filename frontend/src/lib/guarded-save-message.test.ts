@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { actionBusyMessage, guardedSaveFailureMessage } from "@/lib/guarded-save-message"
+import { actionBlockedMessage, actionBusyMessage, guardedSaveFailureMessage } from "@/lib/guarded-save-message"
 
 /** Pressing Save in "Close without saving?" when the save cannot succeed puts
     this line in the strip under the banner that already reported the failure.
@@ -108,5 +108,67 @@ describe("what the guard says when it is already busy", () => {
       expect(message).not.toMatch(/\b(is|are)\b/)
       expect(message).toContain("was")
     }
+  })
+})
+
+/** The same fault as guardedSaveFailureMessage above, in the two siblings I fixed
+    that one and did not sweep for. Measured in the running app.
+
+    Duplicating a document whose save is failing:
+
+      “note.md” could not be saved.
+      Cannot be written here: permission denied
+      “note.md” could not be saved, so it was not duplicated.
+
+    Renaming a folder blocked by an unsaved document inside it:
+
+      “sub/inner.md” could not be saved.
+      Cannot be written here: permission denied
+      “inner.md” could not be saved, so the requested rename did not happen.
+
+    First line and last saying the same thing both times. Which documents blocked
+    it is worth keeping - a blocker is often a different document from the one
+    being renamed, and the banner reports one save issue - so that is what stays. */
+describe("what is said when a save failure blocks an action", () => {
+  it.each([
+    ["rename", "Nothing was renamed."],
+    ["move", "Nothing was moved."],
+    ["duplicate", "Nothing was duplicated."],
+  ] as const)("says the %s did not happen without restating the failure", (action, expected) => {
+    const message = actionBlockedMessage(action, [])
+
+    expect(message).not.toContain("could not be saved")
+    expect(message).toBe(expected)
+  })
+
+  it("names the documents that blocked it", () => {
+    expect(actionBlockedMessage("rename", ["inner.md"]))
+      .toBe("Nothing was renamed. Left unsaved: inner.md")
+    expect(actionBlockedMessage("move", ["a/x.md", "b/x.md"]))
+      .toBe("Nothing was moved. Left unsaved: a/x.md, b/x.md")
+  })
+
+  /** Renaming a folder can be blocked by every unsaved document under it, and
+      that list had no bound at all - the same second fault as the guard message,
+      in the same strip that has been made unbounded once before. */
+  it("bounds the list", () => {
+    const message = actionBlockedMessage("rename", [
+      "one.md", "two.md", "three.md", "four.md", "five.md", "six.md", "seven.md",
+    ])
+
+    expect(message).toContain("and 4 more")
+    expect(message.length).toBeLessThan(80)
+  })
+
+  /** A label is the shortest suffix that tells two blockers apart, so what
+      identifies it is the end. Shortening from the front would throw the file
+      name away and keep the folders. */
+  it("shortens a long label from the front, keeping the file name", () => {
+    const deep = `${"folder/".repeat(12)}report.md`
+
+    const message = actionBlockedMessage("move", [deep])
+
+    expect(message).toContain("report.md")
+    expect(message).toContain("\u2026")
   })
 })

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import { bindings, deferred, document, openedWorkspace, resetBindings } from "./use-workspace.test-support"
 import type { RenameResult } from "@/types"
+import { actionBlockedMessage } from "@/lib/guarded-save-message"
 
 const { useWorkspace } = await import("@/hooks/use-workspace")
 
@@ -115,16 +116,20 @@ describe("entry action serialization", () => {
       read-only document with an unsaved edit: the move was correctly refused,
       and this was the second line the reader got. */
   it.each([
-    ["move", (view: Awaited<ReturnType<typeof showDocument>>) => view.result.current.moveEntry("/w/folder", "/w/target", "entry-id", "target-id"), /requested move did not happen/],
-    ["rename", (view: Awaited<ReturnType<typeof showDocument>>) => view.result.current.renameEntry("/w/folder", "renamed", "entry-id"), /requested rename did not happen/],
-  ])("names the document that blocked a %s", async (_label, run, expected) => {
+    // Compared against the function, not a phrase: the wording was frozen in
+    // four places across two files, so rewording one sentence broke them all
+    // while what they check - that the blocker is named and it does not read like
+    // a log line - was untouched.
+    ["move", (view: Awaited<ReturnType<typeof showDocument>>) => view.result.current.moveEntry("/w/folder", "/w/target", "entry-id", "target-id"), actionBlockedMessage("move", [])],
+    ["rename", (view: Awaited<ReturnType<typeof showDocument>>) => view.result.current.renameEntry("/w/folder", "renamed", "entry-id"), actionBlockedMessage("rename", [])],
+  ])("names the document that blocked a %s", async (_label, run, outcome) => {
     const view = await showDocument()
     bindings.SaveDocument.mockRejectedValue(new Error(`"${nested.name}" is read-only`))
     act(() => view.result.current.updateDocument(nested.path, "an edit that cannot be saved"))
 
     await act(async () => { await run(view).catch(() => undefined) })
 
-    await waitFor(() => expect(view.result.current.actionError).toMatch(expected))
+    await waitFor(() => expect(view.result.current.actionError).toContain(outcome))
     expect(view.result.current.actionError).toContain(nested.name)
     expect(view.result.current.actionError).not.toMatch(/open documents/)
     expect(view.result.current.actionError).not.toMatch(/\bit was\b/i)
@@ -145,7 +150,7 @@ describe("entry action serialization", () => {
     expect(refusal).toContain("alpha/shared/note.md")
     expect(refusal).toContain("bravo/shared/note.md")
     expect(refusal).not.toContain("/w/")
-    expect(refusal).toMatch(/requested move did not happen/i)
+    expect(refusal).toContain(actionBlockedMessage("move", []))
   })
 
   /** These three are only ever asked for by their own dialog, which shows the

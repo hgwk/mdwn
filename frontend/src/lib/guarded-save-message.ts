@@ -1,4 +1,4 @@
-import { shortenName, summarizeNames } from "@/lib/display-name"
+import { shortenName, shortenPath, summarizeNames } from "@/lib/display-name"
 
 /** What the reader is told when they chose Save in the unsaved-changes prompt
  *  and the save did not succeed, so the action they asked for did not happen.
@@ -72,4 +72,31 @@ export function discardRefusedMessage(reason: "replaced" | "no-baseline", name?:
   }
   const named = name ? `\u201C${shortenName(name)}\u201D` : "The document"
   return `Nothing was discarded, because ${named} was closed and opened again while the prompt was open.`
+}
+
+const didNotHappen = { rename: "renamed", move: "moved", duplicate: "duplicated" } as const
+
+/** What the reader is told when a save failure stopped an action before it began.
+ *
+ *  The same fault as guardedSaveFailureMessage, in the two siblings I fixed that
+ *  one and did not sweep for. Measured in the running app: duplicating a document
+ *  whose save is failing said "“note.md” could not be saved, so it was not
+ *  duplicated." directly under a banner reading "“note.md” could not be saved.",
+ *  and renaming a folder blocked by an unsaved document inside it did the same.
+ *
+ *  Which documents blocked it is the part worth keeping - a blocker is often a
+ *  different document from the one being renamed, and the banner reports one save
+ *  issue - so the names stay and the restatement goes. Bounded, like the guard's
+ *  message: a folder rename can be blocked by every unsaved document under it.
+ *
+ *  Shortened from the end, unlike the guard's: these labels are the shortest
+ *  suffix that tells two blockers apart, so the file name is what identifies one
+ *  and the folders in front of it are not.
+ */
+export function actionBlockedMessage(
+  action: keyof typeof didNotHappen, labels: readonly string[],
+): string {
+  const outcome = `Nothing was ${didNotHappen[action]}.`
+  if (!labels.length) return outcome
+  return `${outcome} Left unsaved: ${summarizeNames(labels, 3, shortenPath)}`
 }

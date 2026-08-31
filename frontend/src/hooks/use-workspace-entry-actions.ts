@@ -14,6 +14,7 @@ import {
 import { findWorkspaceEntry, workspaceEntries } from "@/lib/workspace-snapshot"
 import type { EntryMutationResult, RenameResult, WorkspaceSnapshot } from "@/types"
 import { displayErrorMessage } from "@/lib/go-error-message"
+import { actionBlockedMessage } from "@/lib/guarded-save-message"
 
 type Sessions = ReturnType<typeof useDocumentSessions>
 type RunWorkspaceOperation = <T>(operation: () => Promise<T>) => Promise<T>
@@ -33,10 +34,11 @@ interface EntryActionOptions {
 }
 
 /** Use only as much workspace-relative ancestry as duplicate basenames need.
-    A blocker and the item being changed are often different objects, so the
-    second clause names the requested operation rather than saying "it" moved. */
+    A blocker and the item being changed are often different objects, which is why
+    the sentence names them - see lib/guarded-save-message, which is also where
+    the restatement this used to make is written down. */
 function blockedBy(paths: string[], workspacePath: string | undefined, action: "move" | "rename"): string {
-  if (paths.length === 0) return `A document could not be saved, so the requested ${action} did not happen.`
+  if (paths.length === 0) return actionBlockedMessage(action, [])
   const parts = paths.map((path) => (
     (workspacePath ? relativePathSegments(workspacePath, path) : null) ?? pathSegments(path)
   ))
@@ -52,7 +54,7 @@ function blockedBy(paths: string[], workspacePath: string | undefined, action: "
     }
     return segments.slice(-depth).join("/")
   })
-  return `${labels.map((label) => `“${label}”`).join(", ")} could not be saved, so the requested ${action} did not happen.`
+  return actionBlockedMessage(action, labels)
 }
 
 export function useWorkspaceEntryActions(options: EntryActionOptions) {
@@ -90,7 +92,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
           : null
         const identity = requireEntryIdentity(entry?.identity, "Document duplication")
         if (!(await sessions.settleMatching((entry) => entry.path === path))) {
-          setOperationError(`“${pathName(path)}” could not be saved, so it was not duplicated.`, [path])
+          setOperationError(actionBlockedMessage("duplicate", []), [path])
           return
         }
         const result = requireApplied(

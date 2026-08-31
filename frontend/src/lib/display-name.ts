@@ -24,8 +24,8 @@ export function shortenPath(path: string): string {
 
 /** A failed save can leave many tabs dirty at once. The prompt needs enough
     names to identify the set without growing beyond the window. */
-export function summarizeNames(names: readonly string[], shown = 3): string {
-  const visible = names.slice(0, shown).map(shortenName)
+export function summarizeNames(names: readonly string[], shown = 3, shorten = shortenName): string {
+  const visible = names.slice(0, shown).map(shorten)
   const remainder = names.length - visible.length
   return visible.join(", ") + (remainder > 0 ? `, and ${remainder} more` : "")
 }

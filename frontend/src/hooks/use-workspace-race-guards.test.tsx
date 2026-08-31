@@ -2,6 +2,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
 import { bindings, document, openedWorkspace, resetBindings, trashIdentity, workspace } from "./use-workspace.test-support"
+import { actionBlockedMessage } from "@/lib/guarded-save-message"
 const { useWorkspace } = await import("@/hooks/use-workspace")
 
 describe("reopening the remembered workspace", () => {
@@ -102,7 +103,7 @@ describe("an action refused because the document cannot be saved", () => {
     await act(async () => { await view.result.current.duplicateDocument(document.path) })
 
     expect(bindings.DuplicateDocument).not.toHaveBeenCalled()
-    await waitFor(() => expect(view.result.current.actionError).toMatch(/not duplicated/i))
+    await waitFor(() => expect(view.result.current.actionError).toBe(actionBlockedMessage("duplicate", [])))
   })
 })
 
