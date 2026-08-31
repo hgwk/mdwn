@@ -1,3 +1,4 @@
+import { shortenName } from "@/lib/display-name"
 import { formatAbsolutePath, parseAbsolutePath, pathSegments, relativePathSegments } from "@/lib/remap-path"
 
 export const OPEN_MARKDOWN_LINK_EVENT = "mdwn:open-markdown-link"
@@ -91,4 +92,20 @@ function findHeading(preview: HTMLElement, fragment: string): HTMLElement | unde
 
 function headingSlug(value: string): string {
   return value.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s+/g, "-")
+}
+
+/** What the reader is told about a link the app will not follow.
+
+    Every branch of the preview's link handler calls preventDefault first, and
+    three of them then returned without a word. Measured in the running app on a
+    document of six links: a Markdown file that is not there answered "nowhere.md
+    is no longer in this workspace", while a text file sitting beside the document
+    and a file:// address each did nothing at all and said nothing - a deliberate
+    refusal the reader cannot see reads as an app whose links are broken.
+
+    Bounded from the front. This lands in a banner that has been made unbounded
+    once before by a name that was really a path, and the scheme at the start is
+    what makes a link refused, so the front is the identifying end here. */
+export function refusedLinkMessage(href: string): string {
+  return `\u201C${shortenName(href)}\u201D is not a link MDWN opens: it follows Markdown documents in this workspace, web addresses and email addresses.`
 }

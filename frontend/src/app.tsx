@@ -234,6 +234,7 @@ export function App() {
               readOnly={workspace.resolvingUnsaved}
               cannotSave={activeDocument?.readOnly ?? false}
               onChange={(content) => workspace.updateDocument(activeDocument.path, content)}
+              onLinkRefused={(message) => workspace.reportActionError(message)}
             />
           ) : (
             <EmptyDocumentPanel sidebarOpen={sidebarOpen} />

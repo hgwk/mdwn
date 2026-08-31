@@ -280,6 +280,9 @@ export function useWorkspace() {
         || (saveIssue.kind === "conflict" && (!saveIssue.diskVersion || !saveIssue.diskIdentity))
       : false,
     actionError, operationAlert, operationAlertRetryable: operationFailure?.retryWorkspace === true,
+    // The preview refuses links the app will not follow, and that refusal
+    // belongs in the same strip as a Markdown link that pointed at nothing.
+    reportActionError: setOperationError,
     operationRetryBusy, retryOperationWorkspace, unsavedAction, resolvingUnsaved,
     resolveUnsavedAction, dismissError, dismissOperationError,
     recentWorkspaceName: recentWorkspace && recentRetryReady ? pathName(recentWorkspace) : null,

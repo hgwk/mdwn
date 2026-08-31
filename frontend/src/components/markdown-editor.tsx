@@ -12,6 +12,7 @@ import {
   decodeMarkdownFragment,
   isLocalMarkdownHref,
   OPEN_MARKDOWN_LINK_EVENT,
+  refusedLinkMessage,
   scrollMarkdownFragment,
   type OpenMarkdownLinkDetail,
 } from "@/lib/markdown-link"
@@ -29,6 +30,8 @@ interface MarkdownEditorProps {
   mode: EditorMode
   readOnly?: boolean
   cannotSave?: boolean
+  /** A link the app declines to follow. Silence here read as a broken app. */
+  onLinkRefused?: (message: string) => void
 }
 
 // The measured 2.8MB fixture held WebKit's main thread for several seconds.
@@ -44,7 +47,7 @@ function formattedPreviewIsTooLarge(content: string) {
     || new Blob([content]).size > MAX_FORMATTED_PREVIEW_BYTES
 }
 
-export function MarkdownEditor({ documentSession, onEdit, content, onChange, mode, readOnly = false, cannotSave = false }: MarkdownEditorProps) {
+export function MarkdownEditor({ documentSession, onEdit, content, onChange, mode, readOnly = false, cannotSave = false, onLinkRefused }: MarkdownEditorProps) {
   if (mode === "source") return <SourceMarkdownEditor documentSession={documentSession} content={content} onChange={onChange} readOnly={readOnly} cannotSave={cannotSave} />
   if (formattedPreviewIsTooLarge(content)) {
     return (
@@ -53,7 +56,7 @@ export function MarkdownEditor({ documentSession, onEdit, content, onChange, mod
       </div>
     )
   }
-  return <FormattedMarkdownPreview content={content} onEdit={onEdit} documentSession={documentSession} />
+  return <FormattedMarkdownPreview content={content} onEdit={onEdit} documentSession={documentSession} onLinkRefused={onLinkRefused} />
 }
 
 /** A WebView follows an anchor in place, so a link inside a document used to
@@ -68,7 +71,7 @@ function destroyPreview(preview: MarkdownPreview) {
   void preview.destroy().catch(() => { /* The preview is already detached. */ })
 }
 
-function openPreviewLink(event: React.MouseEvent<HTMLDivElement>) {
+function openPreviewLink(event: React.MouseEvent<HTMLDivElement>, refused?: (message: string) => void) {
   const anchor = event.target instanceof Element ? event.target.closest("a") : null
   if (!anchor) return
   event.preventDefault()
@@ -91,17 +94,21 @@ function openPreviewLink(event: React.MouseEvent<HTMLDivElement>) {
   try {
     url = new URL(href)
   } catch {
+    // Relative and not a Markdown document - a text file, a PDF, an image
+    // sitting beside the document. There is nothing here that opens it.
+    refused?.(refusedLinkMessage(href))
     return
   }
   if (openableSchemes.includes(url.protocol)) BrowserOpenURL(url.href)
+  else refused?.(refusedLinkMessage(href))
 }
 
 /** A middle click fires auxclick and no click at all, so the guard above has to
     be reached from both. The right button raises auxclick too and belongs to the
     context menu, which is why only button 1 is taken. */
-function openPreviewLinkFromMiddleClick(event: React.MouseEvent<HTMLDivElement>) {
+function openPreviewLinkFromMiddleClick(event: React.MouseEvent<HTMLDivElement>, refused?: (message: string) => void) {
   if (event.button !== 1) return
-  openPreviewLink(event)
+  openPreviewLink(event, refused)
 }
 
 /**
@@ -110,7 +117,7 @@ function openPreviewLinkFromMiddleClick(event: React.MouseEvent<HTMLDivElement>)
  * confined to source mode and this component only mirrors content.
  */
 function FormattedMarkdownPreview(
-  { content, onEdit, documentSession }: Pick<MarkdownEditorProps, "content" | "onEdit" | "documentSession">,
+  { content, onEdit, documentSession, onLinkRefused }: Pick<MarkdownEditorProps, "content" | "onEdit" | "documentSession" | "onLinkRefused">,
 ) {
   const host = useRef<HTMLDivElement>(null)
   const previewRef = useRef<MarkdownPreview | null>(null)
@@ -331,8 +338,8 @@ function FormattedMarkdownPreview(
           event.dataTransfer.setData("text/plain", markdown)
         }}
         onScroll={recordPlace}
-        onClick={openPreviewLink}
-        onAuxClick={openPreviewLinkFromMiddleClick}
+        onClick={(event) => openPreviewLink(event, onLinkRefused)}
+        onAuxClick={(event) => openPreviewLinkFromMiddleClick(event, onLinkRefused)}
         // A double-click on a link would both follow it and start editing, so the
         // link handler above is left to its own click and this only fires where
         // there is nothing to follow.

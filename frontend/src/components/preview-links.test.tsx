@@ -127,6 +127,79 @@ describe("a link in the formatted preview", () => {
     expect(heading.scrollIntoView).toHaveBeenCalledWith({ block: "start" })
     expect(openExternally).not.toHaveBeenCalled()
   })
+
+  /** Every branch of the link handler calls preventDefault first and three of
+      them then return without a word. Measured in the running app on a document
+      of six links: a Markdown file that is not there answered "nowhere.md is no
+      longer in this workspace", while a text file sitting beside the document
+      and a file:// address each did nothing at all and said nothing. A refusal
+      the reader cannot see reads as an app whose links are broken. */
+  it("says so when it will not follow a link the operating system should never be handed", async () => {
+    const refused: string[] = []
+    const view = render(<MarkdownEditor documentSession={1} content="placeholder" onChange={() => {}} mode="formatted" onLinkRefused={(message) => refused.push(message)} />)
+    await waitFor(() => expect(view.container.textContent).toContain("placeholder"))
+    const anchor = document.createElement("a")
+    anchor.setAttribute("href", "file:///etc/passwd")
+    view.container.querySelector(".mdwn-preview-pane")!.appendChild(anchor)
+
+    anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+
+    expect(refused).toEqual(["\u201Cfile:///etc/passwd\u201D is not a link MDWN opens: it follows Markdown documents in this workspace, web addresses and email addresses."])
+  })
+
+  it("says so when a link beside the document is not a Markdown document", async () => {
+    const refused: string[] = []
+    const view = render(<MarkdownEditor documentSession={1} content="[the spec](spec.txt)" onChange={() => {}} mode="formatted" onLinkRefused={(message) => refused.push(message)} />)
+    const anchor = await waitFor(() => {
+      const found = view.container.querySelector("a")
+      if (!found) throw new Error("no anchor yet")
+      return found
+    })
+
+    anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+
+    expect(refused).toEqual(["\u201Cspec.txt\u201D is not a link MDWN opens: it follows Markdown documents in this workspace, web addresses and email addresses."])
+  })
+
+  /** The links it does follow are not refusals, and saying so would put a
+      failure on screen for something that worked. */
+  it.each(["https://example.com", "notes/reference.md", "#a-heading"])(
+    "says nothing about %s, which it does follow",
+    async (href) => {
+      const refused: string[] = []
+      const view = render(<MarkdownEditor documentSession={1} content={`[link](${href})`} onChange={() => {}} mode="formatted" onLinkRefused={(message) => refused.push(message)} />)
+      const anchor = await waitFor(() => {
+        const found = view.container.querySelector("a")
+        if (!found) throw new Error("no anchor yet")
+        return found
+      })
+
+      anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+
+      expect(refused).toEqual([])
+    },
+  )
+
+  /** The banner this lands in has been made unbounded once before by a name that
+      was really a path - 531 characters over five lines, pushing the editor down
+      97px - and an href is written by whoever wrote the document. Bounded from
+      the front, because the scheme at the start is what makes it refused. */
+  it("keeps a very long link from taking the banner over with it", async () => {
+    const refused: string[] = []
+    const long = "ftp://example.com/" + "d".repeat(400) + "/report.pdf"
+    const view = render(<MarkdownEditor documentSession={1} content="placeholder" onChange={() => {}} mode="formatted" onLinkRefused={(message) => refused.push(message)} />)
+    await waitFor(() => expect(view.container.textContent).toContain("placeholder"))
+    const anchor = document.createElement("a")
+    anchor.setAttribute("href", long)
+    view.container.querySelector(".mdwn-preview-pane")!.appendChild(anchor)
+
+    anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+
+    expect(refused).toHaveLength(1)
+    expect(refused[0].length).toBeLessThan(180)
+    expect(refused[0]).toContain("\u201Cftp://example.com/dddd")
+    expect(refused[0]).toContain("\u2026\u201D")
+  })
 })
 
 async function renderLink(href: string): Promise<HTMLAnchorElement> {
