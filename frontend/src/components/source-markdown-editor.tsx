@@ -96,6 +96,7 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
           // reader needs to hear it.
           EditorView.contentAttributes.of({ "aria-label": "Markdown source", "aria-describedby": hintId }),
           EditorView.lineWrapping,
+          pasteWithTheFilesLineBreaks,
           EditorView.updateListener.of((update) => {
             if (update.docChanged && !synchronizingExternalContent.current) {
               onChangeRef.current(documentText(update.state))
@@ -250,6 +251,41 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     </>
   )
 }
+
+/** Line breaks in pasted text, written the way the rest of the file writes them.
+ *
+ *  Pinning the separator has a consequence at this end: CodeMirror then splits on
+ *  only that string, so the line breaks inside a paste are not line breaks at all.
+ *  Measured in the running app, pasting three newline-separated lines into a CRLF
+ *  document - the editor showed one line reading "one␤two␤three" with two
+ *  special-character placeholders, and the file went from 3 CRLF and no lone
+ *  newline to 3 CRLF and 2 lone newlines. Arrow keys, Home and End treated the
+ *  three lines as one. The same happens the other way round: a CRLF paste left
+ *  stray carriage returns inside a newline file.
+ *
+ *  Text the reader is inserting is theirs to write the file's way, and no byte
+ *  already on disk is touched by this - the fidelity the tests guard is about what
+ *  opening and saving do to content that is already there. Drag-and-drop of text
+ *  goes through a different event and is left as it is; a paste is the one people
+ *  actually do.
+ */
+const pasteWithTheFilesLineBreaks = EditorView.domEventHandlers({
+  paste(event, view) {
+    // A dom event handler runs whether or not the editor is editable, and this
+    // pane is made read-only while an unsaved-changes prompt is being resolved.
+    // CodeMirror's own paste honours that; taking the paste over had to take
+    // that with it, and did not until a test asked.
+    if (view.state.readOnly) return false
+    const pasted = event.clipboardData?.getData("text/plain")
+    if (!pasted) return false
+    const separator = view.state.lineBreak
+    const written = pasted.replace(/\r\n|\r|\n/g, separator)
+    if (written === pasted) return false
+    event.preventDefault()
+    view.dispatch(view.state.replaceSelection(written), { scrollIntoView: true })
+    return true
+  },
+})
 
 /** CodeMirror splits a document on any of \n, \r\n and \r and rejoins it with
     \n, so a file authored on Windows came back out of the editor with every line
