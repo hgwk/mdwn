@@ -176,3 +176,49 @@ func TestKeepMineDoesNotCarryAStaleTreeIdentity(t *testing.T) {
 		t.Fatalf("Keep Mine trusted stale tree identity: %v", err)
 	}
 }
+
+// An identity nobody could read is not a match for anything.
+//
+// This is the line behind a promise the app makes in its own voice. When the
+// copy on disk cannot be identified, the banner says "The current file could not
+// be verified, so MDWN will not overwrite it", and this comparison is what makes
+// that true: the save asks whether the file it is about to replace is the one it
+// read, and an empty answer on either side has to be no. Treating it as a match
+// would write over a file whose identity is exactly what could not be
+// established.
+//
+// The setup is the point rather than decoration, and it took three tries to get
+// right. Without a recorded lineage every case here is refused by the lookup
+// finding nothing, so the test stays green whatever the empty check does.
+// Recording one with a previous identity is no better: the set an empty
+// expectation could slip into is only reachable when there was nothing before,
+// which is how a first save records it. Only then is the empty check the thing
+// answering, which is the arrangement a real save is in.
+func TestAnUnreadableIdentityMatchesNothing(t *testing.T) {
+	service := NewService()
+	const path = "/w/note.md"
+	// Recorded the way a first save records it, with nothing before it. That is
+	// the arrangement where an empty identity could get into the accepted set.
+	service.recordIdentityChange(path, "", "on-disk")
+
+	for _, pair := range []struct {
+		what              string
+		expected, current string
+	}{
+		{"neither side known", "", ""},
+		{"nothing was expected", "", "on-disk"},
+		{"the file on disk could not be identified", "on-disk", ""},
+	} {
+		if service.expectedIdentityMatches(path, pair.expected, pair.current) {
+			t.Errorf("%s: reported a match", pair.what)
+		}
+	}
+
+	// And the lineage still does its own job around them.
+	if !service.expectedIdentityMatches(path, "on-disk", "on-disk") {
+		t.Fatal("two identities that are the same were not a match")
+	}
+	if service.expectedIdentityMatches(path, "someone else's", "on-disk") {
+		t.Fatal("an identity outside the lineage was a match")
+	}
+}
