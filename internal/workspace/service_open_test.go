@@ -189,3 +189,56 @@ func TestOpenTreatsANonFolderAsSomethingToForget(t *testing.T) {
 		t.Fatalf("leaks an absolute path: %v", err)
 	}
 }
+
+// A workspace root whose own name is Korean, opened by the spelling the reader's
+// path carries rather than the one on disk. The frontend needed fixing for this -
+// it compared paths by bytes and lost a favorite - and this side was left
+// unchased with a note saying the two sources agree today. They do, and this is
+// why: the root is opened once and held as a handle and an identity, the tree's
+// paths are built from the spelling it was opened by, so everything Rel compares
+// is internally consistent, and the segment names go to openat where the
+// filesystem resolves either spelling.
+// Written as escapes so no shell between here and the file can flatten one into
+// the other - which is exactly what happened to the first attempt at this, and
+// it passed while comparing a name against itself.
+const (
+	koreanComposed   = "보도자료"                                     // 보도자료, 4 runes
+	koreanDecomposed = "보도자료"             // the same, 8 jamo
+)
+
+func TestAWorkspaceRootNamedInKoreanOpensEitherSpelling(t *testing.T) {
+	if len(koreanComposed) == len(koreanDecomposed) {
+		t.Fatalf("the two spellings are the same string, so this measures nothing")
+	}
+	base := resolvedTempDir(t)
+	rootOnDisk := filepath.Join(base, koreanDecomposed)
+	if err := os.Mkdir(rootOnDisk, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	document := filepath.Join(rootOnDisk, "note.md")
+	if err := os.WriteFile(document, []byte("# first\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	openedBy := filepath.Join(base, koreanComposed)
+	service := NewService()
+	snapshot, err := service.Open(openedBy)
+	if err != nil {
+		t.Fatalf("opening the root by the other spelling was refused: %v", err)
+	}
+	if len(snapshot.Tree) != 1 {
+		t.Fatalf("expected the one document, got %#v", snapshot.Tree)
+	}
+	fromTree := snapshot.Tree[0].Path
+	doc, readErr := service.Read(fromTree)
+	if readErr != nil {
+		t.Fatalf("reading through the tree's own path was refused: %v", readErr)
+	}
+	if _, saveErr := service.Save(fromTree, "# edited\n", doc.Version, doc.Identity); saveErr != nil {
+		t.Fatalf("saving through the tree's own path was refused: %v", saveErr)
+	}
+	after, err := os.ReadFile(document)
+	if err != nil || string(after) != "# edited\n" {
+		t.Fatalf("the edit did not land on the file the folder actually holds: %v %q", err, string(after))
+	}
+}
