@@ -117,9 +117,14 @@ const plain: Renderers = {
       {kids(props)}
     </table>
   ),
-  thead: (props) => <thead {...from(props)}>{kids(props)}</thead>,
-  tbody: (props) => <tbody {...from(props)}>{kids(props)}</tbody>,
-  tr: (props) => <tr {...from(props)}>{kids(props)}</tr>,
+  // No offsets on the parts of a table: the table is the block. With them on
+  // every row and cell, closest() found the cell, and copying one data cell gave
+  // "| 1 " - a fragment of a line, trailing space, no closing pipe - against
+  // preview-copy's own rule that a selection is rounded out to a block and never
+  // to "something the document does not say". Measured in the running app.
+  thead: (props) => <thead>{kids(props)}</thead>,
+  tbody: (props) => <tbody>{kids(props)}</tbody>,
+  tr: (props) => <tr>{kids(props)}</tr>,
   hr: () => <hr />,
   // The id is rehype-slug's, and a fragment link in the same document looks for it.
   h1: (props) => <h1 id={props.id} {...from(props)}>{kids(props)}</h1>,
@@ -130,8 +135,8 @@ const plain: Renderers = {
   h6: (props) => <h6 id={props.id} {...from(props)}>{kids(props)}</h6>,
   // The alignment a table declared is the reader's, so the inline style stays
   // while the padding and type scale the library brings do not.
-  th: (props) => <th style={props.style} {...from(props)}>{kids(props)}</th>,
-  td: (props) => <td style={props.style} {...from(props)}>{kids(props)}</td>,
+  th: (props) => <th style={props.style}>{kids(props)}</th>,
+  td: (props) => <td style={props.style}>{kids(props)}</td>,
   a: (props) => <a href={props.href} title={props.title}>{kids(props)}</a>,
   img: (props) => <img src={props.src} alt={props.alt ?? ""} title={props.title} />,
   // The library draws a fenced block as a panel with a header bar naming the
