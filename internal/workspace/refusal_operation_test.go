@@ -214,3 +214,67 @@ func TestSavingIntoAnUnreachableWorkspaceDoesNotSayCreated(t *testing.T) {
 		t.Fatalf("does not name the document: %q", err.Error())
 	}
 }
+
+// The door that fix missed. Every operation resolves its path through
+// resolveWithinRoot, which walks the components rejecting symbolic links, and a
+// folder that is readable but not searchable - mode 444 - lets that walk list the
+// folder and then fail os.Lstat on the document inside it. That failure was
+// reported with the create wording, so clicking a document to read it said
+// "\"inside.md\" cannot be created here" and a rename said the same. Measured in
+// the running app and pinned here for each operation that goes through the walk.
+//
+// The walk cannot name the operation - every one of them uses it - so it says
+// what is true of all of them: the path could not be examined, and permissions
+// are why.
+func TestOperationsThroughAnUnsearchableFolderDoNotSayCreated(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root searches every folder, so the walk never fails")
+	}
+	root := resolvedTempDir(t)
+	sub := filepath.Join(root, "nosearch")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	inside := filepath.Join(sub, "inside.md")
+	if err := os.WriteFile(inside, []byte("# inside\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(sub, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(sub, 0o755) })
+
+	attempts := map[string]func() error{
+		"read": func() error { _, err := service.Read(inside); return err },
+		"rename": func() error {
+			_, err := service.Rename(inside, "other.md", "")
+			return err
+		},
+		"trash": func() error { _, err := service.Trash(inside, "some-identity"); return err },
+	}
+	for name, attempt := range attempts {
+		t.Run(name, func(t *testing.T) {
+			err := attempt()
+			if err == nil {
+				t.Fatal("the operation should have been refused")
+			}
+			message := err.Error()
+			if strings.Contains(message, "created") {
+				t.Fatalf("a %s reported as a creation: %s", name, message)
+			}
+			if !strings.Contains(message, `"inside.md"`) {
+				t.Fatalf("does not name the document: %s", message)
+			}
+			if !strings.Contains(message, "permissions") {
+				t.Fatalf("does not say permissions are why: %s", message)
+			}
+			if strings.Contains(message, root) {
+				t.Fatalf("puts the reader's folders on screen: %s", message)
+			}
+		})
+	}
+}

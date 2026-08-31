@@ -26,6 +26,18 @@ func entryRefusal(err error, rawName string) error {
 	return refusal(err, rawName, missingFromWorkspace, "cannot be created here")
 }
 
+// The path walk every operation goes through cannot name the operation, because
+// all of them use it. Read, rename, move, trash, colour and icon all resolve
+// through rejectSymlinkComponents, and when its os.Lstat is refused the walk was
+// reporting entryRefusal's create wording: clicking a document inside a folder
+// that is readable but not searchable - mode 444 - to read it said "cannot be
+// created here". So this says what is true whatever asked: the path could not be
+// examined, and permissions are why. refusal_operation_test.go holds the earlier
+// half of this, where each operation that can name itself does.
+func unexaminableRefusal(err error, rawName string) error {
+	return refusal(err, rawName, missingFromWorkspace, "cannot be reached with the current permissions")
+}
+
 func openRefusal(err error, rawName string) error {
 	return refusal(err, rawName, missingFromWorkspace, "cannot be read")
 }

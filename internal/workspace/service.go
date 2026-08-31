@@ -232,7 +232,7 @@ func rejectSymlinkComponents(root, relative string) error {
 			if errors.Is(err, os.ErrNotExist) {
 				return parentMissingRefusal(part)
 			}
-			return entryRefusal(err, part)
+			return unexaminableRefusal(err, part)
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
 			return errors.New("symbolic links are not supported")
