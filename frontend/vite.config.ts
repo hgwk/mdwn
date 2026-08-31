@@ -8,6 +8,11 @@ export default defineConfig({
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
   },
+  test: {
+    /* One file, for what jsdom is missing rather than for anything the app needs.
+       See src/test-setup.ts. */
+    setupFiles: ["./src/test-setup.ts"],
+  },
   build: {
     /* The default warns at 500 kB, which is a download budget, and nothing here
        is downloaded - the bundle is read off disk beside the binary. So that
