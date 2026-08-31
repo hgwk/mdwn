@@ -55,4 +55,29 @@ describe("a formatted view the renderer cannot draw", () => {
     })
     expect(screen.queryByText(/could not be opened/i)).toBeNull()
   })
+
+  /** The first drawing is not the only one. A document whose content changes
+      under an open preview - taking the version on disk after a conflict does
+      exactly that - is redrawn into the same root, so the boundary has to be
+      standing for that too and not only for the mount. */
+  it("says so when a redraw is the one it cannot manage", async () => {
+    const view = render(
+      <MarkdownEditor documentSession={1} content={deeplyNested(50)} mode="formatted" onChange={() => {}} />,
+    )
+    await waitFor(() => {
+      const pane = view.container.querySelector(".mdwn-preview-pane")
+      if (!pane?.textContent?.includes("text")) throw new Error("not drawn yet")
+    })
+
+    view.rerender(
+      <MarkdownEditor documentSession={1} content={deeplyNested(40000)} mode="formatted" onChange={() => {}} />,
+    )
+
+    let said = ""
+    await waitFor(() => {
+      said = document.body.textContent ?? ""
+      expect(said).toContain("could not be opened")
+    }, { timeout: 5000 })
+    expect(said).toContain("switch to the source view")
+  })
 })
