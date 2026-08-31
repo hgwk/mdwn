@@ -106,4 +106,19 @@ func TestShippedManifestIsWellFormed(t *testing.T) {
 	if len(definitions) == 0 {
 		t.Fatal("no shortcuts")
 	}
+	// The settings panel tells the reader "Every shortcut it answers is on the
+	// menu bar, beside the command it runs", and menu.go opens by saying the
+	// same. Nothing held the manifest to it. Checked here rather than in the
+	// loader because it is a promise about what this app ships, not about the
+	// shape a manifest must have - and putting it in the loader would make every
+	// fixture above carry three fields it does not care about.
+	//
+	// The comment in hooks/use-app-commands.ts had already drifted the other
+	// way, still saying toggle sidebar and toggle source have no menu item long
+	// after both were given one under View.
+	for _, definition := range definitions {
+		if definition.NativeMenu == "" {
+			t.Errorf("shortcut %q is on no menu, so the settings panel's promise is false", definition.Command)
+		}
+	}
 }

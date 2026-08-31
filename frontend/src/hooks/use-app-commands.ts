@@ -22,14 +22,20 @@ export interface AppCommandHandlers {
 /**
  * The window's commands, from the native menu and from the keyboard.
  *
- * Six chords in lib/shortcuts.json are also accelerators on the native menu
+ * Every chord in lib/shortcuts.json is also an accelerator on the native menu
  * (menu.go), which reaches this through the mdwn:command event. That is not a
  * double-fire: NSApplication offers a key-down to the main menu first, and only
  * forwards it down the responder chain when no item claims it, so the webview
- * never sees Cmd+S while the menu owns it. Toggle sidebar and toggle source have
- * no menu item, which is why they arrive only through the key listener.
+ * never sees Cmd+S while the menu owns it.
  *
- * So those six are the path used when no menu owns the key - another platform,
+ * This said six of them, and that toggle sidebar and toggle source had no menu
+ * item so arrived only through the listener below. Both have been under View for
+ * a while. A stale comment here is worse than none: it is the reasoning someone
+ * uses to decide whether the listener is dead code, and it pointed at two
+ * commands that would have seemed to depend on it. The manifest test now holds
+ * the app to having a menu item for every one of them.
+ *
+ * So the listener is the path used when no menu owns the key - another platform,
  * or a menu that failed to build. Kept for that reason rather than deleted,
  * because neither the fallback nor its removal can be observed from the running
  * app: the native window takes no scripted keys without accessibility
