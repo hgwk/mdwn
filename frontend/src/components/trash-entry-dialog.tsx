@@ -6,6 +6,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { shortenName } from "@/lib/display-name"
 import type { TrashTarget, WorkspaceEntry } from "@/types"
 import { displayErrorMessage } from "@/lib/go-error-message"
+import { countDocuments } from "@/lib/count-documents"
 
 interface TrashEntryDialogProps {
   target: TrashTarget | null
@@ -13,10 +14,6 @@ interface TrashEntryDialogProps {
   onTrash: (path: string, identity: string) => Promise<void>
   displayName: string
   recoverable: boolean
-}
-
-function countDocuments(entries: WorkspaceEntry[]): number {
-  return entries.reduce((total, entry) => total + (entry.isDir ? countDocuments(entry.children ?? []) : 1), 0)
 }
 
 /** Trashing a folder is the least reversible thing MDWN does, and the prompt

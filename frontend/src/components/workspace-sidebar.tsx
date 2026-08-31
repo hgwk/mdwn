@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { PaneResizeHandle } from "@/components/pane-resize-handle"
 import { sidebarWidthRange } from "@/hooks/use-sidebar-width"
 import type { ThemeMode } from "@/lib/theme"
+import { countDocuments } from "@/lib/count-documents"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
 
 interface WorkspaceSidebarProps {
@@ -35,10 +36,6 @@ interface WorkspaceSidebarProps {
   trashDisplayName: string
   onResizeStart: (event: React.PointerEvent) => void
   onResizeBy: (delta: number) => void
-}
-
-function countDocuments(entries: WorkspaceEntry[]): number {
-  return entries.reduce((total, entry) => total + (entry.isDir ? countDocuments(entry.children ?? []) : 1), 0)
 }
 
 function indexEntries(entries: WorkspaceEntry[], result = new Map<string, WorkspaceEntry>()) {
