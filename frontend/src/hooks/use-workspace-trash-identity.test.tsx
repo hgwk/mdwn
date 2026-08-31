@@ -91,6 +91,58 @@ describe("Trash entry identity", () => {
     expect(view.result.current.actionError).toMatch(/could not be verified/i)
   })
 
+  /** A name here comes from whoever wrote the document and can run to the 255
+      bytes the filesystem allows, and this is the strip that has been made
+      unbounded once before by a name that was really a path.
+
+      Reachable, which is what made it worth fixing: a folder that is readable but
+      not searchable - mode 444 - lists its documents while their identities
+      cannot be inspected, so the rows appear with no identity at all. Measured in
+      the running app on a 243 character name inside such a folder: asking to trash
+      it put a 291 character message in the strip. Every other name that reaches
+      it is bounded at 48. */
+  it("bounds the name it puts in the strip", async () => {
+    const longName = `${"quarterly-planning-notes-".repeat(10).slice(0, 240)}.md`
+    const unverified = {
+      ...entry, name: longName, path: `/w/${longName}`, identity: undefined,
+    } as WorkspaceEntry
+    const unverifiedWorkspace = { ...workspace, tree: [unverified] }
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(unverifiedWorkspace))
+    bindings.ReopenWorkspace.mockResolvedValue(unverifiedWorkspace)
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openWorkspace() })
+
+    await act(async () => { await view.result.current.inspectTrashTarget(unverified) })
+
+    const message = view.result.current.actionError ?? ""
+    expect(message).toMatch(/could not be verified/i)
+    expect(message.length).toBeLessThan(110)
+    expect(message).toContain("\u2026")
+  })
+
+  /** The other place the name reaches that strip: the snapshot had an identity,
+      and the backend answered with none. Bounding one site and not the other left
+      a guard that only looked complete - breaking the second changed no test. */
+  it("bounds the name when the backend answers with no identity", async () => {
+    const longName = `${"quarterly-planning-notes-".repeat(10).slice(0, 240)}.md`
+    const named = { ...entry, name: longName, path: `/w/${longName}` } as WorkspaceEntry
+    const namedWorkspace = { ...workspace, tree: [named] }
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(namedWorkspace))
+    bindings.ReopenWorkspace.mockResolvedValue(namedWorkspace)
+    bindings.InspectEntry.mockResolvedValue("")
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openWorkspace() })
+
+    let target: unknown
+    await act(async () => { target = await view.result.current.inspectTrashTarget(named) })
+
+    expect(target).toBeNull()
+    expect(bindings.InspectEntry).toHaveBeenCalled()
+    const message = view.result.current.actionError ?? ""
+    expect(message).toMatch(/could not be verified/i)
+    expect(message.length).toBeLessThan(110)
+  })
+
   it("keeps the workspace intact when the captured identity no longer matches", async () => {
     const view = await showWorkspace()
     bindings.TrashEntry.mockRejectedValue(new Error("the item changed before it could be moved to Trash"))

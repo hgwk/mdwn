@@ -15,6 +15,7 @@ import { isPermanentWorkspacePathError, isPickerSelectionCancelled } from "@/lib
 import {
   actionErrorForSaveIssue, type OperationFailure, type ReportOperationFailure,
 } from "@/lib/operation-failure"
+import { shortenName } from "@/lib/display-name"
 import { isSameOrDescendant, pathName, relativePathSegments } from "@/lib/remap-path"
 import { findWorkspaceEntry, patchWorkspaceEntryIdentity, workspaceEntries } from "@/lib/workspace-snapshot"
 import type { TrashTarget, WorkspaceEntry, WorkspaceSnapshot } from "@/types"
@@ -162,7 +163,13 @@ export function useWorkspace() {
     const originalEntry = originalSnapshot ? findWorkspaceEntry(workspaceEntries(originalSnapshot), entry.path) : null
     if (!originalSnapshot || originalEntry !== entry) return null
     try {
-      const capturedIdentity = requireEntryIdentity(entry.identity, `“${entry.name}”`)
+      // Bounded, like every other name that reaches the strip. A name runs to the
+      // 255 bytes the filesystem allows, and an entry can genuinely arrive without
+      // an identity: a folder that is readable but not searchable lists its
+      // documents while their identities cannot be inspected. Measured in the
+      // running app, a 243 character name there put 291 characters in the strip.
+      const subject = `\u201C${shortenName(entry.name)}\u201D`
+      const capturedIdentity = requireEntryIdentity(entry.identity, subject)
       const currentIdentity = await runWorkspaceOperation(
         () => InspectEntry(entry.path, capturedIdentity),
       )
@@ -170,7 +177,7 @@ export function useWorkspace() {
         || workspaceGeneration.current !== workspaceAtStart
         || snapshotRef.current?.path !== originalSnapshot.path
       if (stale) return null
-      const verifiedIdentity = requireEntryIdentity(currentIdentity, `“${entry.name}”`)
+      const verifiedIdentity = requireEntryIdentity(currentIdentity, subject)
       setOperationError(null)
       return { entry, identity: verifiedIdentity }
     } catch (cause) {
