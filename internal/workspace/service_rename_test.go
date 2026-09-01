@@ -3,6 +3,7 @@ package workspace
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -115,5 +116,34 @@ func TestRenameRefusesAFileThatIsNotADocument(t *testing.T) {
 	}
 	if _, err := service.Rename(other, "Release v1.2", ""); err == nil {
 		t.Fatal("expected a non-markdown file to stay refused")
+	}
+}
+
+// A name too long for the volume is the reader's typed name, not the document
+// they were renaming. The rename field has no length limit, so pasting a line
+// of prose into it reaches this.
+func TestRenameNamesTheTooLongNameAndNotTheDocument(t *testing.T) {
+	root := t.TempDir()
+	document := filepath.Join(root, "note.md")
+	if err := os.WriteFile(document, []byte("body"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	requested := strings.Repeat("가", 300)
+	_, err := service.Rename(document, requested, currentIdentity(t, service, document))
+	if err == nil {
+		t.Fatal("expected a name past the volume's limit to be refused")
+	}
+	if strings.Contains(err.Error(), "note.md") {
+		t.Fatalf("refusal blames the document being renamed: %v", err)
+	}
+	if !strings.Contains(err.Error(), "가") {
+		t.Fatalf("refusal does not name what was typed: %v", err)
+	}
+	if len(err.Error()) > 200 {
+		t.Fatalf("refusal is unbounded (%d bytes)", len(err.Error()))
 	}
 }

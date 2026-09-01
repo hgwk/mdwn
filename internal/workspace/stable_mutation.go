@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 var errEntryChangedDuringMutation = errors.New("entry changed during filesystem operation")
@@ -144,6 +145,11 @@ func (s *Service) renameStableEntry(
 			return RenameResult{}, fmt.Errorf("%q already exists", shortName(targetName))
 		case errors.Is(err, os.ErrNotExist):
 			return RenameResult{}, refuse(err, entry.name)
+		case errors.Is(err, syscall.ENAMETOOLONG):
+			// Same reasoning as the taken name above: the volume turned down the
+			// name that was asked for, so that is the name to answer with. The
+			// document being renamed is not what is wrong.
+			return RenameResult{}, refuse(err, targetName)
 		default:
 			return RenameResult{}, refuse(err, entry.name)
 		}
