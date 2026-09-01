@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { SettingsPanel } from "@/components/settings-panel"
+import { SettingsPanel, settingsWidthRange } from "@/components/settings-panel"
 import { toggleVariants } from "@/components/ui/toggle"
 
 const stubPane = { width: 288, beginResize: () => {}, adjust: () => {} }
@@ -219,5 +219,44 @@ describe("the settings panel", () => {
     const panel = screen.getByRole("complementary", { name: "Settings" }).textContent ?? ""
     expect(panel).not.toContain("the next one starts")
     expect(panel).toMatch(/same choice/i)
+  })
+})
+
+/** The panel is drawn narrower than its remembered width when there is not room
+    for both it and the sidebar and the document - see lib/fit-panes. What the
+    separator announces has to be what the panel actually is: the sidebar's own
+    test puts it plainly, "the value a screen reader announces has to be the range
+    the width is really clamped to, so both come from one place", and this one
+    announced the remembered number while being drawn at another. Measured in the
+    running app at 760 wide: the sidebar's separator said 208, which is what it
+    was, and this one said 300, which it was not. */
+describe("the settings separator when there is not room for the whole panel", () => {
+  it("announces the width the panel is drawn at", () => {
+    render(
+      <SettingsPanel
+        focusNonce={1} onClose={() => {}} themeMode="system" onThemeMode={() => {}}
+        comfort="normal" onComfort={() => {}} editorMode="source" onEditorMode={() => {}}
+        pane={{ width: 300, beginResize: () => {}, adjust: () => {} }} drawnWidth={232}
+      />,
+    )
+
+    const separator = screen.getByRole("separator", { name: /settings/i })
+
+    expect(separator.getAttribute("aria-valuenow")).toBe("232")
+  })
+
+  it("still announces the range the reader may set", () => {
+    render(
+      <SettingsPanel
+        focusNonce={1} onClose={() => {}} themeMode="system" onThemeMode={() => {}}
+        comfort="normal" onComfort={() => {}} editorMode="source" onEditorMode={() => {}}
+        pane={{ width: 300, beginResize: () => {}, adjust: () => {} }} drawnWidth={232}
+      />,
+    )
+
+    const separator = screen.getByRole("separator", { name: /settings/i })
+
+    expect(separator.getAttribute("aria-valuemin")).toBe(String(settingsWidthRange.minimum))
+    expect(separator.getAttribute("aria-valuemax")).toBe(String(settingsWidthRange.maximum))
   })
 })

@@ -162,10 +162,16 @@ export function SettingsPanel(props: SettingsPanelProps) {
         </section>
       </div>
 
+      {/* The separator announces what the panel is, not what it is remembered
+          as. The sidebar's announces the width it is drawn at, and this one
+          announced the remembered number while being drawn narrower - measured
+          at 760 wide, 208 against 300. Its sibling test says why: the announced
+          value and the real width come from one place. The range stays what the
+          reader may set. */}
       <PaneResizeHandle
         label="Resize settings"
         edge="end"
-        width={pane.width}
+        width={drawnWidth}
         range={settingsWidthRange}
         onPointerDown={pane.beginResize}
         onResizeBy={pane.adjust}
