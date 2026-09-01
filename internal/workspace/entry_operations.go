@@ -22,9 +22,14 @@ func (s *Service) Rename(path, requestedName, expectedIdentity string) (RenameRe
 		return RenameResult{}, err
 	}
 	if !entry.inspected.isDir {
-		if filepath.Ext(name) == "" {
+		// Only a Markdown suffix counts as an extension, exactly as in Create:
+		// "Release v1.2" is a name with a dot in it, not a file type. Keep the
+		// document's own suffix so a .markdown file does not become .md.
+		if !isMarkdown(name) {
 			name += filepath.Ext(entry.resolved)
 		}
+		// Unreachable while every renameable entry is itself Markdown; kept so a
+		// future entry source cannot quietly write a non-Markdown document name.
 		if !isMarkdown(name) {
 			return RenameResult{}, errors.New("markdown files must use .md or .markdown")
 		}

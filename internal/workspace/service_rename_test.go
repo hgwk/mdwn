@@ -47,3 +47,73 @@ func TestRenameDoesNotOverwrite(t *testing.T) {
 		t.Fatal("expected existing destination to be rejected")
 	}
 }
+
+// A dot in a name is not always a file type. Create already says so - it turns
+// "2026-08-19.notes" into "2026-08-19.notes.md" - and renaming must agree, or a
+// reader can make a name at one door that the other refuses.
+func TestRenameTreatsOnlyAMarkdownSuffixAsAnExtension(t *testing.T) {
+	for _, requested := range []string{"Release v1.2", "2026-08-19.notes", "plain"} {
+		t.Run(requested, func(t *testing.T) {
+			root := t.TempDir()
+			document := filepath.Join(root, "note.md")
+			if err := os.WriteFile(document, []byte("body"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			service := NewService()
+			if _, err := service.Open(root); err != nil {
+				t.Fatal(err)
+			}
+			created, err := service.Create(root, requested)
+			if err != nil {
+				t.Fatalf("create refused %q, so rename has nothing to agree with: %v", requested, err)
+			}
+			renamed, err := service.Rename(document, requested+"-renamed", currentIdentity(t, service, document))
+			if err != nil {
+				t.Fatalf("rename refused %q which create accepted: %v", requested, err)
+			}
+			wantSuffix := ".md"
+			if filepath.Ext(created.Document.Path) != wantSuffix || filepath.Ext(renamed.NewPath) != wantSuffix {
+				t.Fatalf("create gave %q and rename gave %q; both should end in .md", created.Document.Path, renamed.NewPath)
+			}
+		})
+	}
+}
+
+// A document keeps its own suffix, so renaming a .markdown file to a bare name
+// does not quietly convert it to .md.
+func TestRenameKeepsTheDocumentsOwnMarkdownSuffix(t *testing.T) {
+	root := t.TempDir()
+	document := filepath.Join(root, "note.markdown")
+	if err := os.WriteFile(document, []byte("body"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	renamed, err := service.Rename(document, "Release v1.2", currentIdentity(t, service, document))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(renamed.NewPath) != "Release v1.2.markdown" {
+		t.Fatalf("suffix not kept: %q", renamed.NewPath)
+	}
+}
+
+// A file that is not a document cannot be renamed through the workspace at all;
+// it is refused before any naming rule is consulted. (Removing the suffix
+// refusal in Rename does not make this pass, which is how we know.)
+func TestRenameRefusesAFileThatIsNotADocument(t *testing.T) {
+	root := t.TempDir()
+	other := filepath.Join(root, "sheet.csv")
+	if err := os.WriteFile(other, []byte("a,b"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Rename(other, "Release v1.2", ""); err == nil {
+		t.Fatal("expected a non-markdown file to stay refused")
+	}
+}
