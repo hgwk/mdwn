@@ -279,6 +279,13 @@ func sanitizedSaveError(err error, resolved string) error {
 	// bareCause reduces those to a bare errno, so the candidate's path is gone
 	// with the rest of it. Anything else keeps the plain phrase, because an
 	// ordinary error carries its path in its text and there is nothing to strip.
+	// A volume that cannot exchange two files says so as a bare ENOTSUP, which
+	// reads as a passing fault worth retrying and is neither: no save will ever
+	// succeed there. Measured on an HFS+ image - reading worked and every save
+	// came back "operation not supported".
+	if errors.Is(err, ErrVolumeCannotReplace) {
+		return fmt.Errorf("%q cannot be replaced on this disk: %w", name, ErrVolumeCannotReplace)
+	}
 	if cause := filesystemCause(err); cause != nil {
 		return fmt.Errorf("%q cannot be written here: %w", name, cause)
 	}
