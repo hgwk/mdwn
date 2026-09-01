@@ -245,6 +245,31 @@ describe("a quit requested while another prompt is open", () => {
 describe("choosing Save in a prompt for a document that cannot be saved", () => {
   beforeEach(resetBindings)
 
+  /** The same for quitting, which is the one action that takes every unsaved
+      edit with it. Choosing Save there when the save cannot succeed must not
+      quit anyway: the trash equivalent below is tested and this was not.
+
+      I tried to check this in the running app first and could not - emitting
+      mdwn:before-close from the page delivers the event to the Go side as well,
+      which closes the window, so the backend was gone before I pressed anything
+      and it looked like the app had quit on me. */
+  it("does not quit when the save it offered could not be done", async () => {
+    bindings.ReadDocument.mockResolvedValue({ ...document })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openDocument(document.path) })
+    bindings.SaveDocument.mockRejectedValue(new Error('"note.md" is read-only'))
+    await act(async () => { view.result.current.updateDocument(document.path, "work that cannot be written") })
+
+    act(() => { void view.result.current.quitApplication() })
+    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
+    await act(async () => { await view.result.current.resolveUnsavedAction("save") })
+
+    expect(bindings.QuitApplication).not.toHaveBeenCalled()
+    await waitFor(() => expect(view.result.current.actionError).toMatch(/note\.md/))
+    // The work is still here to be rescued.
+    expect(view.result.current.documents[0]?.content).toBe("work that cannot be written")
+  })
+
   it("names the document that blocked the action", async () => {
     bindings.ReadDocument.mockResolvedValue({ ...document })
     bindings.TrashEntry.mockResolvedValue({ workspace, path: document.path, isDir: false, applied: true })
