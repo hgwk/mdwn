@@ -237,6 +237,16 @@ export function App() {
             />
           ) : activeDocument ? (
             <MarkdownEditor
+              /* This key is load-bearing, not a hint to React. It rebuilds the
+                 editor per document, which is the only thing keeping the undo
+                 history from crossing from one document into another: measured
+                 in the app on two documents holding the same text, where the
+                 history would otherwise have survived the switch and a single
+                 undo would have written the previous document's edit into this
+                 one, autosaved. The same-document half of this - text replaced
+                 from disk - is handled by the effect in source-markdown-editor
+                 that clears the history, and that comment records the data loss
+                 that earned it. */
               key={documentSession ?? activeDocument.path}
               documentSession={documentSession}
               onEdit={() => { if (editorMode.mode === "formatted") void toggleEditorMode() }}
