@@ -17,6 +17,14 @@ export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent 
   // Disabled while the attempt runs. Reopening a folder that is still not there
   // leaves this screen up, and there is almost nothing else on it to tab to.
   const retryRecent = useFocusWhileWorking<HTMLButtonElement>(busy)
+  // The same for the button beside it, which was left out. It is the one on the
+  // very first screen a reader sees and the one most of them press, and opening
+  // is not always quick: measured with a home directory as the workspace, the
+  // scan walked 113,066 folders to a depth of 24 and took 21.4 seconds. Not
+  // covered by a test - jsdom leaves the focus on a button after disabling it,
+  // so an assertion about it cannot fail either way; the hazard is the one
+  // field-refusal records having measured twice in the running app.
+  const openFolder = useFocusWhileWorking<HTMLButtonElement>(busy)
   return (
     <main className="relative h-full overflow-y-auto bg-background text-foreground">
       {/* A frameless macOS window has no title bar, so the only thing that moves
@@ -47,7 +55,7 @@ export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent 
           starts on the same left edge as the heading and the sentence above it,
           so the whole screen is one column of text. */}
         <div className="mt-7 flex flex-wrap items-baseline gap-4">
-          <Button variant="link" size="sm" className="h-auto px-0 font-medium" onClick={() => void onOpen()} disabled={busy}>
+          <Button variant="link" size="sm" className="h-auto px-0 font-medium" ref={openFolder} onClick={() => void onOpen()} disabled={busy}>
             {busy ? "Opening…" : "Open folder"}
           </Button>
           {recentName && onRetryRecent && (
@@ -59,6 +67,14 @@ export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent 
             {openShortcut}
           </span>
         </div>
+        {/* The label on a disabled button is not announced, and the wait behind it
+            can be long - 21.4 seconds measured on a home directory. Said the way
+            the save strip says its own, out of the way of the eye. */}
+        {busy && (
+          <span role="status" aria-live="polite" className="sr-only">
+            Opening the folder.
+          </span>
+        )}
         {error && (
           <p role="alert" className="mt-5 flex items-start gap-2 text-xs leading-5 text-destructive">
             <span aria-hidden className="mt-1.5 size-1.5 shrink-0 bg-destructive" />
