@@ -63,3 +63,41 @@ describe("a message from the backend", () => {
     expect(rawErrorMessage(new Error("plain trouble"))).toBe("plain trouble")
   })
 })
+
+describe("bounding the names a backend refusal carries", () => {
+  // Measured from the real backend with a 200-character name. Every one of these
+  // reached the alert strip whole: 234 to 305 characters on one line, while the
+  // backend's own shortName bounds a name at 48 - but only in the sentences it
+  // composes centrally, not these.
+  const long = "n".repeat(200)
+  const measured = [
+    `"${long}.md" is not UTF-8 text, so MDWN cannot work with it without changing the file`,
+    `"${long}-dir" is not what MDWN listed here, so nothing was changed. Open the folder again to refresh the list.`,
+    `"${long}-dir" changed while Trash confirmation was open; nothing was moved`,
+    `"${long}-dir" cannot be moved into itself`,
+  ]
+
+  it.each(measured)("bounds the name in %#", (message) => {
+    const shown = displayErrorMessage(new Error(message))
+    expect(shown).not.toContain("n".repeat(50))
+    expect(shown).toContain("…")
+  })
+
+  it("bounds every name when a sentence carries two of them", () => {
+    const shown = displayErrorMessage(
+      new Error(`"${long}-dir" cannot be moved into "${long}-target", which is inside it`),
+    )
+    expect(shown.match(/…/g)).toHaveLength(2)
+    expect(shown).not.toContain("n".repeat(50))
+  })
+
+  it("leaves a name that already fits alone", () => {
+    const shown = displayErrorMessage(new Error(`"note.md" is no longer in this workspace`))
+    expect(shown).toBe(`"note.md" is no longer in this workspace`)
+  })
+
+  it("still unescapes before measuring, so escapes do not count as glyphs", () => {
+    const shown = displayErrorMessage(new Error(String.raw`"he said \"hi\".md" is no longer in this workspace`))
+    expect(shown).toBe(`"he said "hi".md" is no longer in this workspace`)
+  })
+})

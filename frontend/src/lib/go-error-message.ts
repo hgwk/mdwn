@@ -1,3 +1,5 @@
+import { shortenName } from "@/lib/display-name"
+
 export interface QuotedName { name: string; end: number }
 
 const simpleEscapes: Record<string, string> = {
@@ -58,7 +60,15 @@ export function rawErrorMessage(cause: unknown): string {
 }
 
 /**
- * The same message with the names as the reader wrote them.
+ * The same message with the names as the reader wrote them, each bounded.
+ *
+ * Bounding belongs here rather than at the twenty-odd places the backend writes
+ * a %q: this is the one point every backend message passes through on its way to
+ * a reader, and the requirement - fit one line of an alert strip - is about
+ * showing, not about the error. Measured before this: six refusal paths carried
+ * a 200-character name into the strip whole, 234 to 305 characters on one line.
+ * The backend's own shortName still bounds the sentences it composes centrally,
+ * and shortening an already-short name changes nothing, so the two agree.
  *
  * Measured in the running app on a document called he said "hi".md: trashing it
  * after it had gone from disk said `"he said \"hi\".md" is no longer in this
@@ -75,7 +85,7 @@ export function displayErrorMessage(cause: unknown): string {
     if (message[index] === '"') {
       const quoted = readGoQuotedName(message.slice(index))
       if (quoted) {
-        readable += `"${quoted.name}"`
+        readable += `"${shortenName(quoted.name)}"`
         index += quoted.end
         continue
       }
