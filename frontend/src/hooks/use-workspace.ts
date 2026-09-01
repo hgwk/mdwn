@@ -23,6 +23,9 @@ import { displayErrorMessage } from "@/lib/go-error-message"
 export type { Conflict } from "@/hooks/use-document-sessions"
 export type { UnsavedAction } from "@/hooks/use-unsaved-guard"
 const recentWorkspaceKey = "mdwn.recent-workspace"
+// Written while the remembered folder is being reopened and removed when that
+// settles, so a run that ended in the middle of one leaves it behind.
+const reopeningKey = "mdwn.reopening"
 export function useWorkspace() {
   const [snapshot, setSnapshotState] = useState<WorkspaceSnapshot | null>(null)
   const [activePath, setActivePath] = useState<string | null>(null)
@@ -31,6 +34,13 @@ export function useWorkspace() {
   const [operationRetryBusy, setOperationRetryBusy] = useState(false)
   const operationRetrying = useRef(false)
   const [recentWorkspace, setRecentWorkspace] = useState(() => localStorage.getItem(recentWorkspaceKey))
+  // What the previous run left, read once at mount and before this run writes
+  // any of its own. Read live instead, the effect running a second time - which
+  // React does in development, and a changed dependency does at any time - saw
+  // the mark this run had just written and refused the folder it was in the
+  // middle of opening. Measured in the running app: the message and the scan
+  // both appeared at once.
+  const [abandonedReopen] = useState(() => localStorage.getItem(reopeningKey))
   const [recentRetryReady, setRecentRetryReady] = useState(false)
   const [activationEpoch, setActivationEpoch] = useState(0)
   const snapshotRef = useRef<WorkspaceSnapshot | null>(null)
@@ -123,18 +133,39 @@ export function useWorkspace() {
   // every launch takes.
   useEffect(() => {
     if (!recentWorkspace || snapshotRef.current) return
+    // A mark left from the last run means that run began opening this folder and
+    // never finished. Doing it again would spend the session the same way, and
+    // there is no way out of it from here: measured in the running app with the
+    // filesystem root remembered, the scan runs at 58 to 75 per cent of a core,
+    // every control on the screen is disabled while it does, and a relaunch
+    // starts it over - so the folder can only be changed from outside the app.
+    // Offered rather than opened, once, and the mark is dropped so choosing it
+    // again behaves like any other folder.
+    if (abandonedReopen === recentWorkspace) {
+      localStorage.removeItem(reopeningKey)
+      setRecentRetryReady(true)
+      setOperationError(
+        `\u201C${shortenName(pathName(recentWorkspace))}\u201D did not finish opening last time, `
+        + "so MDWN has not opened it again. Choose it to try once more, or open a different folder.",
+      )
+      return
+    }
     let cancelled = false
     setBusyCount((current) => current + 1)
+    localStorage.setItem(reopeningKey, recentWorkspace)
     runWorkspaceOperation(async () => {
       const next = await ReopenWorkspace(recentWorkspace)
       if (!cancelled && !snapshotRef.current && !sessions.documentsRef.current.length) applySnapshot(next)
     }).catch((cause) => {
       if (!cancelled) handleRecentFailure(cause)
     }).finally(() => {
+      // Only when it settled. A run that ends before this leaves the mark, which
+      // is the whole point of it.
+      localStorage.removeItem(reopeningKey)
       setBusyCount((current) => Math.max(0, current - 1))
     })
     return () => { cancelled = true }
-  }, [applySnapshot, handleRecentFailure, recentWorkspace, runWorkspaceOperation, sessions.documentsRef])
+  }, [abandonedReopen, applySnapshot, handleRecentFailure, recentWorkspace, runWorkspaceOperation, sessions.documentsRef, setOperationError])
   const retryRecentWorkspace = useCallback(async () => {
     if (!recentWorkspace) return
     setBusyCount((current) => current + 1)
