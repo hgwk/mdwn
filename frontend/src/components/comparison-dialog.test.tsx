@@ -60,3 +60,34 @@ describe("choosing what to compare with", () => {
     expect((screen.getByRole("button", { name: "Compare" }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
+
+describe("a long label in the description", () => {
+  // Measured in the app on a 198-character document name: the tab, the sidebar
+  // row and the footer all truncated it, and this description was the only
+  // surface that spelled it out, wrapping to four lines and driving the dialog's
+  // height from a filename. save-alert does the same job with shortenPath.
+  const long = "long-title-".repeat(18)
+
+  it("shortens the name it puts in the sentence", () => {
+    show({ activeLabel: long })
+
+    const description = screen.getByText(/Choose the document to put beside/)
+    expect(description.textContent).toContain("…")
+    expect(description.textContent!.length).toBeLessThan(120)
+  })
+
+  it("keeps the end of a label, which is the part that identifies it", () => {
+    show({ activeLabel: "deep/folder/chain/".repeat(6) + "report" })
+
+    const description = screen.getByText(/Choose the document to put beside/)
+    expect(description.textContent).toContain("report")
+  })
+
+  it("leaves a label that already fits exactly as it is", () => {
+    show({ activeLabel: "notes/beta" })
+
+    const description = screen.getByText(/Choose the document to put beside/)
+    expect(description.textContent).toContain("“notes/beta”")
+    expect(description.textContent).not.toContain("…")
+  })
+})

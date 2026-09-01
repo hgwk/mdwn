@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from "react"
 
+import { shortenPath } from "@/lib/display-name"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
@@ -48,7 +49,7 @@ export function ComparisonDialog(
             <DialogTitle>Compare Documents</DialogTitle>
             <DialogDescription>
               {candidates.length
-                ? `Choose the document to put beside “${activeLabel}”.`
+                ? `Choose the document to put beside “${shortenPath(activeLabel)}”.`
                 : "Open a second document to compare this one with."}
             </DialogDescription>
           </DialogHeader>
