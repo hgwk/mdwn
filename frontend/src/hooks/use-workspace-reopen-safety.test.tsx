@@ -111,4 +111,49 @@ describe("a remembered folder that did not finish opening last time", () => {
     await act(async () => { release(workspace); await Promise.resolve() })
     await waitFor(() => expect(view.result.current.snapshot?.path).toBe("/w"))
   })
+
+  /** The offer this makes is a retry, and a retry can hang exactly as the
+      automatic attempt did - it is the same folder and the same scan. Marked only
+      on the automatic path, a hung retry left nothing behind, so the launch after
+      it opened the folder again and hung again: the protection alternated instead
+      of holding. */
+  it("marks the folder while a retry is running too", async () => {
+    remember("/w")
+    localStorage.setItem("mdwn.reopening", "/w")
+    let release!: (value: unknown) => void
+    bindings.ReopenWorkspace.mockReturnValue(new Promise((resolve) => { release = resolve }))
+    const view = renderHook(() => useWorkspace())
+    await waitFor(() => expect(view.result.current.recentWorkspaceName).toBe("w"))
+    expect(marker()).toBeNull()
+
+    act(() => { void view.result.current.retryRecentWorkspace() })
+
+    await waitFor(() => expect(marker()).toBe("/w"))
+    await act(async () => { release(workspace); await Promise.resolve() })
+  })
+
+  it("clears the mark once a retry settles", async () => {
+    remember("/w")
+    localStorage.setItem("mdwn.reopening", "/w")
+    bindings.ReopenWorkspace.mockResolvedValue(workspace)
+    const view = renderHook(() => useWorkspace())
+    await waitFor(() => expect(view.result.current.recentWorkspaceName).toBe("w"))
+
+    await act(async () => { await view.result.current.retryRecentWorkspace() })
+
+    expect(view.result.current.snapshot?.path).toBe("/w")
+    await waitFor(() => expect(marker()).toBeNull())
+  })
+
+  it("clears the mark when a retry fails rather than hangs", async () => {
+    remember("/w")
+    localStorage.setItem("mdwn.reopening", "/w")
+    bindings.ReopenWorkspace.mockRejectedValue(new Error('workspace folder is unavailable: "w"'))
+    const view = renderHook(() => useWorkspace())
+    await waitFor(() => expect(view.result.current.recentWorkspaceName).toBe("w"))
+
+    await act(async () => { await view.result.current.retryRecentWorkspace() })
+
+    await waitFor(() => expect(marker()).toBeNull())
+  })
 })

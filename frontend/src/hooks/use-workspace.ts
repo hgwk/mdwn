@@ -174,12 +174,18 @@ export function useWorkspace() {
     // focus went with the old node - and the offer blinked out and in for no
     // reason. The button is already disabled while busy, which is what stops a
     // second press.
+    // Marked like the automatic attempt, because it is the same folder and the
+    // same scan: a retry can hang exactly as that did. Marked only there, a hung
+    // retry left nothing behind and the launch after it opened the folder again
+    // and hung again - the protection alternated instead of holding.
+    localStorage.setItem(reopeningKey, recentWorkspace)
     try {
       const next = await runWorkspaceOperation(() => ReopenWorkspace(recentWorkspace))
       applySnapshot(next)
     } catch (cause) {
       handleRecentFailure(cause)
     } finally {
+      localStorage.removeItem(reopeningKey)
       setBusyCount((current) => Math.max(0, current - 1))
     }
   }, [applySnapshot, handleRecentFailure, recentWorkspace, runWorkspaceOperation])
