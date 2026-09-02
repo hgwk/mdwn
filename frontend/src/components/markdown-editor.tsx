@@ -36,8 +36,11 @@ interface MarkdownEditorProps {
 }
 
 // The measured 2.8MB fixture held WebKit's main thread for several seconds.
-// Keep a conservative ceiling below that known failure point: source mode has
-// no parsing cost and remains available for every file size.
+// Keep a conservative ceiling below that known failure point. Source mode is
+// the fallback every message here points at, and it is far cheaper - but not
+// free: CodeMirror parses Markdown to highlight it, and a 40 KB document of
+// 20,000 nested emphasis markers overflowed its stack, which is why the pane
+// has an error boundary of its own.
 export const MAX_FORMATTED_PREVIEW_BYTES = 512 * 1024
 const formattedPreviewLimitLabel = `${MAX_FORMATTED_PREVIEW_BYTES / 1024} KB`
 
