@@ -95,6 +95,12 @@ describe("the settings panel", () => {
 
     expect(screen.getByText(/Symbolic links are neither shown nor followed/)).toBeTruthy()
     expect(screen.getByText(/larger than 64 MB/)).toBeTruthy()
+    // The section says it is here so a reader is told "rather than only when a
+    // reader runs into it", and the refusal threshold on its own reads as though
+    // anything under it is comfortable. Measured in the app with a probe that
+    // survives a frozen main thread: 2 MiB blocks 284ms while typing, 8 MiB
+    // 1.1s, 20 MiB 3.1s, and 59.5 MiB - inside the documented limit - 8.2s.
+    expect(screen.getByText(/pauses for about three seconds/)).toBeTruthy()
   })
 
   it("names itself as a region of the window", () => {

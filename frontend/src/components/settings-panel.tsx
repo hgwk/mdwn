@@ -158,7 +158,11 @@ export function SettingsPanel(props: SettingsPanelProps) {
           <h3 className="text-xs font-medium">What MDWN leaves alone</h3>
           <ul className="grid gap-1 text-[11px] leading-5 text-muted-foreground">
             <li>Symbolic links are neither shown nor followed. The footer counts the ones it passed over.</li>
-            <li>A document larger than 64 MB is not opened, and the formatted view stops at 512 KB.</li>
+            <li>
+              A document larger than 64 MB is not opened, and the formatted view stops at 512 KB.
+              Below that limit size still costs: a twenty megabyte document pauses for about three
+              seconds at a time while it is edited.
+            </li>
             <li>Files that are not UTF-8 text are refused rather than rewritten.</li>
           </ul>
         </section>
