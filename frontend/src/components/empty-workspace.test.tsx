@@ -37,3 +37,39 @@ describe("EmptyWorkspace", () => {
     expect(onRetryRecent).toHaveBeenCalledOnce()
   })
 })
+
+/** Seen on the running app's first screen with a remembered folder that had gone
+    away: the buttons and the shortcut hint sit in one row, and the hint is the
+    last child, so a Retry button appearing between them left "⌘O" reading as
+    Retry's shortcut. It is not - ⌘O is open-folder, which opens the picker
+    rather than retrying the folder that failed - and nothing but position said
+    which control it belonged to. */
+describe("the shortcut hint on the first screen", () => {
+  const shown = (extra: Partial<Parameters<typeof EmptyWorkspace>[0]> = {}) =>
+    render(<EmptyWorkspace busy={false} error={null} onOpen={async () => {}} {...extra} />)
+
+  const hint = (view: ReturnType<typeof render>) =>
+    [...view.container.querySelectorAll("span")].find((s) => /⌘O|Ctrl\+O/.test(s.textContent ?? ""))!
+
+  it("stays beside Open folder when a retry sits in the same row", () => {
+    const view = shown({ recentName: "notes", onRetryRecent: async () => {} })
+
+    const open = [...view.container.querySelectorAll("button")].find((b) => /Open folder/.test(b.textContent ?? ""))!
+    expect(hint(view).previousElementSibling).toBe(open)
+  })
+
+  it("says which control it belongs to rather than leaving it to position", () => {
+    const view = shown({ recentName: "notes", onRetryRecent: async () => {} })
+
+    const open = [...view.container.querySelectorAll("button")].find((b) => /Open folder/.test(b.textContent ?? ""))!
+    expect(open.getAttribute("aria-describedby")).toBe(hint(view).id)
+    expect(hint(view).id).toBeTruthy()
+  })
+
+  it("is still beside Open folder when there is nothing to retry", () => {
+    const view = shown()
+
+    const open = [...view.container.querySelectorAll("button")].find((b) => /Open folder/.test(b.textContent ?? ""))!
+    expect(hint(view).previousElementSibling).toBe(open)
+  })
+})

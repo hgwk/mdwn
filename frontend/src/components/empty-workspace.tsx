@@ -1,3 +1,5 @@
+import { useId } from "react"
+
 import { Button } from "@/components/ui/button"
 import { useFocusWhileWorking } from "@/lib/field-refusal"
 import { Wordmark } from "@/components/wordmark"
@@ -14,6 +16,7 @@ interface EmptyWorkspaceProps {
 const openShortcut = isMac ? "⌘O" : "Ctrl+O"
 
 export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent }: EmptyWorkspaceProps) {
+  const openShortcutId = useId()
   // Disabled while the attempt runs. Reopening a folder that is still not there
   // leaves this screen up, and there is almost nothing else on it to tab to.
   const retryRecent = useFocusWhileWorking<HTMLButtonElement>(busy)
@@ -55,17 +58,22 @@ export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent 
           starts on the same left edge as the heading and the sentence above it,
           so the whole screen is one column of text. */}
         <div className="mt-7 flex flex-wrap items-baseline gap-4">
-          <Button variant="link" size="sm" className="h-auto px-0 font-medium" ref={openFolder} onClick={() => void onOpen()} disabled={busy}>
+          <Button variant="link" size="sm" className="h-auto px-0 font-medium" ref={openFolder} onClick={() => void onOpen()} disabled={busy} aria-describedby={openShortcutId}>
             {busy ? "Opening…" : "Open folder"}
           </Button>
+          {/* Beside the control it belongs to, and named by it rather than only
+              placed next to it. The hint used to be this row's last child, so
+              the Retry button appearing between the two left "⌘O" reading as
+              Retry's shortcut - and ⌘O opens the picker rather than retrying the
+              folder that just failed. */}
+          <span id={openShortcutId} className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+            {openShortcut}
+          </span>
           {recentName && onRetryRecent && (
             <Button variant="link" size="sm" className="h-auto min-w-0 max-w-full px-0 text-muted-foreground" ref={retryRecent} onClick={() => void onRetryRecent()} disabled={busy}>
               <span className="truncate">Retry {recentName}</span>
             </Button>
           )}
-          <span className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
-            {openShortcut}
-          </span>
         </div>
         {/* The label on a disabled button is not announced, and the wait behind it
             can be long - 21.4 seconds measured on a home directory. Said the way
