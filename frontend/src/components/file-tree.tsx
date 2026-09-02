@@ -281,7 +281,14 @@ function FileRow({ entry, active, favorite, tabbable, depth, sidebarWidth, ...ac
   const row = useFocusRowAfterRenaming(renaming)
   return (
     <EntryContextMenu entry={entry} favorite={favorite} {...actions}>
-      <div ref={row} style={nestingGuides(depth, sidebarWidth)} className={cn(rowBase, active && "bg-sidebar-accent")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)}>
+      {/* A document is not a container, so it declines - and has to say so
+          rather than say nothing. With no handlers here a drop aimed at this row
+          reached the tree's own, and the workspace root took it: measured in the
+          app, a document dropped onto another one three folders down arrived at
+          the top level, silently. Not preventing default on dragover is what
+          declines the offer; stopping the event is what keeps the root out of a
+          gesture pointed somewhere else. */}
+      <div ref={row} style={nestingGuides(depth, sidebarWidth)} className={cn(rowBase, active && "bg-sidebar-accent")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragEnd={endDrag} onDragOver={(event) => { if (carriesARow(event)) event.stopPropagation() }} onDrop={(event) => { if (carriesARow(event)) event.stopPropagation() }}>
         {(active || entry.label > 0) && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: entry.label > 0 ? color : "var(--spine)" }} />}
         {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbable ? 0 : -1} onKeyDown={(event) => onFileKeyDown(event, !active)} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: nameOffset(depth, sidebarWidth) }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
           <span className="truncate" title={entry.name}>{entry.name.replace(/\.(md|markdown)$/i, "")}</span>

@@ -147,3 +147,75 @@ it("forgets what was dragged once the drag is over", () => {
   fireEvent.dragOver(parent, { dataTransfer: payload })
   expect(parent.className.includes("ring-spine")).toBe(true)
 })
+
+/** A document is not a container, and until now it did not say so: it had no
+    drop handling at all, so a drop aimed at a document row bubbled to the tree's
+    own handler and the workspace root took it. Measured in the running app -
+    outer/dragged-doc.md dropped onto a document three levels down inside
+    outer/inner/ arrived at ./dragged-doc.md, silently, with no alert. The reader
+    pointed at one place and the file went somewhere else. Folders decline what
+    they cannot hold; documents decline everything. */
+const nested = [
+  {
+    name: "parent", path: "/w/parent", isDir: true, label: 0, identity: "p",
+    children: [{ name: "inside.md", path: "/w/parent/inside.md", isDir: false, label: 0, identity: "i" }],
+  },
+  { name: "note.md", path: "/w/note.md", isDir: false, label: 0, identity: "n" },
+] as unknown as WorkspaceEntry[]
+
+function showWithRoot(onMove: (from: string, to: string, a: string, b: string) => Promise<void>) {
+  return render(
+    <FileTree
+      entries={nested} activePath={null} favoritePaths={new Set()}
+      onOpen={async () => {}} onToggleFavorite={() => {}} onRename={() => {}}
+      onRenameTo={async () => {}} onTrash={() => {}} onMoveRequest={() => {}}
+      onMove={onMove} onSetLabel={() => {}} onSetIcon={async () => {}}
+      onResetIcon={() => {}} trashSupported trashDisplayName="Trash"
+      ariaLabel="Workspace documents" rootDropPath="/w" rootDropIdentity="w"
+    />,
+  )
+}
+
+const expandParent = () => fireEvent.click(screen.getByRole("treeitem", { name: /parent/ }))
+
+const draggedNote = {
+  types: ours,
+  getData: (type: string) => (type === "application/x-mdwn-path" ? "/w/note.md" : "n"),
+}
+
+it("does not let the workspace root take a drop aimed at a document", () => {
+  const onMove = vi.fn(async () => {})
+  showWithRoot(onMove)
+  expandParent()
+  const target = rowFor(/inside/)
+
+  dragFrom(rowFor(/note/))
+  fireEvent.dragOver(target, { dataTransfer: draggedNote })
+  fireEvent.drop(target, { dataTransfer: draggedNote })
+
+  expect(onMove).not.toHaveBeenCalled()
+})
+
+it("does not offer a document as somewhere to drop", () => {
+  showWithRoot(vi.fn(async () => {}))
+  expandParent()
+  const target = rowFor(/inside/)
+
+  dragFrom(rowFor(/note/))
+  const offered = fireEvent.dragOver(target, { dataTransfer: draggedNote })
+
+  expect(offered).toBe(true)
+  expect(lit(target)).toBe(false)
+})
+
+it("still lets the workspace root take a drop aimed at the tree itself", () => {
+  const onMove = vi.fn(async () => {})
+  showWithRoot(onMove)
+
+  dragFrom(rowFor(/note/))
+  const tree = screen.getByRole("tree")
+  fireEvent.dragOver(tree, { dataTransfer: draggedNote })
+  fireEvent.drop(tree, { dataTransfer: draggedNote })
+
+  expect(onMove).toHaveBeenCalledWith("/w/note.md", "/w", "n", "w")
+})
