@@ -134,6 +134,11 @@ describe("SaveAlert message contracts", () => {
     )
 
     expect(screen.getByText(/document or its folder is read-only/i)).toBeTruthy()
+    // Every other retryable kind tells the reader to act and then retry -
+    // reconnect, recreate, put back, close it there. This one covers a file
+    // flagged read-only and a folder whose permissions refused the write, and
+    // both need something changed outside MDWN first, so it says so too.
+    expect(screen.getByText(/then retry/i)).toBeTruthy()
     expect(screen.getByText(/was not duplicated/i)).toBeTruthy()
   })
 

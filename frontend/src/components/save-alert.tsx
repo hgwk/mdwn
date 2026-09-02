@@ -60,7 +60,7 @@ function IssueText({ issue, label }: { issue: DocumentSaveIssue; label: string }
     case "workspace-replaced":
       return <>“{label}” cannot be saved because {location ? <>workspace folder {location}</> : "the workspace folder"} was replaced. Your edit is still held in MDWN. Put the original workspace folder back, then retry.</>
     case "read-only":
-      return <>“{label}” cannot be saved: the document or its folder is read-only.</>
+      return <>“{label}” cannot be saved: the document or its folder is read-only. Your edit is still held in MDWN. Allow writing, then retry.</>
     case "locked":
       return <>“{label}” cannot be saved because it is open in another program. Close it there, then retry.</>
     default:
