@@ -42,3 +42,29 @@ export function fitPanes({ room, sidebar, settings }: { room: number; sidebar: n
     : 0
   return { sidebar: fittedSidebar, settings: fittedSettings }
 }
+
+/** The widest each pane can be drawn right now, for the separators to announce.
+ *
+ *  A separator says aria-valuemin and aria-valuemax, and a reader pressing End
+ *  asks for the maximum. Announcing the pane's own range promises a width the
+ *  room may not allow: measured in the running app at 760x520 with both panes
+ *  open, the sidebar sat at 208 of an announced 196-420 and End left it there,
+ *  with nothing to say why. So the range announced is the range the drag can
+ *  reach, which is what the handle beside it already claims to be doing.
+ *
+ *  Measured against the fitted widths rather than the remembered ones, so it
+ *  answers the question the reader is about to ask: drag this now, where does it
+ *  stop. Never below the pane's own minimum, because a window too narrow for
+ *  both panes is already holding them there. */
+export function fittedPaneMaximums(
+  { room, sidebar, settings }: { room: number; sidebar: number; settings: number },
+): PaneFit {
+  const fitted = fitPanes({ room, sidebar, settings })
+  const spare = room - documentFloor
+  const reach = (free: number, range: { minimum: number; maximum: number }) =>
+    Math.max(range.minimum, Math.min(range.maximum, free))
+  return {
+    sidebar: reach(spare - fitted.settings, sidebarWidthRange),
+    settings: reach(spare - fitted.sidebar, settingsWidthRange),
+  }
+}

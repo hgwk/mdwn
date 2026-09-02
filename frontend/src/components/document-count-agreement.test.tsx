@@ -45,7 +45,7 @@ describe("how many documents a folder holds", () => {
     const snapshot = { name: "w", path: "/w", tree: [notes], identity: "workspace-id" } as WorkspaceSnapshot
     const sidebar = render(
       <WorkspaceSidebar
-        snapshot={snapshot} activePath={null} themeMode="system" favoritePaths={new Set<string>()} width={256}
+        snapshot={snapshot} activePath={null} themeMode="system" favoritePaths={new Set<string>()} width={256} widthMaximum={420}
         onOpenDocument={async () => {}} onCycleTheme={() => {}} onToggleFavorite={() => {}} onRename={() => {}}
         onRenameTo={async () => {}} onTrash={() => {}} onMoveRequest={() => {}} onMove={async () => {}}
         onSetLabel={() => {}} onSetIcon={async () => {}} onResetIcon={() => {}} onNewDocument={() => {}}

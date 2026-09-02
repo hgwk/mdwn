@@ -19,6 +19,7 @@ function show(overrides: Partial<Parameters<typeof SettingsPanel>[0]> = {}) {
     onEditorMode: () => {},
     pane: stubPane,
     drawnWidth: 288,
+    widthMaximum: 420,
     ...overrides,
   }
   return render(<SettingsPanel {...props} />)
@@ -161,7 +162,7 @@ describe("the settings panel", () => {
       themeMode="system" onThemeMode={() => {}}
       comfort="normal" onComfort={() => {}}
       editorMode="source" onEditorMode={() => {}}
-      pane={stubPane} drawnWidth={288}
+      pane={stubPane} drawnWidth={288} widthMaximum={420}
     />)
 
     expect(document.activeElement).toBe(panel)
@@ -236,7 +237,7 @@ describe("the settings separator when there is not room for the whole panel", ()
       <SettingsPanel
         focusNonce={1} onClose={() => {}} themeMode="system" onThemeMode={() => {}}
         comfort="normal" onComfort={() => {}} editorMode="source" onEditorMode={() => {}}
-        pane={{ width: 300, beginResize: () => {}, adjust: () => {} }} drawnWidth={232}
+        pane={{ width: 300, beginResize: () => {}, adjust: () => {} }} drawnWidth={232} widthMaximum={420}
       />,
     )
 
@@ -250,7 +251,7 @@ describe("the settings separator when there is not room for the whole panel", ()
       <SettingsPanel
         focusNonce={1} onClose={() => {}} themeMode="system" onThemeMode={() => {}}
         comfort="normal" onComfort={() => {}} editorMode="source" onEditorMode={() => {}}
-        pane={{ width: 300, beginResize: () => {}, adjust: () => {} }} drawnWidth={232}
+        pane={{ width: 300, beginResize: () => {}, adjust: () => {} }} drawnWidth={232} widthMaximum={420}
       />,
     )
 

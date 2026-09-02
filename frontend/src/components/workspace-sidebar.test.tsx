@@ -54,6 +54,7 @@ function show(handlers: Partial<Parameters<typeof WorkspaceSidebar>[0]> = {}) {
     trashDisplayName: "Trash",
     onResizeStart: () => {},
     onResizeBy: () => {},
+    widthMaximum: 420,
     ...handlers,
   }
   return render(<WorkspaceSidebar {...props} />)

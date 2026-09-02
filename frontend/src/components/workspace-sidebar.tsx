@@ -13,6 +13,9 @@ import { countDocuments } from "@/lib/count-documents"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
 
 interface WorkspaceSidebarProps {
+  /** The widest the sidebar can be drawn right now, which the room decides.
+      Announced as the separator's maximum so End lands where it is promised. */
+  widthMaximum: number
   snapshot: WorkspaceSnapshot
   activePath: string | null
   themeMode: ThemeMode
@@ -52,6 +55,7 @@ export function WorkspaceSidebar({
   themeMode,
   favoritePaths,
   width,
+  widthMaximum,
   onOpenDocument,
   onCycleTheme,
   onToggleFavorite,
@@ -177,7 +181,7 @@ export function WorkspaceSidebar({
         label="Resize sidebar"
         edge="start"
         width={width}
-        range={sidebarWidthRange}
+        range={{ minimum: sidebarWidthRange.minimum, maximum: widthMaximum }}
         onPointerDown={onResizeStart}
         onResizeBy={onResizeBy}
       />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { documentFloor, fitPanes } from "@/lib/fit-panes"
+import { documentFloor, fitPanes, fittedPaneMaximums } from "@/lib/fit-panes"
 import { sidebarWidthRange } from "@/hooks/use-sidebar-width"
 import { settingsWidthRange } from "@/components/settings-panel"
 
@@ -84,5 +84,40 @@ describe("fitting the panes around the document", () => {
 
     expect(fitted.sidebar).toBe(sidebarWidthRange.minimum)
     expect(fitted.settings).toBe(settingsWidthRange.minimum)
+  })
+})
+
+/** A separator announces aria-valuemin and aria-valuemax, and the handle's own
+    comment says "the range it announces is the range the width is clamped to, so
+    what a screen reader hears and what the drag will do are one thing". It was
+    announcing each pane's own range. Measured in the running app at 760x520 with
+    both panes open: the sidebar sat at 208 of an announced 196-420, and pressing
+    End - which asks for the maximum - left it at 208, because the room is what
+    stops it. The reader is told about a width they cannot reach and given no
+    reason when they do not get it. */
+describe("how wide a pane can actually be drawn", () => {
+  it("announces each pane's own maximum when the room allows it", () => {
+    expect(fittedPaneMaximums({ room: 1280, sidebar: 420, settings: 232 })).toEqual({
+      sidebar: sidebarWidthRange.maximum, settings: settingsWidthRange.maximum,
+    })
+  })
+
+  it("announces what the room leaves in the smallest window MDWN allows", () => {
+    const maximums = fittedPaneMaximums({ room: 760, sidebar: 420, settings: 420 })
+
+    expect(maximums).toEqual({ sidebar: 208, settings: 232 })
+    // The same numbers the panes are drawn at, so End is already there.
+    expect(fitPanes({ room: 760, sidebar: 420, settings: 420 })).toEqual({ sidebar: 208, settings: 232 })
+  })
+
+  it("gives the sidebar the settings panel's room when the panel is closed", () => {
+    expect(fittedPaneMaximums({ room: 760, sidebar: 420, settings: 0 }).sidebar).toBe(sidebarWidthRange.maximum)
+  })
+
+  it("never announces a maximum below the pane's own minimum", () => {
+    const maximums = fittedPaneMaximums({ room: 400, sidebar: 420, settings: 420 })
+
+    expect(maximums.sidebar).toBeGreaterThanOrEqual(sidebarWidthRange.minimum)
+    expect(maximums.settings).toBeGreaterThanOrEqual(settingsWidthRange.minimum)
   })
 })

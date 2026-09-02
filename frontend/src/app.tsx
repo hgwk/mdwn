@@ -24,7 +24,7 @@ import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 import { Wordmark } from "@/components/wordmark"
 import { useTheme } from "@/hooks/use-theme"
 import { useWindowWidth } from "@/hooks/use-window-width"
-import { fitPanes } from "@/lib/fit-panes"
+import { fitPanes, fittedPaneMaximums } from "@/lib/fit-panes"
 import { useFavorites } from "@/hooks/use-favorites"
 import { useAppCommands } from "@/hooks/use-app-commands"
 import { useDocumentComparison } from "@/hooks/use-document-comparison"
@@ -56,9 +56,10 @@ export function App() {
   // Both panes remember a width and neither knows about the other or about
   // the window, which left the document 0 pixels wide at 760x520 with both
   // widened. Drawn to fit; what the reader set is still remembered.
-  const drawn = fitPanes({
-    room, sidebar: sidebarOpen ? sidebar.width : 0, settings: settingsOpen ? settingsPane.width : 0,
-  })
+  const panes = { room, sidebar: sidebarOpen ? sidebar.width : 0, settings: settingsOpen ? settingsPane.width : 0 }
+  const drawn = fitPanes(panes)
+  // What each separator announces as its maximum, so End goes where it says.
+  const reach = fittedPaneMaximums(panes)
   // Asking for settings a second time is asking to be back in the panel.
   const [settingsFocusNonce, setSettingsFocusNonce] = useState(0)
   const {
@@ -199,6 +200,7 @@ export function App() {
             themeMode={mode}
             favoritePaths={favorites.pathSet}
             width={drawn.sidebar}
+            widthMaximum={reach.sidebar}
             onOpenDocument={workspace.openDocument}
             onCycleTheme={cycleTheme}
             onToggleFavorite={favorites.toggle}
@@ -282,6 +284,7 @@ export function App() {
           <SettingsPanel
             pane={settingsPane}
             drawnWidth={drawn.settings}
+            widthMaximum={reach.settings}
             focusNonce={settingsFocusNonce}
             onClose={() => setSettingsOpen(false)}
             themeMode={mode}

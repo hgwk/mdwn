@@ -9,6 +9,8 @@ import type { EditorMode } from "@/hooks/use-editor-mode"
 import type { Comfort, ThemeMode } from "@/lib/theme"
 
 interface SettingsPanelProps {
+  /** The widest the panel can be drawn right now, which the room decides. */
+  widthMaximum: number
   /** Bumped every time the reader asks for settings. The panel takes the focus
       again when it changes, so Cmd-comma on an already open panel brings them
       back to it the way it brings a settings window forward on a Mac. */
@@ -172,7 +174,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
         label="Resize settings"
         edge="end"
         width={drawnWidth}
-        range={settingsWidthRange}
+        range={{ minimum: settingsWidthRange.minimum, maximum: props.widthMaximum }}
         onPointerDown={pane.beginResize}
         onResizeBy={pane.adjust}
       />
