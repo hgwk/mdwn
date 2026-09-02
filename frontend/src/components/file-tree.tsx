@@ -48,6 +48,10 @@ interface FileTreeProps {
       real workspace puts thousands of stops between the sidebar and the editor.
       The tab strip already solves this the same way. */
   tabbablePath?: string
+  /** Where the reader goes when this tree runs out of rows. Only the documents
+      tree supplies one; the favourites tree emptying is the reader unstarring
+      the last favourite, which is not the same as losing the row they stood on. */
+  emptyFocus?: () => HTMLElement | null
 }
 
 /** A Finder label marks a row; it does not colour the words. The seven colours
@@ -141,7 +145,7 @@ export function FileTree(props: FileTreeProps) {
     trashSupported: props.trashSupported,
     trashDisplayName: props.trashDisplayName,
   }
-  const treeRef = useTreeTabStop(tabbablePath)
+  const treeRef = useTreeTabStop(tabbablePath, props.emptyFocus)
 
   const content = entries.map((entry) => entry.isDir
     /* Keyed on the folder rather than on where it currently sits. Whether a

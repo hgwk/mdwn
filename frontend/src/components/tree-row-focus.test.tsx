@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react"
+import { useRef } from "react"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { useTreeTabStop } from "@/components/tree-row-focus"
@@ -76,5 +77,62 @@ describe("a tree row that goes while it has the focus", () => {
     view.rerender(<Tree paths={[]} />)
 
     expect(document.activeElement).toBe(document.body)
+  })
+})
+
+/** The tab strip already answers this: closing the last document puts the focus
+    on the empty document panel, a <p role="note" tabIndex={-1}>. The tree had
+    nothing to hand it to and left <body> focused, which is right about the tree
+    itself - standing on an empty tree says nothing - and wrong about the
+    sidebar, which has an empty state of its own to stand on. So the tree takes a
+    place to put the reader when it runs out of rows, and keeps leaving them on
+    <body> when it is given none. */
+function TreeWithEmptyState({ paths }: { paths: string[] }) {
+  const note = useRef<HTMLParagraphElement>(null)
+  const tree = useTreeTabStop(paths[0], () => note.current)
+  return (
+    <div>
+      <nav ref={tree} role="tree">
+        {paths.map((path) => (
+          <button key={path} type="button" role="treeitem" data-tree-row data-tree-row-path={path} tabIndex={-1}>
+            {path}
+          </button>
+        ))}
+      </nav>
+      {paths.length === 0 && <p ref={note} role="note" tabIndex={-1}>No documents here.</p>}
+    </div>
+  )
+}
+
+describe("a tree given somewhere to stand when it empties", () => {
+  it("puts the reader on the empty state rather than on the body", () => {
+    const view = render(<TreeWithEmptyState paths={["a"]} />)
+    row("a").focus()
+
+    view.rerender(<TreeWithEmptyState paths={[]} />)
+
+    expect(document.activeElement).toBe(screen.getByRole("note"))
+  })
+
+  it("still leaves the reader wherever they went instead", () => {
+    const view = render(<TreeWithEmptyState paths={["a"]} />)
+    row("a").focus()
+    const elsewhere = document.createElement("button")
+    document.body.append(elsewhere)
+    elsewhere.focus()
+
+    view.rerender(<TreeWithEmptyState paths={[]} />)
+
+    expect(document.activeElement).toBe(elsewhere)
+    elsewhere.remove()
+  })
+
+  it("prefers a surviving row to the empty state", () => {
+    const view = render(<TreeWithEmptyState paths={["a", "b"]} />)
+    row("a").focus()
+
+    view.rerender(<TreeWithEmptyState paths={["b"]} />)
+
+    expect(document.activeElement).toBe(row("b"))
   })
 })

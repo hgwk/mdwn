@@ -65,7 +65,15 @@ export function useFocusRowAfterRenaming(renaming: boolean) {
  * to change and Tab skips the whole sidebar. This keeps the invariant: one
  * reachable row, the one React chose unless a survivor already has it.
  */
-export function useTreeTabStop(tabbablePath: string | undefined) {
+export function useTreeTabStop(
+  tabbablePath: string | undefined,
+  /** Where to put the reader when the tree runs out of rows. The tab strip
+      answers this the same way - closing the last document focuses the empty
+      document panel - and the sidebar has an empty state of its own to stand on.
+      Given none, the focus is left where the browser dropped it, because
+      standing on an empty tree says nothing about where you are. */
+  emptyFocus?: () => HTMLElement | null,
+) {
   const tree = useRef<HTMLElement>(null)
   const lastFocused = useRef<{ path: string; index: number } | null>(null)
 
@@ -111,6 +119,13 @@ export function useTreeTabStop(tabbablePath: string | undefined) {
           rows.forEach((row) => { row.tabIndex = -1 })
           heir.tabIndex = 0
           heir.focus()
+          return
+        }
+        // No heir: the last row has gone. The reader goes to whatever the tree
+        // was given as an empty state, and nowhere if it was given none.
+        const empty = emptyFocus?.()
+        if (empty) {
+          empty.focus()
           return
         }
       }

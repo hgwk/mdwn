@@ -1,5 +1,5 @@
 import { FilePlus, FolderOpen, FolderPlus } from "lucide-react"
-import { useMemo } from "react"
+import { useMemo, useRef } from "react"
 
 import { FileTree } from "@/components/file-tree"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -75,6 +75,7 @@ export function WorkspaceSidebar({
   onResizeStart,
   onResizeBy,
 }: WorkspaceSidebarProps) {
+  const emptyNote = useRef<HTMLParagraphElement>(null)
   const total = useMemo(() => countDocuments(snapshot.tree), [snapshot.tree])
   const skippedLinks = snapshot.skippedLinks ?? 0
   const unreadableFolders = snapshot.unreadableFolders ?? 0
@@ -111,11 +112,15 @@ export function WorkspaceSidebar({
             rather than instead of it, because the empty tree is still where a drop
             lands. What is missing and why is the footer's job. */}
         {snapshot.tree.length === 0 && (
-          <p className="px-4 pb-4 leading-5 text-muted-foreground">
+          /* Focusable so the tree has somewhere to put a reader whose last row
+             was trashed under them, the way closing the last document puts them
+             on the empty document panel. role=note because that is what it is -
+             not a control, and not a tree with nothing in it. */
+          <p ref={emptyNote} role="note" tabIndex={-1} className="px-4 pb-4 leading-5 text-muted-foreground outline-none">
             No .md or .markdown documents here.
           </p>
         )}
-        <FileTree entries={snapshot.tree} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onRenameTo={onRenameTo} onTrash={onTrash} onMoveRequest={onMoveRequest} onMove={onMove} onSetLabel={onSetLabel} onSetIcon={onSetIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} rootDropPath={snapshot.path} rootDropIdentity={snapshot.identity ?? ""} sidebarWidth={width} ariaLabel="Workspace documents" grow />
+        <FileTree entries={snapshot.tree} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onRenameTo={onRenameTo} onTrash={onTrash} onMoveRequest={onMoveRequest} onMove={onMove} onSetLabel={onSetLabel} onSetIcon={onSetIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} emptyFocus={() => emptyNote.current} rootDropPath={snapshot.path} rootDropIdentity={snapshot.identity ?? ""} sidebarWidth={width} ariaLabel="Workspace documents" grow />
       </div>
       <Separator />
       {/* “which folder, how many documents” belongs in one line. Splitting the
