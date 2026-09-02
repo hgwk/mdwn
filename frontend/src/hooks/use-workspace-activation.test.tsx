@@ -198,3 +198,72 @@ describe("workspace activation snapshots", () => {
     )
   })
 })
+
+/** The switch this path performs is total: ActivateOpenedFile replaces every
+    open document with the one being opened, so the guard in front of it is the
+    only thing standing between a reader's unsaved work and a file they opened
+    from Finder. Eight tests above cover the mechanics of the switch and none
+    covered the guard. */
+describe("opening an outside file while something is unsaved", () => {
+  beforeEach(resetBindings)
+
+  const stage = async () => {
+    const initial = { path: "/w", name: "w", tree: [{ name: "mine.md", path: "/w/mine.md", isDir: false, label: 0 }] }
+    const activated = { path: "/other", name: "other", tree: [{ name: "opened.md", path: "/other/opened.md", isDir: false, label: 0 }] }
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(initial))
+    bindings.ReopenWorkspace.mockResolvedValue(initial)
+    bindings.ReadDocument.mockResolvedValue({ ...document, path: "/w/mine.md", name: "mine.md", readOnly: false })
+    const view = renderHook(() => useWorkspace())
+    await act(async () => { await view.result.current.openWorkspace() })
+    await act(async () => { await view.result.current.openDocument("/w/mine.md") })
+    await act(async () => { view.result.current.updateDocument("/w/mine.md", "text I have not saved") })
+
+    bindings.OpenFile.mockResolvedValue({
+      workspace: { path: "/other", name: "other", tree: [] },
+      document: { ...document, path: "/other/opened.md", name: "opened.md", readOnly: false },
+      workspaceIdentity: "other-id",
+      documentIdentity: "opened-id",
+    })
+    bindings.ReadExternalFile.mockRejectedValue(new Error('"opened.md" is outside the active workspace'))
+    bindings.ActivateOpenedFile.mockResolvedValue({
+      workspace: activated,
+      document: { ...document, path: "/other/opened.md", name: "opened.md", readOnly: false },
+      workspaceIdentity: "other-id",
+      documentIdentity: "opened-id",
+    })
+    return view
+  }
+
+  it("asks before switching, and names the document that would be lost", async () => {
+    const view = await stage()
+
+    await act(async () => { void view.result.current.openFile("/other/opened.md") })
+
+    expect(view.result.current.unsavedAction?.title).toBe("Save changes before opening this file?")
+    expect(view.result.current.unsavedAction?.documentNames).toEqual(["mine.md"])
+    expect(bindings.ActivateOpenedFile).not.toHaveBeenCalled()
+  })
+
+  it("keeps the unsaved document when the reader cancels", async () => {
+    const view = await stage()
+    await act(async () => { void view.result.current.openFile("/other/opened.md") })
+
+    await act(async () => { await view.result.current.resolveUnsavedAction("cancel") })
+
+    expect(bindings.ActivateOpenedFile).not.toHaveBeenCalled()
+    expect(view.result.current.snapshot?.path).toBe("/w")
+    expect(view.result.current.documents.map((entry) => entry.path)).toEqual(["/w/mine.md"])
+    expect(view.result.current.documents[0]?.dirty).toBe(true)
+  })
+
+  it("switches once the reader has answered", async () => {
+    const view = await stage()
+    await act(async () => { void view.result.current.openFile("/other/opened.md") })
+
+    await act(async () => { await view.result.current.resolveUnsavedAction("discard") })
+
+    expect(bindings.ActivateOpenedFile).toHaveBeenCalledWith("/other/opened.md", "other-id", "opened-id")
+    expect(view.result.current.snapshot?.path).toBe("/other")
+    expect(view.result.current.documents.map((entry) => entry.path)).toEqual(["/other/opened.md"])
+  })
+})
