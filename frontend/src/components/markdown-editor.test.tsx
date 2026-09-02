@@ -85,3 +85,54 @@ describe("the formatted editor", () => {
     failing.mockRestore()
   })
 })
+
+/** Measured in the running app, switching to the formatted view with a probe
+    that survives a frozen main thread (a 10ms interval recording its longest
+    gap; performance.now() around the click reads zero, because React does not
+    flush this synchronously):
+
+      1,500 rows   40 KB    9,010 nodes     518 ms
+      3,000 rows   81 KB   18,010 nodes   1,658 ms
+      6,000 rows  162 KB   36,010 nodes   6,813 ms
+     12,000 rows  324 KB   72,010 nodes    9.5-17 s
+
+    The byte ceiling above exists because a 2.8 MB fixture "held WebKit's main
+    thread for several seconds". A 162 KB table is 6% of that fixture and blocks
+    for longer, because bytes do not predict render cost - a table emits six
+    nodes per row, while a 500 KB document of 100,000 plain lines rendered in
+    170 ms. The window is entirely unresponsive for the duration, with no
+    spinner and nothing to cancel. */
+describe("a table too big for the formatted view", () => {
+  afterEach(cleanup)
+
+  const table = (rows: number) =>
+    ["| a | b |", "| - | - |", ...Array.from({ length: rows }, () => "| c1 | c2 |")].join("\n")
+
+  it("refuses a table past the row limit and says which limit it was", () => {
+    const view = render(<MarkdownEditor documentSession={1} content={table(4000)} onChange={() => {}} mode="formatted" />)
+
+    const said = view.container.querySelector("[role=status]")!.textContent!
+    expect(said).toContain("rows")
+    expect(said).toContain("Markdown source")
+  })
+
+  it("renders a table under the limit", async () => {
+    const view = render(<MarkdownEditor documentSession={1} content={table(10)} onChange={() => {}} mode="formatted" />)
+
+    await waitFor(() => expect(view.container.querySelector("[role=status]")).toBeNull())
+  })
+
+  it("counts rows only where a table can be, not inside a fenced code block", async () => {
+    const fenced = ["```", ...Array.from({ length: 4000 }, () => "| not | a table |"), "```"].join("\n")
+    const view = render(<MarkdownEditor documentSession={1} content={fenced} onChange={() => {}} mode="formatted" />)
+
+    await waitFor(() => expect(view.container.querySelector("[role=status]")).toBeNull())
+  })
+
+  it("leaves a long document of ordinary lines alone", async () => {
+    const prose = Array.from({ length: 20000 }, (_, index) => `line ${index}`).join("\n")
+    const view = render(<MarkdownEditor documentSession={1} content={prose} onChange={() => {}} mode="formatted" />)
+
+    await waitFor(() => expect(view.container.querySelector("[role=status]")).toBeNull())
+  })
+})

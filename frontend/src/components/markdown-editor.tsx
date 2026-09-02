@@ -48,12 +48,57 @@ function formattedPreviewIsTooLarge(content: string) {
     || new Blob([content]).size > MAX_FORMATTED_PREVIEW_BYTES
 }
 
+// Bytes do not predict what the formatted view costs to draw. Measured in the
+// running app, switching to it with a probe that survives a frozen main thread:
+// a 1,500 row table blocked for 518ms, 3,000 rows for 1.7s, 6,000 rows for 6.8s
+// and 12,000 rows for anywhere from 9.5 to 17 seconds - while a 500 KB document
+// of 100,000 ordinary lines took 170ms. A table emits six nodes per row, so the
+// row count is what to ask about, and the ceiling above never sees it: the 162
+// KB table that froze the window for nearly seven seconds is under a third of
+// it. Three thousand keeps the switch inside the couple of seconds the byte
+// ceiling was already trying to buy.
+export const MAX_FORMATTED_PREVIEW_TABLE_ROWS = 3_000
+const formattedPreviewRowLimitLabel = MAX_FORMATTED_PREVIEW_TABLE_ROWS.toLocaleString("en-US")
+
+/** Counts the lines that can begin a table row, skipping fenced code: a fence
+    full of piped output is not a table, and refusing to draw it would cost the
+    reader a view they could have had. Stops at the limit rather than counting a
+    whole document out. */
+function tableRowsPastTheLimit(content: string) {
+  let fence: string | null = null
+  let rows = 0
+  for (const line of content.split("\n")) {
+    const trimmed = line.trim()
+    const opening = /^(`{3,}|~{3,})/.exec(trimmed)
+    if (fence) {
+      if (opening && trimmed.startsWith(fence)) fence = null
+      continue
+    }
+    if (opening) {
+      fence = opening[1][0].repeat(3)
+      continue
+    }
+    // Two bars is the least a row of one cell can be written with.
+    if (trimmed.startsWith("|") && trimmed.indexOf("|", 1) > 0 && ++rows > MAX_FORMATTED_PREVIEW_TABLE_ROWS) {
+      return true
+    }
+  }
+  return false
+}
+
 export function MarkdownEditor({ documentSession, onEdit, content, onChange, mode, readOnly = false, cannotSave = false, onLinkRefused }: MarkdownEditorProps) {
   if (mode === "source") return <SourceMarkdownEditor documentSession={documentSession} content={content} onChange={onChange} readOnly={readOnly} cannotSave={cannotSave} />
   if (formattedPreviewIsTooLarge(content)) {
     return (
       <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">
         This document is too large for the formatted view ({formattedPreviewLimitLabel} limit). Switch to the Markdown source view to read and edit it.
+      </div>
+    )
+  }
+  if (tableRowsPastTheLimit(content)) {
+    return (
+      <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">
+        This document has more table rows than the formatted view can draw quickly ({formattedPreviewRowLimitLabel} row limit). Switch to the Markdown source view to read and edit it.
       </div>
     )
   }
