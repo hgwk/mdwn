@@ -9,6 +9,7 @@ import { SettingsPanel, useSettingsPaneWidth } from "@/components/settings-panel
 import { DocumentComparison } from "@/components/document-comparison"
 import { DocumentFooter } from "@/components/document-footer"
 import { EmptyDocumentPanel } from "@/components/empty-document-panel"
+import { EditorFailureBoundary } from "@/components/editor-failure-boundary"
 import { EmptyWorkspace } from "@/components/empty-workspace"
 import { MarkdownEditor } from "@/components/markdown-editor"
 import { OperationAlert } from "@/components/operation-alert"
@@ -236,6 +237,9 @@ export function App() {
               onClose={comparison.stopComparing}
             />
           ) : activeDocument ? (
+            /* Keyed like the editor inside it, so a document that could not be
+               shown does not keep its message in front of the next one. */
+            <EditorFailureBoundary key={`boundary-${documentSession ?? activeDocument.path}`} label={activeDocument.name}>
             <MarkdownEditor
               /* This key is load-bearing, not a hint to React. It rebuilds the
                  editor per document, which is the only thing keeping the undo
@@ -257,6 +261,7 @@ export function App() {
               onChange={(content) => workspace.updateDocument(activeDocument.path, content)}
               onLinkRefused={(message) => workspace.reportActionError(message)}
             />
+            </EditorFailureBoundary>
           ) : (
             <EmptyDocumentPanel sidebarOpen={sidebarOpen} />
           )}
