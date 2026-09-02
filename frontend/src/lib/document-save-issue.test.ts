@@ -114,6 +114,35 @@ describe("classifyDocumentSaveFailure", () => {
   })
 })
 
+/** Measured in the running app: a document inside a folder chmod'ed 500 failed
+    to save with “locked-folder/doc.md” could not be saved. Cannot be written
+    here: permission denied - the generic kind, which offers no Retry save
+    button, while autosave has already stopped for that document because a save
+    issue is recorded. The reader could only recover by knowing to press Cmd+S.
+    A folder without write permission is what "its folder is read-only" already
+    says, and that kind is retryable, so the same situation now gets the same
+    answer whichever way the permission was refused. */
+describe("a write refused for permissions", () => {
+  const path = "/work/note.md"
+
+  it("is the read-only kind, so the strip offers a retry", () => {
+    const issue = classifyDocumentSaveFailure(path, new Error('"note.md" cannot be written here: permission denied'))
+
+    expect(issue.kind).toBe("read-only")
+    expect(isRetryableDocumentSaveIssue(issue.kind)).toBe(true)
+  })
+
+  it("leaves a write refused for other reasons alone", () => {
+    const issue = classifyDocumentSaveFailure(path, new Error('"note.md" cannot be written here: no space left on device'))
+
+    expect(issue.kind).toBe("generic")
+  })
+
+  it("does not claim read-only when nothing said why the write failed", () => {
+    expect(classifyDocumentSaveFailure(path, new Error('"note.md" cannot be written here')).kind).toBe("generic")
+  })
+})
+
 describe("document save issue recovery policy", () => {
   it.each([
     ["conflict", false], ["missing", false], ["workspace-unavailable", true],

@@ -111,6 +111,15 @@ export function classifyDocumentSaveFailure(path: string, cause: unknown): Docum
     }
     if (lowerContract === "is no longer on disk") return { ...base, kind: "missing" }
     if (lowerContract === "is read-only") return { ...base, kind: "read-only" }
+    // A folder the reader cannot write to refuses the save at write time rather
+    // than being noticed when the document opened, and the backend says so in a
+    // different sentence. It is the same situation and the same fix - change the
+    // permission and save again - so it gets the same kind, which carries the
+    // Retry save button. Only for a permission refusal: the other causes this
+    // sentence can carry, a full disk or a read-only volume, are not that.
+    if (lowerContract.startsWith("cannot be written here") && lowerContract.includes("permission denied")) {
+      return { ...base, kind: "read-only" }
+    }
     if (lowerContract === "is open in another program") return { ...base, kind: "locked" }
     return { ...base, kind: "generic" }
   }
