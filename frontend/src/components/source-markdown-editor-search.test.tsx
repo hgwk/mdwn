@@ -43,3 +43,26 @@ describe("the find panel", () => {
     expect(labels).toEqual(["Match case", "Regular expression", "Whole words only"])
   })
 })
+
+/** The panel is a way into the document as well as around it: it carries Replace
+    and Replace all. MDWN's own paste and drop handlers both had to be taught to
+    check state.readOnly - they wrote into a document the reader was not allowed
+    to edit - so the same question is worth asking here, and the answer comes
+    from CodeMirror rather than from us: a read-only editor gets a find panel with
+    no replace field and no replace buttons at all. Pinned because it is the kind
+    of thing a later search() configuration could quietly take away. */
+it("offers no way to replace while the document is read-only", () => {
+  const view = render(
+    <SourceMarkdownEditor documentSession={1} content={"alpha beta\nalpha again\n"} onChange={() => {}} readOnly />,
+  )
+  const content = view.container.querySelector<HTMLElement>(".cm-content")!
+  fireEvent.keyDown(content, { key: "f", ctrlKey: true })
+
+  const panel = view.container.querySelector(".cm-panel")!
+  expect(panel.querySelector("input[name=replace]")).toBeNull()
+  const named = [...panel.querySelectorAll("button")].map((button) => button.textContent)
+  expect(named).not.toContain("Replace")
+  expect(named).not.toContain("Replace all")
+  // Still searchable: read-only takes away the writing, not the finding.
+  expect(panel.querySelector("input[name=search]")).not.toBeNull()
+})
