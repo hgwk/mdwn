@@ -11,6 +11,7 @@ import type { ReportOperationFailure } from "@/lib/operation-failure"
 import {
   isSameOrDescendant, pathName, pathSegments, relativePathSegments, remapPath,
 } from "@/lib/remap-path"
+import { isStaleWorkspaceListingError } from "@/lib/native-error-contract"
 import { findWorkspaceEntry, workspaceEntries } from "@/lib/workspace-snapshot"
 import type { EntryMutationResult, RenameResult, WorkspaceSnapshot } from "@/types"
 import { displayErrorMessage } from "@/lib/go-error-message"
@@ -106,7 +107,12 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
         })
       })
     } catch (cause) {
-      setOperationError(displayErrorMessage(cause))
+      // "no longer in this workspace" means the listing is older than the
+      // folder, and a fresh one is the only thing that fixes what the reader is
+      // looking at. Every operation that can hear it offers the same recovery.
+      setOperationError(displayErrorMessage(cause), [path], {
+        retryWorkspace: isStaleWorkspaceListingError(cause),
+      })
     }
   }, [runWorkspaceOperation, sessions.replaceDocuments, sessions.settleMatching, setActivePath, setOperationError, setSnapshot])
   const renameEntry = useCallback(async (path: string, name: string, expectedIdentity: string) => runWorkspaceOperation(async () => {
@@ -144,7 +150,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
       return result
     } catch (cause) {
       setOperationError(combineWarnings(appliedWarning, displayErrorMessage(cause)), relatedPaths, {
-        retryWorkspace: Boolean(appliedWarning),
+        retryWorkspace: Boolean(appliedWarning) || isStaleWorkspaceListingError(cause),
       })
       throw cause
     } finally {
@@ -213,7 +219,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
       // would say it.
       if (appliedWarning !== undefined || !refusalShownByADialog) {
         setOperationError(combineWarnings(appliedWarning, displayErrorMessage(cause)), relatedPaths, {
-          retryWorkspace: Boolean(appliedWarning),
+          retryWorkspace: Boolean(appliedWarning) || isStaleWorkspaceListingError(cause),
         })
       }
       throw cause
@@ -233,7 +239,11 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
           retryWorkspace: Boolean(outcome.warning),
         })
       })
-    } catch (cause) { setOperationError(displayErrorMessage(cause)) }
+    } catch (cause) {
+      setOperationError(displayErrorMessage(cause), [path], {
+        retryWorkspace: isStaleWorkspaceListingError(cause),
+      })
+    }
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
   const setFolderIcon = useCallback(async (path: string, icon: string, expectedIdentity: string) => {
     await runWorkspaceOperation(async () => {
@@ -259,7 +269,11 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
           retryWorkspace: Boolean(outcome.warning),
         })
       })
-    } catch (cause) { setOperationError(displayErrorMessage(cause)) }
+    } catch (cause) {
+      setOperationError(displayErrorMessage(cause), [path], {
+        retryWorkspace: isStaleWorkspaceListingError(cause),
+      })
+    }
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
 
   return {

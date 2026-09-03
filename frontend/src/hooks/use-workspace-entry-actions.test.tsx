@@ -261,5 +261,52 @@ describe("entry action serialization", () => {
 
     await waitFor(() => expect(view.result.current.operationAlert).toMatch(/could not be read again/))
   })
+
+  /** The same moment as the one the document-open path already answers: the
+      backend says an entry "is no longer in this workspace", which means the
+      listing the reader is looking at is older than the folder. MDWN has no
+      watcher, so that is the ordinary way to find out - and a fresh listing is
+      the only thing that fixes their view.
+
+      Measured before this: every one of these five put the refusal in
+      actionError with nothing to press, leaving the document-open path as the
+      only operation that offered the recovery. */
+  it.each([
+    ["Rename", (view: Awaited<ReturnType<typeof showDocument>>) => {
+      bindings.RenameEntry.mockRejectedValue(new Error('"gone.md" is no longer in this workspace'))
+      return view.result.current.renameEntry("/w/folder", "renamed", "entry-id")
+    }],
+    ["Move", (view: Awaited<ReturnType<typeof showDocument>>) => {
+      bindings.MoveEntry.mockRejectedValue(new Error('"gone.md" is no longer in this workspace'))
+      return view.result.current.moveEntry("/w/folder", "/w/target", "entry-id", "target-id")
+    }],
+    ["Assign Color", (view: Awaited<ReturnType<typeof showDocument>>) => {
+      bindings.SetFinderLabel.mockRejectedValue(new Error('"gone.md" is no longer in this workspace'))
+      return view.result.current.setFinderLabel("/w/folder", 5, "entry-id")
+    }],
+    ["Reset Icon", (view: Awaited<ReturnType<typeof showDocument>>) => {
+      bindings.ResetFinderIcon.mockRejectedValue(new Error('"gone.md" is no longer in this workspace'))
+      return view.result.current.resetFinderIcon("/w/folder", "entry-id")
+    }],
+  ])("offers a fresh folder list when %s finds the entry gone", async (_label, run) => {
+    const view = await showDocument()
+
+    await act(async () => { await run(view).catch(() => undefined) })
+
+    await waitFor(() => expect(view.result.current.operationAlertRetryable).toBe(true))
+    expect(view.result.current.operationAlert).toMatch(/no longer in this workspace/)
+  })
+
+  /** A refusal a fresh listing cannot answer keeps its own report and offers
+      nothing, so the button means what it says. */
+  it("does not offer one for a refusal the folder list cannot answer", async () => {
+    const view = await showDocument()
+    bindings.ResetFinderIcon.mockRejectedValue(new Error('"notes" cannot have its icon reset'))
+
+    await act(async () => { await view.result.current.resetFinderIcon("/w/folder", "entry-id").catch(() => undefined) })
+
+    expect(view.result.current.operationAlertRetryable).toBe(false)
+    expect(view.result.current.actionError).toMatch(/cannot have its icon reset/)
+  })
 })
 

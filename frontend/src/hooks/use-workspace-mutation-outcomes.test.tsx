@@ -234,6 +234,24 @@ describe("unapplied mutation outcomes", () => {
     expect(view.result.current.actionError).toMatch(/could not be verified/i)
   })
 
+  /** The same moment the other operations answer: the backend says the entry is
+      no longer in this workspace, so the listing the reader is looking at is
+      older than the folder and a fresh one is what fixes their view. Here
+      rather than beside its siblings because this file's fixtures are the ones
+      that let DuplicateDocument be reached at all - elsewhere the snapshot has
+      no tree, so duplicate refuses on the identity lookup first. */
+  it("offers a fresh folder list when Duplicate finds the entry gone", async () => {
+    const view = await showDocument()
+    bindings.DuplicateDocument.mockRejectedValue(
+      new Error('"note.md" is no longer in this workspace'),
+    )
+
+    await act(async () => { await view.result.current.duplicateDocument(document.path) })
+
+    expect(view.result.current.operationAlertRetryable).toBe(true)
+    expect(view.result.current.operationAlert).toMatch(/no longer in this workspace/)
+  })
+
   it("keeps the original session when Duplicate detects a replacement", async () => {
     const view = await showDocument()
     bindings.DuplicateDocument.mockRejectedValue(
