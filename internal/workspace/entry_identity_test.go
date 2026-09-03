@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -128,3 +129,39 @@ func TestUnavailableIdentityDoesNotBlockOrdinaryRead(t *testing.T) {
 		t.Fatalf("real identity failure was suppressed: %v", err)
 	}
 }
+
+// The tests above ask InspectEntry with the identity it expects and check what
+// comes back. Nothing asked it with a stale one, so removing its identity check
+// failed nothing - found by disabling each of the eleven call sites in turn.
+//
+// This is what the app calls before it opens "Move X to Trash?", to be sure the
+// entry it is about to name is still the one the reader picked. Trash verifies
+// again and that half is well covered, so what an unverified inspection costs is
+// a prompt naming an entry that is already gone, and a refusal after the reader
+// has answered it.
+func TestInspectEntryRefusesAnIdentityFromABeforeItWasReplaced(t *testing.T) {
+	root := resolvedTempDir(t)
+	path := filepath.Join(root, "note.md")
+	if err := os.WriteFile(path, []byte("original\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	snapshot, err := service.Open(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := snapshot.Tree[0].Identity
+	if err = os.Rename(path, filepath.Join(root, "moved.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, []byte("a different file at the same name\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	identity, err := service.InspectEntry(path, stale)
+
+	if !errors.Is(err, ErrEntryUnverified) {
+		t.Fatalf("inspection accepted an identity belonging to a file that is gone: %q, %v", identity, err)
+	}
+}
+

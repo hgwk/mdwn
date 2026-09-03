@@ -84,3 +84,42 @@ func TestFinderLabelRefusesSamePathReplacementIdentity(t *testing.T) {
 		t.Fatalf("replacement label changed to %d", label)
 	}
 }
+
+// The third of these three operations. Removing the identity check from
+// SetFinderLabel fails two tests and from SetFolderEmojiIcon one; removing it
+// from ResetFinderIcon failed none, so the one that takes a mark off was the one
+// nothing stopped taking it off the wrong folder. Found by disabling each of the
+// eleven call sites in turn and running the suite.
+//
+// The replacement is given a mark of its own, so a reset that reached it would
+// leave something to see rather than an absence that proves nothing.
+func TestResetFinderIconRefusesSamePathReplacementIdentity(t *testing.T) {
+	root := resolvedTempDir(t)
+	service := NewService()
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(root, "notes")
+	if err := os.Mkdir(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stale := currentIdentity(t, service, folder)
+	if err := os.Rename(folder, filepath.Join(root, "moved")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.SetFolderEmojiIcon(folder, "\U0001F4D3", currentIdentity(t, service, folder)); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := service.ResetFinderIcon(folder, stale); !errors.Is(err, ErrEntryUnverified) {
+		t.Fatalf("reset accepted an identity belonging to a folder that is gone: %v", err)
+	}
+
+	if !hasCustomIconFlag(t, folder) {
+		t.Fatal("the replacement folder lost its own icon to a reset meant for another")
+	}
+}
+
