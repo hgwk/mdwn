@@ -136,3 +136,56 @@ describe("a table too big for the formatted view", () => {
     await waitFor(() => expect(view.container.querySelector("[role=status]")).toBeNull())
   })
 })
+
+/** The row limit exists because bytes do not predict what the formatted view
+    costs to draw, and rows are not the only thing bytes fail to predict.
+    Measured in the running app with a probe that survives a frozen main thread,
+    on documents of blank-line separated paragraphs, every one of them under the
+    512 KB ceiling: 20,000 blocks blocked for 517ms, 40,000 for 1.0s, 80,000
+    (234 KB) for 2.3s and 170,000 (510 KB) for 7.8s - the same cost the row limit
+    was written to keep out, through a different kind of block.
+
+    That the count is the thing to ask about, rather than the size, was measured
+    the other way too: 400,000 empty lines is 391 KB and draws 0 blocks in
+    387ms. */
+describe("a document of more blocks than the formatted view can draw", () => {
+  afterEach(cleanup)
+
+  // One character per block, so a count past the limit stays well under the byte
+  // ceiling: 70,000 of these is 210 KB. Spelling the index out instead reaches
+  // 560 KB and the size guard answers first, which would test the wrong branch.
+  const blocks = (count: number) => Array.from({ length: count }, () => "x").join("\n\n")
+
+  it("refuses past the block limit and says which limit it was", () => {
+    const view = render(<MarkdownEditor documentSession={1} content={blocks(70_000)} onChange={() => {}} mode="formatted" />)
+
+    const said = view.container.querySelector("[role=status]")!.textContent!
+    expect(said).toContain("blocks")
+    expect(said).toContain("Markdown source")
+  })
+
+  it("draws a document under the limit", async () => {
+    const view = render(<MarkdownEditor documentSession={1} content={blocks(50)} onChange={() => {}} mode="formatted" />)
+
+    await waitFor(() => expect(view.container.querySelector("[role=status]")).toBeNull())
+  })
+
+  /** Blank lines inside a fence separate nothing: the fence is one block however
+      much it holds, and counting its lines would refuse a view the reader could
+      have had - the same reason the row count skips fences. */
+  it("counts blocks only where a block can begin, not inside a fenced code block", async () => {
+    const fenced = ["```", blocks(70_000), "```"].join("\n")
+    const view = render(<MarkdownEditor documentSession={1} content={fenced} onChange={() => {}} mode="formatted" />)
+
+    await waitFor(() => expect(view.container.querySelector("[role=status]")).toBeNull())
+  })
+
+  /** Lines are not blocks. This is the 391 KB of empty lines from the note
+      above, which the byte ceiling lets through and which costs almost nothing. */
+  it("leaves a document of blank lines alone", async () => {
+    const view = render(<MarkdownEditor documentSession={1} content={"\n".repeat(200_000)} onChange={() => {}} mode="formatted" />)
+
+    await waitFor(() => expect(view.container.querySelector("[role=status]")).toBeNull())
+  })
+})
+

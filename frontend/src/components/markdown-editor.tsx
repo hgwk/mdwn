@@ -90,12 +90,66 @@ function tableRowsPastTheLimit(content: string) {
   return false
 }
 
+// Rows are not the only thing bytes fail to predict. Measured in the running
+// app with the same probe, on documents of blank-line separated paragraphs, all
+// of them under the byte ceiling: 20,000 blocks blocked the main thread for
+// 517ms, 40,000 for 1.0s, 80,000 (234 KB) for 2.3s and 170,000 (510 KB) for
+// 7.8s - the cost the row limit exists to keep out, reached through ordinary
+// paragraphs instead. The count is what to ask about rather than the size, and
+// that was measured both ways: 400,000 empty lines is 391 KB and draws no
+// blocks at all in 387ms.
+//
+// Sixty thousand holds the worst case to about 1.8s, which is where the row
+// limit put it too.
+export const MAX_FORMATTED_PREVIEW_BLOCKS = 60_000
+const formattedPreviewBlockLimitLabel = MAX_FORMATTED_PREVIEW_BLOCKS.toLocaleString("en-US")
+
+/** Counts what will become a block: a non-blank line that starts one, outside
+    fenced code. Blank lines inside a fence separate nothing - the fence is one
+    block however much it holds - which is the same reason the row count skips
+    them. Stops at the limit rather than counting a whole document out. */
+function blocksPastTheLimit(content: string) {
+  let fence: string | null = null
+  let blocks = 0
+  let inBlock = false
+  for (const line of content.split("\n")) {
+    const trimmed = line.trim()
+    const opening = /^(`{3,}|~{3,})/.exec(trimmed)
+    if (fence) {
+      if (opening && trimmed.startsWith(fence)) fence = null
+      continue
+    }
+    if (opening) {
+      fence = opening[1]
+      if (!inBlock && ++blocks > MAX_FORMATTED_PREVIEW_BLOCKS) return true
+      inBlock = false
+      continue
+    }
+    if (!trimmed) {
+      inBlock = false
+      continue
+    }
+    if (!inBlock) {
+      inBlock = true
+      if (++blocks > MAX_FORMATTED_PREVIEW_BLOCKS) return true
+    }
+  }
+  return false
+}
+
 export function MarkdownEditor({ documentSession, onEdit, content, onChange, mode, readOnly = false, cannotSave = false, onLinkRefused }: MarkdownEditorProps) {
   if (mode === "source") return <SourceMarkdownEditor documentSession={documentSession} content={content} onChange={onChange} readOnly={readOnly} cannotSave={cannotSave} />
   if (formattedPreviewIsTooLarge(content)) {
     return (
       <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">
         This document is too large for the formatted view ({formattedPreviewLimitLabel} limit). Switch to the Markdown source view to read and edit it.
+      </div>
+    )
+  }
+  if (blocksPastTheLimit(content)) {
+    return (
+      <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">
+        This document has more blocks than the formatted view can draw quickly ({formattedPreviewBlockLimitLabel} block limit). Switch to the Markdown source view to read and edit it.
       </div>
     )
   }
