@@ -86,7 +86,7 @@ export function App() {
   const favoriteEntryActions = useFavoriteEntryActions(
     favorites.remap, workspace.moveEntry, workspace.renameEntry,
   )
-  useMarkdownLinks(workspace.snapshot?.path, workspace.activePath, workspace.openDocument)
+  useMarkdownLinks(workspace.snapshot?.path, workspace.activePath, workspace.openDocument, workspace.reportActionError)
 
   useEffect(() => {
     const toggleOnHeaderDoubleClick = (event: MouseEvent) => {

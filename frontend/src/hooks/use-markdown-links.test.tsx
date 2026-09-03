@@ -26,6 +26,32 @@ describe("useMarkdownLinks", () => {
     expect(openDocument).not.toHaveBeenCalled()
   })
 
+  /** Measured in the app: clicking a link to a document above the workspace root
+      did nothing and said nothing, while a link to a missing document beside it
+      answered "nope.md is no longer in this workspace". The refusal was tested
+      here already - openDocument is not called - and being refused quietly is
+      what nobody had looked at. */
+  it("says so when it refuses a link that escapes the workspace", () => {
+    const openDocument = vi.fn(() => Promise.resolve())
+    const refused = vi.fn()
+    renderHook(() => useMarkdownLinks("/w", "/w/current.md", openDocument, refused))
+
+    dispatchLink("../outside.md")
+
+    expect(openDocument).not.toHaveBeenCalled()
+    expect(refused).toHaveBeenCalledTimes(1)
+    expect(refused.mock.calls[0][0]).toContain("../outside.md")
+  })
+
+  it("says nothing when the link is one it follows", () => {
+    const refused = vi.fn()
+    renderHook(() => useMarkdownLinks("/w", "/w/notes/current.md", vi.fn(() => Promise.resolve()), refused))
+
+    dispatchLink("../other.md")
+
+    expect(refused).not.toHaveBeenCalled()
+  })
+
   it.each(["javascript:payload.md", "%6aavascript:payload.md", "%5C%5Cserver%5Cshare%5Cnote.md"])(
     "refuses a spoofed unsafe link event %s",
     (href) => {
