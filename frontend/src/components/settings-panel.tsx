@@ -159,6 +159,10 @@ export function SettingsPanel(props: SettingsPanelProps) {
           <ul className="grid gap-1 text-[11px] leading-5 text-muted-foreground">
             <li>Symbolic links are neither shown nor followed. The footer counts the ones it passed over.</li>
             <li>
+              Anything whose name begins with a dot is left where it is: not shown, not counted, and a
+              folder like .git is not looked inside. It is also not a name MDWN will create.
+            </li>
+            <li>
               A document larger than 64 MB is not opened, and the formatted view stops at 512 KB.
               Below that limit size still costs: a twenty megabyte document pauses for about three
               seconds at a time while it is edited.

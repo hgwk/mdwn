@@ -95,6 +95,13 @@ describe("the settings panel", () => {
 
     expect(screen.getByText(/Symbolic links are neither shown nor followed/)).toBeTruthy()
     expect(screen.getByText(/larger than 64 MB/)).toBeTruthy()
+    // The one thing the scan leaves alone that this list did not mention.
+    // Measured in the app: a workspace holding .hidden-note.md, .config/ and a
+    // .git of 3,000 files listed one document and the footer said "· 1 document"
+    // - nothing shown, nothing counted, and no explanation anywhere. Symlinks,
+    // pipes and unreadable folders are all counted in that footer; a dot is the
+    // only rule with no trace of itself.
+    expect(screen.getByText(/begins with a dot/)).toBeTruthy()
     // The section says it is here so a reader is told "rather than only when a
     // reader runs into it", and the refusal threshold on its own reads as though
     // anything under it is comfortable. Measured in the app with a probe that
