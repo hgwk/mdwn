@@ -83,7 +83,11 @@ describe("path-scoped document save issues", () => {
 
     expect(view.result.current.saveIssues).toEqual([])
     expect(view.result.current.saveIssue).toBeNull()
-    expect(view.result.current.actionError).toMatch(/note\.md.*no longer/i)
+    // Reported on the operation strip rather than as an action error, because a
+    // listing that has gone out of date is offered a fresh one - the point here
+    // is that the reader is told and that it is not a save issue.
+    expect(view.result.current.operationAlert).toMatch(/note\.md.*no longer/i)
+    expect(view.result.current.operationAlertRetryable).toBe(true)
   })
 
   it("does not let an old Use Disk read overwrite a reopened session", async () => {

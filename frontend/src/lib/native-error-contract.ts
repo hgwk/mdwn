@@ -23,3 +23,19 @@ export function isOutsideActiveWorkspaceError(cause: unknown): boolean {
   return Boolean(quoted
     && message.slice(quoted.end).trim().toLowerCase() === "is outside the active workspace")
 }
+
+/** The listing the reader is looking at is older than the folder. MDWN has no
+ *  watcher, so a row can name a document that has since gone: clicking it
+ *  refuses with this, correctly, and leaves the row where it was. Telling that
+ *  apart from a document which is still listed and merely could not be read is
+ *  what decides whether "Retry folder list" is worth offering - a fresh listing
+ *  fixes the first and nothing about the second.
+ *
+ *  The phrase is the backend's own contract term, pinned on the Go side by
+ *  error_contract_test.go for the save classifier that reads it too. */
+export function isStaleWorkspaceListingError(cause: unknown): boolean {
+  const message = rawErrorMessage(cause)
+  const quoted = readGoQuotedName(message)
+  return Boolean(quoted
+    && message.slice(quoted.end).trim().toLowerCase() === "is no longer in this workspace")
+}

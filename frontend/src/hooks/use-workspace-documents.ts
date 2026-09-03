@@ -4,7 +4,7 @@ import {
   ActivateOpenedFile, OpenFile, ReadDocument, ReadExternalFile, RefreshWorkspace,
 } from "../../wailsjs/go/main/App"
 import type { useDocumentSessions } from "@/hooks/use-document-sessions"
-import { isOutsideActiveWorkspaceError } from "@/lib/native-error-contract"
+import { isOutsideActiveWorkspaceError, isStaleWorkspaceListingError } from "@/lib/native-error-contract"
 import { insertInOpenOrder } from "@/lib/open-order"
 import type { ReportOperationFailure } from "@/lib/operation-failure"
 import type { DocumentSession, WorkspaceSnapshot } from "@/types"
@@ -82,7 +82,11 @@ export function useWorkspaceDocuments(options: WorkspaceDocumentOptions) {
       setOperationError(null)
     } catch (cause) {
       if (workspaceGeneration.current !== generation) return
-      setOperationError(displayErrorMessage(cause))
+      // A row naming a document that has gone means the listing is out of date,
+      // and a fresh one is the only thing that fixes the reader's view.
+      setOperationError(displayErrorMessage(cause), [path], {
+        retryWorkspace: isStaleWorkspaceListingError(cause),
+      })
       setActivePath((current) => current === path ? null : current)
     } finally {
       finishClickedRead(path, generation, succeeded)
