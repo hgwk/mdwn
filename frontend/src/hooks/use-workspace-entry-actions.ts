@@ -160,8 +160,17 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
       })
     })
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
+  // A move has two doors, and the exemption that keeps its refusals on the strip
+  // was written for one of them: a drag has no dialog to speak for it. Asked for
+  // through the Move dialog the refusal was shown beside its field, announced,
+  // and put on the strip as well - and measured in the running app, moving
+  // "outer/middle" onto a root that already held a "middle" left "middle"
+  // already exists standing above the editor after the dialog had gone. That is
+  // the harm the rule above exists to prevent, so the caller says which door it
+  // came through rather than the rule covering both.
   const moveEntry = useCallback(async (
     path: string, targetFolder: string, expectedIdentity: string, expectedTargetIdentity: string,
+    refusalShownByADialog = false,
   ) => runWorkspaceOperation(async () => {
     let resume = () => {}
     let relatedPaths: string[] = []
@@ -199,9 +208,14 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
       })
       return result
     } catch (cause) {
-      setOperationError(combineWarnings(appliedWarning, displayErrorMessage(cause)), relatedPaths, {
-        retryWorkspace: Boolean(appliedWarning),
-      })
+      // Unless the move had already gone through: that is not a refusal the
+      // dialog is showing, and the dialog closes on success, so nobody else
+      // would say it.
+      if (appliedWarning !== undefined || !refusalShownByADialog) {
+        setOperationError(combineWarnings(appliedWarning, displayErrorMessage(cause)), relatedPaths, {
+          retryWorkspace: Boolean(appliedWarning),
+        })
+      }
       throw cause
     } finally {
       resume()

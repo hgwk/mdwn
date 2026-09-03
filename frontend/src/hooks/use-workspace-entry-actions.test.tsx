@@ -181,4 +181,55 @@ describe("entry action serialization", () => {
     expect(view.result.current.actionError).toBeNull()
     expect(view.result.current.operationAlert).toBeNull()
   })
+
+  /** The exemption above is for the drag, and a move has two doors. Asked for
+      through the Move dialog, the refusal was shown beside its field, announced,
+      and put on the strip as well - and measured in the running app, moving
+      "outer/middle" onto a root that already held a "middle" left "middle"
+      already exists standing above the editor after the dialog had gone. The
+      same harm the rule was written for. */
+  it("leaves a refused move to the dialog when a dialog asked for it", async () => {
+    const view = await showDocument()
+    bindings.MoveEntry.mockRejectedValue(new Error('"middle" already exists'))
+
+    await act(async () => {
+      await expect(
+        view.result.current.moveEntry("/w/folder", "/w/target", "entry-id", "target-id", true),
+      ).rejects.toThrow()
+    })
+
+    expect(view.result.current.actionError).toBeNull()
+    expect(view.result.current.operationAlert).toBeNull()
+  })
+
+  it("still reports a refused move that no dialog asked for", async () => {
+    const view = await showDocument()
+    bindings.MoveEntry.mockRejectedValue(new Error('"middle" already exists'))
+
+    await act(async () => {
+      await expect(
+        view.result.current.moveEntry("/w/folder", "/w/target", "entry-id", "target-id"),
+      ).rejects.toThrow()
+    })
+
+    expect(view.result.current.actionError).toContain("already exists")
+  })
+
+  /** A move that went through and then could not save an edit inside it is not a
+      refusal, and the dialog closes on success, so it has nobody else to say it.
+      This is what stops the door check from swallowing it. */
+  it("reports a move that applied before it failed, dialog or no dialog", async () => {
+    const view = await showDocument()
+    bindings.MoveEntry.mockResolvedValue({
+      ...renameResult, newPath: "/w/target/folder",
+      warning: "The folder list could not be read again.",
+    })
+
+    await act(async () => {
+      await view.result.current.moveEntry("/w/folder", "/w/target", "entry-id", "target-id", true).catch(() => undefined)
+    })
+
+    await waitFor(() => expect(view.result.current.operationAlert).toMatch(/could not be read again/))
+  })
 })
+

@@ -325,7 +325,11 @@ export function App() {
         trashDisplayName={trashSupport.displayName} trashRecoverable={trashSupport.recoverable}
         onCreateDocument={workspace.createDocument} onCreateFolder={workspace.createFolder}
         onRename={async (path, name, identity) => { favorites.remap(await workspace.renameEntry(path, name, identity)) }}
-        onMove={favoriteEntryActions.moveAndRemap}
+        /* The dialog shows the refusal beside its own field, so the strip does
+           not say it a second time. A drag goes through the sidebar above and
+           still reports, having nothing else to speak for it. */
+        onMove={(path, target, sourceIdentity, targetIdentity) =>
+          favoriteEntryActions.moveAndRemap(path, target, sourceIdentity, targetIdentity, true)}
         onTrash={async (path, identity) => { favorites.remove(await workspace.trashEntry(path, identity)) }}
       />
       <ShortcutGuide visible={commandGuideVisible && commands.available} />

@@ -8,13 +8,17 @@ type RemapFavorites = (result: RenameResult) => void
     memoized row in a large workspace. */
 export function useFavoriteEntryActions(
   remap: RemapFavorites,
-  move: (path: string, target: string, sourceIdentity: string, targetIdentity: string) => Promise<RenameResult>,
+  move: (
+    path: string, target: string, sourceIdentity: string, targetIdentity: string,
+    refusalShownByADialog?: boolean,
+  ) => Promise<RenameResult>,
   rename: (path: string, name: string, identity: string) => Promise<RenameResult>,
 ) {
   const moveAndRemap = useCallback(async (
     path: string, target: string, sourceIdentity: string, targetIdentity: string,
+    refusalShownByADialog?: boolean,
   ) => {
-    remap(await move(path, target, sourceIdentity, targetIdentity))
+    remap(await move(path, target, sourceIdentity, targetIdentity, refusalShownByADialog))
   }, [move, remap])
 
   const renameAndRemap = useCallback(async (entry: WorkspaceEntry, name: string) => {
