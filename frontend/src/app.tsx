@@ -35,6 +35,7 @@ import { useSafeEditorModeToggle } from "@/hooks/use-safe-editor-mode-toggle"
 import { useWorkspaceDialogState } from "@/hooks/use-workspace-dialog-state"
 import { useTrashTarget } from "@/hooks/use-trash-target"
 import { useCommandGuide } from "@/hooks/use-command-guide"
+import { useSidebarOpen } from "@/hooks/use-sidebar-open"
 import { useSidebarWidth } from "@/hooks/use-sidebar-width"
 import { useWorkspace } from "@/hooks/use-workspace"
 import { useTrashSupport } from "@/hooks/use-trash-support"
@@ -49,7 +50,7 @@ export function App() {
   const comparison = useDocumentComparison(workspace.documents, workspace.activePath, workspace.sessionIdForPath)
   const commandGuideVisible = useCommandGuide()
   const sidebar = useSidebarWidth()
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const { open: sidebarOpen, toggle: toggleSidebar } = useSidebarOpen()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const settingsPane = useSettingsPaneWidth()
   const room = useWindowWidth()
@@ -129,7 +130,7 @@ export function App() {
     onSave: () => { if (activeDocument) void workspace.saveDocument(activeDocument.path) },
     onDuplicate: () => { if (activeDocument) void workspace.duplicateDocument(activeDocument.path) },
     onCloseTab: () => { if (activeDocument) workspace.closeDocument(activeDocument.path) },
-    onToggleSidebar: () => setSidebarOpen((current) => !current),
+    onToggleSidebar: toggleSidebar,
     onToggleSource: () => void toggleEditorMode(),
     onOpenSettings: () => {
       setSettingsOpen(true)
@@ -162,7 +163,7 @@ export function App() {
                 size="icon-sm"
                 className="ms-1 shrink-0"
                 aria-label={sidebarOpen ? "Hide the sidebar" : "Show the sidebar"}
-                onClick={() => setSidebarOpen((value) => !value)}
+                onClick={toggleSidebar}
               />
             }
           >
