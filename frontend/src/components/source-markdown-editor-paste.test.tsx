@@ -136,6 +136,40 @@ describe("pasting into a document that does not use newlines", () => {
     expect(written).not.toContain("one\ntwo")
   })
 
+  /** The position could not be asserted from the coordinates - jsdom lays
+      nothing out, so every one of them resolves to the same place, which is why
+      the note above leaves it to the running app. It can be asserted from the
+      question the handler asks, and that question is the whole of an earlier
+      bug: an exact resolution answers null wherever no character sits under the
+      point, which is the blank space to the right of a line, which is where
+      people drop. Measured in the running app before it was fixed, a drop at
+      (558, 210) inside a content box spanning x 322-1154 answered null and the
+      drop did nothing at all; the same coordinates answered 22 when asked for
+      the nearest position.
+
+      So the layout is stood in for here, by a browser that answers the way the
+      real one did. Without this, putting the exact resolution back - one
+      boolean that reads like noise - left all 950 tests passing. */
+  it("drops where there is no character under the pointer", () => {
+    const onChange = vi.fn()
+    // A drop this handler takes over at all: the arriving breaks have to differ
+    // from the file's, or it hands the event back to CodeMirror untouched.
+    const editor = editorFor("alpha\r\n", onChange)
+    // Typed through the two-argument overload: posAtCoords also has a
+    // single-argument form, and the spy resolves to that one on its own.
+    vi.spyOn(editor, "posAtCoords").mockImplementation(
+      ((_coords: { x: number; y: number }, precise?: boolean) => (
+        precise === false ? 5 : null
+      )) as typeof editor.posAtCoords,
+    )
+
+    dropInto(editor, "one\ntwo")
+
+    // Asserted on what would be written, not on doc.toString(), which rejoins
+    // with a newline whatever the file uses.
+    expect(onChange.mock.lastCall?.[0]).toBe("alphaone\r\ntwo\r\n")
+  })
+
   it("gives the reader the lines they dropped", () => {
     const onChange = vi.fn()
     const editor = editorFor("alpha\r\n", onChange)
