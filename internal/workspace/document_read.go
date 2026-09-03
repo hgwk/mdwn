@@ -3,6 +3,7 @@ package workspace
 import (
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"unicode/utf8"
@@ -117,6 +118,16 @@ func refuseIfTooLarge(file *os.File, name string) error {
 		name, ErrTooLarge, megabytes(info.Size()), megabytes(MaxDocumentBytes))
 }
 
+// The refusal names the file's size and the limit in one sentence, so the two
+// have to be able to differ. Rounded to whole megabytes they could not: the
+// limit is exactly 64, so every file between 64.0 and 64.5 MiB was refused with
+// "it is 64 MB and the limit is 64 MB" - and a file just over the limit is the
+// one a reader meets it with. A tenth is enough to separate them, and the tenth
+// is dropped when it is zero so ordinary sizes still read as whole numbers.
 func megabytes(size int64) string {
-	return fmt.Sprintf("%.0f MB", float64(size)/(1024*1024))
+	value := float64(size) / (1024 * 1024)
+	if rounded := math.Round(value * 10); math.Mod(rounded, 10) == 0 {
+		return fmt.Sprintf("%.0f MB", rounded/10)
+	}
+	return fmt.Sprintf("%.1f MB", value)
 }
