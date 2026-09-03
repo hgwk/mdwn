@@ -85,8 +85,26 @@ describe("the settings panel", () => {
   it("points at the menu bar rather than repeating it", () => {
     show()
 
-    expect(screen.getByText(/Every shortcut it answers is on the menu bar/)).toBeTruthy()
+    expect(screen.getByText(/on the menu bar, beside the shortcut that runs/)).toBeTruthy()
     expect(screen.queryByText("Toggle sidebar")).toBeNull()
+  })
+
+  /** It used to say every shortcut MDWN answers is on the menu bar. Find is not,
+      and unlike the other absentee it has no menu item at all: Delete on a
+      focused tab is a second key for Close Tab, which is on File with its own
+      Cmd+W, while find is nowhere. Measured in the running app - Cmd+F opens a
+      panel with Find, Replace and the case, regexp and whole-word toggles, and
+      the menu bar holds the application menu, File, View, Edit and Window with
+      no Find in any of them. A reader who took the sentence at its word and
+      looked there for search would conclude MDWN has none.
+
+      So the sentence now claims what is true of commands, and names the one
+      thing the menus cannot speak for. */
+  it("does not claim the menu bar holds every shortcut, and names the one it does not", () => {
+    show()
+
+    expect(screen.queryByText(/Every shortcut/)).toBeNull()
+    expect(screen.getByText(/find and replace/i)).toBeTruthy()
   })
 
   // Said once, here, rather than only when a reader runs into it.

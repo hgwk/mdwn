@@ -5,9 +5,13 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// Every shortcut the app answers is on a menu, which is where a reader looks for
-// one - and the accelerator beside each item is the reference, rather than a list
-// kept somewhere else that can drift from it. Settings would belong in the
+// Every command the app adds is on a menu, which is where a reader looks for one
+// - and the accelerator beside each item is the reference, rather than a list
+// kept somewhere else that can drift from it. Not every shortcut the app answers
+// though, and the settings panel used to claim otherwise: the editor answers
+// Cmd+F for find and replace, and Delete on a focused tab closes it, and neither
+// is in this manifest, so neither reaches a menu. Wails builds the Edit menu in
+// Objective-C from a role, so adding Find to it is not a line of Go. Settings would belong in the
 // application menu on macOS, and Wails builds that menu in Objective-C from a
 // role with no way to add to it, so it sits at the end of File where Cmd+, still
 // reaches it from anywhere.

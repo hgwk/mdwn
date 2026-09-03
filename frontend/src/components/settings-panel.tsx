@@ -6,6 +6,7 @@ import { SettingsChoice } from "@/components/settings-choice"
 import { Button } from "@/components/ui/button"
 import { usePaneWidth, type PaneWidth } from "@/hooks/use-pane-width"
 import type { EditorMode } from "@/hooks/use-editor-mode"
+import { isMac } from "@/lib/platform"
 import type { Comfort, ThemeMode } from "@/lib/theme"
 
 interface SettingsPanelProps {
@@ -69,6 +70,8 @@ export function useSettingsPaneWidth(): PaneWidth {
   })
 }
 
+const findShortcut = isMac ? "\u2318F" : "Ctrl+F"
+
 export function SettingsPanel(props: SettingsPanelProps) {
   const { pane, drawnWidth } = props
   const panel = useRef<HTMLElement>(null)
@@ -117,8 +120,14 @@ export function SettingsPanel(props: SettingsPanelProps) {
       </header>
 
       <div className="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto px-3 py-4">
+        {/* It said every shortcut MDWN answers is on the menu bar. Two are not,
+            and neither is in the manifest the menus are built from: the editor
+            answers the find shortcut below, and Delete on a focused tab closes
+            it. A reader who looked on the menu bar for search would have found
+            no Find anywhere and concluded there was none. */}
         <p className="text-[11px] leading-5 text-muted-foreground">
-          What MDWN remembers between sessions. Every shortcut it answers is on the menu bar, beside the command it runs.
+          What MDWN remembers between sessions. The commands MDWN adds are on the menu bar, beside the shortcut that runs them.
+          The editor answers the usual editing keys as well, and {findShortcut} for find and replace.
         </p>
 
         <SettingsChoice
