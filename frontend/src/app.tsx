@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 import { Wordmark } from "@/components/wordmark"
+import { useReturnToTheDocument } from "@/lib/field-refusal"
 import { useTheme } from "@/hooks/use-theme"
 import { useWindowWidth } from "@/hooks/use-window-width"
 import { fitPanes, fittedPaneMaximums } from "@/lib/fit-panes"
@@ -75,6 +76,10 @@ export function App() {
   // Which open document this is, rather than where it currently lives, so a
   // rename does not rebuild the editor. Read here so the key and the editor agree.
   const documentSession = activeDocument ? workspace.sessionIdForPath(activeDocument.path) : undefined
+  // Dismissing a strip takes the button the reader just pressed out of the page,
+  // and the focus with it. Both strips hand it back here, to whichever pane is
+  // drawing the document.
+  const [documentRegion, returnToTheDocument] = useReturnToTheDocument<HTMLElement>()
   const toggleEditorMode = useSafeEditorModeToggle({
     mode: editorMode.mode,
     activePath: activeDocument?.path ?? null,
@@ -189,9 +194,9 @@ export function App() {
         onResolve={(path, choice) => void workspace.resolveConflict(path, choice)}
         onRestore={(path) => void workspace.restoreDocument(path)}
         onRetry={(path) => void workspace.retryDocument(path)}
-        onDismiss={workspace.dismissError}
+        onDismiss={(path) => { returnToTheDocument(); workspace.dismissError(path) }}
       />
-      <OperationAlert message={workspace.operationAlert} retryable={workspace.operationAlertRetryable} busy={workspace.operationRetryBusy} onRetry={() => void workspace.retryOperationWorkspace()} onDismiss={workspace.dismissOperationError} />
+      <OperationAlert message={workspace.operationAlert} retryable={workspace.operationAlertRetryable} busy={workspace.operationRetryBusy} onRetry={() => void workspace.retryOperationWorkspace()} onDismiss={() => { returnToTheDocument(); workspace.dismissOperationError() }} />
 
       <div className="flex min-h-0 flex-1">
         {sidebarOpen && (
@@ -224,6 +229,10 @@ export function App() {
         )}
 
         <section
+          /* Dismissing a strip above takes its own button out of the page and
+             the focus lands on the body; this is where it goes instead, when
+             nobody else has claimed it. */
+          ref={documentRegion}
           id={DOCUMENT_PANEL_ID}
           role="tabpanel"
           aria-labelledby={activeDocument ? documentTabId(activeDocument.path) : undefined}

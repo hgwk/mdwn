@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useCallback, useEffect, useRef } from "react"
 
 /**
  * A refused field has to say it was refused, and the reason has to be reachable
@@ -89,4 +89,39 @@ export function useFocusWhileWorking<T extends HTMLElement>(busy: boolean) {
   }, [busy])
 
   return control
+}
+
+/**
+ * The document a dismissed strip hands the focus back to.
+ *
+ * useFocusWhileWorking above covers a button that is disabled and comes back.
+ * Dismissing is the other half: the button leaves the page for good, so there
+ * is nothing to return the focus to and the browser drops it on the body.
+ * Measured in the running app with real keystrokes - typing in a document, a
+ * save failure, then Dismiss - the active element was <body> and one Tab from
+ * there went to "New document" in the sidebar. The reader's place in their own
+ * text was gone, which is the same consequence the comment above records for
+ * the disabled case.
+ *
+ * Moved before the button goes rather than chased afterwards. A first version
+ * waited for the last strip to disappear and then picked the focus up off the
+ * body, and in the app it did nothing at all twice over: a save failure
+ * dismissed on a read-only document leaves the read-only banner behind, and
+ * dismissing one of two strips leaves the other, so "every strip has gone" was
+ * never true at the moment the focus was dropped. Called from the dismiss
+ * handler, the focus is still on the button and simply moves off it, so there
+ * is no window in which nobody holds it.
+ *
+ * Only the reader's own press is wired to this, so it takes the focus from
+ * nobody: pressing the button is already how they gave it up.
+ */
+export function useReturnToTheDocument<T extends HTMLElement>() {
+  const region = useRef<T>(null)
+  // Whichever pane is in front: the source editor's text is contenteditable,
+  // and the formatted preview is a scroller made focusable so the arrow keys
+  // reach it. Neither matches a plain button, which has no tabindex of its own.
+  const returnFocus = useCallback(() => {
+    region.current?.querySelector<HTMLElement>('[contenteditable="true"], [tabindex="0"]')?.focus()
+  }, [])
+  return [region, returnFocus] as const
 }
