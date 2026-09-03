@@ -13,6 +13,7 @@ import {
   decodeMarkdownFragment,
   isLocalMarkdownHref,
   OPEN_MARKDOWN_LINK_EVENT,
+  readerAskedForAFragment,
   refusedLinkMessage,
   scrollMarkdownFragment,
   type OpenMarkdownLinkDetail,
@@ -201,6 +202,10 @@ function FormattedMarkdownPreview(
 
   const restorePlace = () => {
     if (documentSession === undefined) return
+    // A link that named a fragment has already decided where this document
+    // starts, and the place remembered a moment ago is the fragment's own
+    // scroll, written down while the preview was still filling in.
+    if (readerAskedForAFragment()) return
     const found = blocks()
     const index = recallPreviewPosition(documentSession, found.length)
     if (index === null) return

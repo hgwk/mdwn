@@ -5,6 +5,8 @@ import { PREVIEW_PANE_CLASS } from "@/editor/preview-markup"
 import {
   OPEN_MARKDOWN_LINK_EVENT,
   resolveMarkdownLink,
+  openDocumentAtFragment,
+  readerAskedForAFragment,
   refusedLinkMessage,
   scrollMarkdownFragment,
   type OpenMarkdownLinkDetail,
@@ -48,9 +50,13 @@ export function useMarkdownLinks(
       cancelPendingScroll?.()
       cancelPendingScroll = null
       void (async () => {
+        // Said before the document opens, because the preview that arrives
+        // decides what to do about its remembered place as it becomes ready.
+        if (target.fragment) openDocumentAtFragment()
         try {
           await openDocumentRef.current(target.path)
         } catch {
+          readerAskedForAFragment()
           return
         }
         if (request !== navigation || !target.fragment) return
