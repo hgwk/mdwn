@@ -182,7 +182,7 @@ func (s *Service) Trash(path, expectedIdentity string) (TrashResult, error) {
 		err = moveToSystemTrash(resolved)
 	}
 	if err != nil {
-		return TrashResult{}, err
+		return TrashResult{}, shortenNameInside(err, name)
 	}
 	return s.finishTrashedEntry(before, resolved, inspected.isDir, s.snapshot), nil
 }
@@ -264,4 +264,28 @@ func validName(requested string) (string, error) {
 		return "", errors.New("name must be one visible file or folder name")
 	}
 	return name, nil
+}
+
+// shortenNameInside bounds the name in a sentence this package did not write.
+//
+// The Trash refusal is AppKit's own - kept on purpose, because it names the file
+// and explains the cause in the platform's words - and it embeds that name at
+// whatever length it is. Every refusal composed here passes the name through
+// shortName first; this one had no such step, so a 201 character name reached
+// the reader's strip whole, 282 characters with the reason at the end of them.
+//
+// The name MDWN asked to trash is replaced with its short form rather than the
+// sentence being parsed: the sentence is localised, and where it puts its quotes
+// is not ours to assume.
+func shortenNameInside(err error, name string) error {
+	short := shortName(name)
+	if short == name {
+		return err
+	}
+	said := err.Error()
+	replaced := strings.ReplaceAll(said, name, short)
+	if replaced == said {
+		return err
+	}
+	return errors.New(replaced)
 }
