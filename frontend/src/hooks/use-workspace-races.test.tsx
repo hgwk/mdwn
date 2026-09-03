@@ -84,6 +84,33 @@ describe("workspace lifecycle races", () => {
     expect(view.result.current.activePath).toBeNull()
   })
 
+  /** The other branch of the same try. A read that succeeds late is dropped and
+      the test above says so; a read that *fails* late reported into whichever
+      workspace is open by then - so a folder the reader had left could put a
+      strip above their editor naming a document that is not in this workspace
+      at all, and these strips stay until they are dismissed. Removing that
+      guard failed nothing, which is how it stayed unnoticed. */
+  it("says nothing about a document read that fails after the workspace changes", async () => {
+    const reading = deferred<typeof document>()
+    bindings.ReadDocument.mockReturnValue(reading.promise)
+    const view = renderHook(() => useWorkspace())
+    let opening!: Promise<void>
+    act(() => { opening = view.result.current.openDocument(document.path) })
+
+    const other = { path: "/other", name: "other", entries: [] }
+    bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(other))
+    bindings.ReopenWorkspace.mockResolvedValue(other)
+    await act(async () => { await view.result.current.openWorkspace() })
+    await act(async () => {
+      reading.reject(new Error('"one.md" could not be read'))
+      await opening
+    })
+
+    expect(view.result.current.snapshot?.path).toBe("/other")
+    expect(view.result.current.operationAlert).toBeNull()
+    expect(view.result.current.actionError).toBeNull()
+  })
+
   it("does not change a later tab selection when an earlier close finishes", async () => {
     const second = { ...document, path: "/w/two.md", name: "two.md" }
     bindings.ReadDocument.mockImplementation(async (path: string) => path === second.path ? second : document)
