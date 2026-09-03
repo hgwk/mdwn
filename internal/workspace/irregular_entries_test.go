@@ -58,15 +58,22 @@ func TestAWorkspaceWithANamedPipeStillOpens(t *testing.T) {
 // hands MDWN a path it never listed.
 func TestReadingANamedPipeIsRefusedRatherThanWaitedOn(t *testing.T) {
 	root := resolvedTempDir(t)
+	service := NewService()
+	// Opened before the pipe exists, which is what this case is: a path handed
+	// over that the scan never listed. It also keeps the setup off the one
+	// syscall that can block - Open runs on this goroutine with no timeout
+	// around it, so if the scan ever stopped skipping irregular entries this
+	// line would hang the test binary until the whole package timed out,
+	// burying the fast, clear failure the test above reports for the same
+	// regression.
+	if _, err := service.Open(root); err != nil {
+		t.Fatal(err)
+	}
 	pipe := filepath.Join(root, "pipe.md")
 	if err := syscall.Mkfifo(pipe, 0o644); err != nil {
 		t.Skipf("this filesystem has no named pipes: %v", err)
 	}
 	unblockPipe(t, pipe)
-	service := NewService()
-	if _, err := service.Open(root); err != nil {
-		t.Fatal(err)
-	}
 
 	done := make(chan error, 1)
 	go func() {
