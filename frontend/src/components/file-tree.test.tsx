@@ -266,4 +266,50 @@ describe("FileTree", () => {
     fireEvent.keyDown(row, { key: "Enter" })
     expect(opened).toEqual([])
   })
+
+  /** Revealing the folders around the open document used to cost one render
+      each. A closed folder draws no children, so the folder holding the document
+      opened itself in an effect, which mounted the next one, which opened itself
+      - and React stops a chain of updates from an effect at fifty. Measured in
+      the running app on a workspace of nested folders, following a link to a
+      document inside them: at depth 40 the tree revealed all 42 rows, and at
+      depth 60 the whole app unmounted with "Maximum update depth exceeded" -
+      a blank window, every open document gone with it.
+
+      A folder that is mounted already holding the open document therefore starts
+      open, so the whole chain settles in one pass. Closing one by hand still
+      works, and the effect still reveals a folder when the reader opens a
+      document somewhere else. */
+  it("reveals a document nested deeper than React will chain updates", () => {
+    const depth = 80
+    let child: WorkspaceEntry = entry("deep.md", "/" + Array.from({ length: depth }, (_, i) => `d${i}`).join("/") + "/deep.md")
+    for (let level = depth - 1; level >= 0; level -= 1) {
+      const path = "/" + Array.from({ length: level + 1 }, (_, i) => `d${i}`).join("/")
+      child = entry(`d${level}`, path, true, [child])
+    }
+
+    render(
+      <FileTree
+        entries={[child]}
+        activePath={"/" + Array.from({ length: depth }, (_, i) => `d${i}`).join("/") + "/deep.md"}
+        favoritePaths={new Set()}
+        onOpen={async () => {}}
+        onToggleFavorite={() => {}}
+        onRename={() => {}}
+        onRenameTo={async () => {}}
+        onTrash={() => {}}
+        onMoveRequest={() => {}}
+        onMove={async () => {}}
+        onSetLabel={() => {}}
+        onSetIcon={async () => {}}
+        onResetIcon={() => {}}
+        trashSupported={true}
+        trashDisplayName="Trash"
+      />,
+    )
+
+    expect(screen.getByText("deep")).toBeTruthy()
+    expect(screen.getAllByRole("treeitem")).toHaveLength(depth + 1)
+  })
 })
+

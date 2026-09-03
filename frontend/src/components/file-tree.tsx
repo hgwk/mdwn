@@ -307,7 +307,18 @@ const MemoFileRow = memo(FileRow)
 
 function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbablePath, ...actions }: FileTreeProps & { entry: WorkspaceEntry; depth: number }) {
   const sidebarWidth = actions.sidebarWidth ?? defaultSidebarWidth
-  const [open, setOpen] = useState(false)
+  // Already open when this folder is mounted holding the open document. The
+  // effect below reveals a folder when the reader opens a document elsewhere,
+  // but it cannot do the mounting case: a closed folder draws no children, so
+  // each level opened itself, mounted the next, and waited for it to do the
+  // same - one render per level, and React stops a chain of updates from an
+  // effect at fifty. Measured in the running app, following a link to a document
+  // 60 folders down: the whole app unmounted with "Maximum update depth
+  // exceeded", a blank window with every open document gone. Deciding it here
+  // settles the whole chain in one pass.
+  const [open, setOpen] = useState(
+    () => !collapsed && Boolean(activePath) && containsPath(entry.children ?? [], activePath!),
+  )
   const [renaming, setRenaming] = useState(false)
   // Set Icon from the menu opens the field on this row rather than a dialog, so
   // the row it belongs to is the one that owns the state.
