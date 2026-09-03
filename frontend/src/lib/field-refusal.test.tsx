@@ -31,12 +31,12 @@ afterEach(cleanup)
 
 describe("a field whose name was refused", () => {
   it("has the focus, so the reader can fix the name", async () => {
-    render(<Form refuseWith="name must be one visible file or folder name" />)
+    render(<Form refuseWith="a name cannot begin with a dot" />)
     const field = screen.getByRole("textbox", { name: "Name" })
     field.focus()
 
     fireEvent.submit(field.closest("form")!)
-    await waitFor(() => expect(screen.getByText(/one visible file/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/cannot begin with a dot/)).toBeTruthy())
 
     expect(document.activeElement).toBe(field)
   })

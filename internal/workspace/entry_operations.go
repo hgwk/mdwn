@@ -258,10 +258,26 @@ func (s *Service) entry(path string) (string, os.FileInfo, error) {
 	return resolved, info, nil
 }
 
+// One sentence used to cover all of these, and a reader could not tell which
+// rule they had broken: "notes/todo.md", ".env" and an empty field all answered
+// "name must be one visible file or folder name". Each mistake asks for
+// something different - choose the folder separately, pick a visible name, type
+// anything at all - and the move guard above already insists on that
+// distinction for its own two.
 func validName(requested string) (string, error) {
 	name := strings.TrimSpace(requested)
-	if name == "" || name == "." || name == ".." || strings.HasPrefix(name, ".") || filepath.Base(name) != name {
-		return "", errors.New("name must be one visible file or folder name")
+	if name == "" {
+		return "", errors.New("choose a name")
+	}
+	// "." and ".." are covered by the same rule and want the same sentence: both
+	// begin with a dot, and neither is a name this app will create.
+	if strings.HasPrefix(name, ".") {
+		return "", errors.New("a name cannot begin with a dot")
+	}
+	// filepath.Base answers the question for the platform - a backslash divides
+	// on Windows and is an ordinary character here.
+	if filepath.Base(name) != name {
+		return "", errors.New("a name cannot contain a path separator")
 	}
 	return name, nil
 }
