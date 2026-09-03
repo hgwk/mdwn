@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { TrashEntryDialog } from "@/components/trash-entry-dialog"
+import { ActionBusy, ActionCancelled } from "@/hooks/use-unsaved-guard"
 import type { TrashTarget, WorkspaceEntry } from "@/types"
 
 const file = (name: string): WorkspaceEntry => ({ name, path: `/w/${name}`, isDir: false }) as WorkspaceEntry
@@ -17,12 +18,12 @@ function deferred() {
   return { promise, resolve }
 }
 
-function show(entry: WorkspaceEntry) {
+function show(entry: WorkspaceEntry, onTrash: () => Promise<void> = async () => {}) {
   render(
     <TrashEntryDialog
       target={target(entry)}
       onOpenChange={() => {}}
-      onTrash={async () => {}}
+      onTrash={onTrash}
       displayName="Trash"
       recoverable
     />,
@@ -55,6 +56,34 @@ describe("TrashEntryDialog", () => {
     const said = screen.getByText(/everything in it/i).textContent ?? ""
     expect(said).toContain("one document")
     expect(said).not.toContain("1 document,")
+  })
+
+  /** Cancelling the unsaved-work guard rejects the trash with ActionCancelled,
+      and this dialog turned every rejection into a refusal - so the prompt read
+      "Move “locked” to Trash?" with "action cancelled" under it, a lowercase
+      internal string in a role=alert, presented as though the trash had failed
+      when the reader had just said no. Measured in the app. reportGuardFailure
+      already passes a cancellation over for the strip, and its comment says why:
+      the strip and this dialog must not say different things about one event. */
+  it("says nothing when the reader cancelled the action themselves", async () => {
+    const onTrash = () => Promise.reject(new ActionCancelled("action cancelled"))
+    show(folder([file("a.md")]), onTrash)
+
+    fireEvent.click(screen.getByRole("button", { name: /Move to Trash/i }))
+    await waitFor(() => expect(screen.getByRole("button", { name: /Move to Trash/i }).hasAttribute("disabled")).toBe(false))
+
+    expect(screen.queryByText(/action cancelled/i)).toBeNull()
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  /** A cancellation that carries a sentence for the reader still shows it. */
+  it("still shows the reason when another prompt was already waiting", async () => {
+    const onTrash = () => Promise.reject(new ActionBusy("Nothing was started while another prompt was waiting for an answer."))
+    show(folder([file("a.md")]), onTrash)
+
+    fireEvent.click(screen.getByRole("button", { name: /Move to Trash/i }))
+
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("another prompt was waiting"))
   })
 
   it("does not claim contents for an empty folder", () => {

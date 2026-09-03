@@ -32,6 +32,22 @@ export class GuardedSaveFailure extends Error {
     than a message so the distinction cannot rot. */
 export class ActionBusy extends ActionCancelled {}
 
+/** Whether a rejection is the reader answering "no" rather than something going
+    wrong, and so has nothing to report.
+ *
+ *  reportGuardFailure already makes this distinction for the workspace strip,
+ *  and its comment says why it matters: the strip and a dialog that also shows
+ *  the reason must not come to say different things about one event. Cancelling
+ *  the unsaved-work guard rejected the trash with ActionCancelled, whose message
+ *  is the internal "action cancelled" - the strip passed it over and the trash
+ *  prompt printed it in a role=alert, as though the trash had failed.
+ *
+ *  ActionBusy is a cancellation too, and it is not silent: its message is a
+ *  sentence written for the reader. */
+export function cancelledByTheReader(cause: unknown): boolean {
+  return cause instanceof ActionCancelled && !(cause instanceof ActionBusy)
+}
+
 export function useUnsavedGuard(sessions: Sessions) {
   const [unsavedAction, setUnsavedAction] = useState<UnsavedAction | null>(null)
   const [resolvingUnsaved, setResolvingUnsaved] = useState(false)

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { useFocusAfterRefusal } from "@/lib/field-refusal"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { shortenName } from "@/lib/display-name"
+import { cancelledByTheReader } from "@/hooks/use-unsaved-guard"
 import type { TrashTarget, WorkspaceEntry } from "@/types"
 import { displayErrorMessage } from "@/lib/go-error-message"
 import { countDocuments } from "@/lib/count-documents"
@@ -75,7 +76,10 @@ export function TrashEntryDialog({ target, onOpenChange, onTrash, displayName, r
         if (requestGeneration.current === request) onOpenChange(false)
       })
       .catch((cause) => {
-        if (requestGeneration.current === request) setRefusal(displayErrorMessage(cause))
+        if (requestGeneration.current !== request) return
+        // The reader's own "no" is not a refusal to show them.
+        if (cancelledByTheReader(cause)) return
+        setRefusal(displayErrorMessage(cause))
       })
       .finally(() => {
         if (requestGeneration.current === request) {
