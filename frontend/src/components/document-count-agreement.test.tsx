@@ -62,7 +62,7 @@ describe("how many documents a folder holds", () => {
         onOpenChange={() => {}} onTrash={async () => {}} displayName="Trash" recoverable
       />,
     )
-    const onThePrompt = spoken(screen.getByText(/documents inside it/i).textContent ?? "")
+    const onThePrompt = spoken(screen.getByText(/everything in it/i).textContent ?? "")
 
     expect(onThePrompt).toBe(inTheFooter)
     // Named outright as well: an agreement test alone passes if both go wrong

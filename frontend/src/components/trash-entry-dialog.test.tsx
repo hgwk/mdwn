@@ -32,16 +32,29 @@ function show(entry: WorkspaceEntry) {
 describe("TrashEntryDialog", () => {
   afterEach(cleanup)
 
-  it("says how much a folder is taking with it", () => {
+  /** The count is of what MDWN shows, and a folder holds more than that: the
+      scan passes over anything beginning with a dot, symbolic links, and every
+      file that is not Markdown, all of which go to Trash with the folder.
+      Measured in the app on a folder of seven files - two documents, a .csv, a
+      .txt, a .png, a .env and a .git - the prompt said "the 2 documents inside
+      it", which is the reader's whole picture of that folder at the one moment
+      it matters. The count stays, because scale is what it is for; the sentence
+      stops implying the documents are all of it. */
+  it("says the whole folder goes, and how many documents it knows of", () => {
     show(folder([file("a.md"), file("b.md"), folder([file("c.md")])]))
 
-    expect(screen.getByText(/3 documents inside it/i)).toBeTruthy()
+    const said = screen.getByText(/everything in it/i).textContent ?? ""
+    expect(said).toContain("everything in it")
+    expect(said).toContain("3 documents")
+    expect(said).toContain("can be recovered")
   })
 
   it("counts a single document in the singular", () => {
     show(folder([file("only.md")]))
 
-    expect(screen.getByText(/the document inside it/i)).toBeTruthy()
+    const said = screen.getByText(/everything in it/i).textContent ?? ""
+    expect(said).toContain("one document")
+    expect(said).not.toContain("1 document,")
   })
 
   it("does not claim contents for an empty folder", () => {

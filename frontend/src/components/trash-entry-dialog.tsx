@@ -17,13 +17,25 @@ interface TrashEntryDialogProps {
 }
 
 /** Trashing a folder is the least reversible thing MDWN does, and the prompt
-    used to read the same whether the folder held one note or three hundred. */
+    used to read the same whether the folder held one note or three hundred.
+    So it counts - but the count is of what MDWN shows, and a folder holds more
+    than that: the scan passes over anything beginning with a dot, symbolic
+    links, and every file that is not Markdown, and all of it goes to Trash with
+    the folder. Measured in the app on a folder of seven files - two documents, a
+    .csv, a .txt, a .png, a .env and a .git - the prompt said "the 2 documents
+    inside it", which was the reader's entire picture of that folder at the one
+    moment it mattered. The count stays, because scale is what it is for; the
+    sentence no longer implies the documents are all of it.
+
+    Nothing is claimed for a folder MDWN sees nothing in, because it cannot tell
+    an empty folder from one holding only hidden files without walking the very
+    entries it skips. */
 function subject(entry: WorkspaceEntry) {
   if (!entry.isDir) return "The document"
   const total = countDocuments(entry.children ?? [])
   if (total === 0) return "The folder"
-  if (total === 1) return "The folder and the document inside it"
-  return `The folder and the ${total} documents inside it`
+  const documents = total === 1 ? "one document" : `${total} documents`
+  return `The folder and everything in it, including ${documents},`
 }
 
 export function TrashEntryDialog({ target, onOpenChange, onTrash, displayName, recoverable }: TrashEntryDialogProps) {
