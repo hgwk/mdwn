@@ -50,6 +50,25 @@ describe("resolveMarkdownLink", () => {
     expect(isLocalMarkdownHref("javascript:payload.md")).toBe(false)
   })
 
+  /** The cell this matrix implied and did not hold: encoded *and* unsafe. The
+      four above are each caught by the check before the percent-decoding, so
+      the second check after it - the one that stops a scheme or an authority
+      arriving encoded - could be deleted with all 963 tests still passing.
+
+      Removing it changes no outcome the reader sees today, which is why nothing
+      noticed: every one of these is refused a second time by
+      resolveMarkdownLink, as the case below pins "even when called directly".
+      What it changes is which of the two refusals runs, and this is the first
+      of the two layers. */
+  it("is not fooled by a scheme or an authority that arrives encoded", () => {
+    expect(isLocalMarkdownHref("javascript%3Aalert(1).md")).toBe(false)
+    expect(isLocalMarkdownHref("%2F%2Fexample.com/x.md")).toBe(false)
+    expect(isLocalMarkdownHref("HTTPS%3A%2F%2Fexample.com/x.md")).toBe(false)
+    expect(isLocalMarkdownHref("file%3A%2F%2F%2Fetc/hosts.md")).toBe(false)
+    // A relative path that only looks encoded is still a document.
+    expect(isLocalMarkdownHref("notes%2Freal.md")).toBe(true)
+  })
+
   it.each([
     "javascript:payload.md",
     "%6aavascript:payload.md",
