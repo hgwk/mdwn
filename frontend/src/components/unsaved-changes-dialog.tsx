@@ -11,8 +11,15 @@ interface UnsavedChangesDialogProps {
 
 export function UnsavedChangesDialog({ action, resolving, onResolve }: UnsavedChangesDialogProps) {
   const names = action ? summarizeNames(action.documentNames) : ""
+  // Escape and the backdrop mean Cancel, as they do in every other prompt here -
+  // and, as there, they are ignored while the save this dialog started is still
+  // running, so a reader cannot walk away from an operation mid-flight and leave
+  // the guard with nobody to answer it.
+  const dismiss = (open: boolean) => {
+    if (!open && !resolving) onResolve("cancel")
+  }
   return (
-    <AlertDialog open={Boolean(action)}>
+    <AlertDialog open={Boolean(action)} onOpenChange={dismiss}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{action?.title}</AlertDialogTitle>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog"
@@ -38,5 +38,33 @@ describe("the unsaved changes prompt", () => {
     )
 
     expect(screen.getByText(/one\.md, two\.md/)).toBeTruthy()
+  })
+})
+
+/** Every other prompt in the app wires Escape to its own cancel path and
+    refuses it while the operation is in flight - trash, rename, move, both
+    create dialogs. This one stands in front of all of them, so a reader meets
+    it more often than any of them. */
+describe("dismissing the unsaved changes prompt", () => {
+  afterEach(cleanup)
+
+  const action = { title: "Save changes before quitting?", description: "d", documentNames: ["one.md"] } as UnsavedAction
+
+  it("cancels when the reader presses Escape", () => {
+    const chosen: string[] = []
+    render(<UnsavedChangesDialog action={action} resolving={false} onResolve={(choice) => chosen.push(choice)} />)
+
+    fireEvent.keyDown(document, { key: "Escape" })
+
+    expect(chosen).toEqual(["cancel"])
+  })
+
+  it("ignores Escape while the save it started is still running", () => {
+    const chosen: string[] = []
+    render(<UnsavedChangesDialog action={action} resolving onResolve={(choice) => chosen.push(choice)} />)
+
+    fireEvent.keyDown(document, { key: "Escape" })
+
+    expect(chosen).toEqual([])
   })
 })
