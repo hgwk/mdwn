@@ -57,6 +57,9 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
   // would refuse a good snapshot the moment the reader typed after scrolling,
   // which is most of the time.
   const snapshotLength = useRef(0)
+  // Which document the text in the editor came from, so a change of document is
+  // told apart from a re-render of the same one.
+  const lastSession = useRef(documentSession)
   const capture = useRef<() => void>(() => {})
 
   useEffect(() => {
@@ -212,7 +215,17 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     const nextSeparator = lineSeparatorOf(content)
     const separatorChanged = editor.state.lineBreak !== nextSeparator
     const sourceChanged = documentText(editor.state) !== content
-    if (!sourceChanged && !separatorChanged) return
+    // A different document is a different source even when it reads the same.
+    // This effect used to ask only whether the text had changed, and two
+    // documents holding the same text left the previous one's history in place:
+    // undo returned the text from before the edit - belonging to the document
+    // the reader had left - into the one now in front of them, and autosave
+    // wrote it to that file. app.tsx keys the editor per document for this
+    // reason and says so; nothing here answered for it, which is why replacing
+    // that key with a constant broke no test.
+    const documentChanged = lastSession.current !== documentSession
+    lastSession.current = documentSession
+    if (!sourceChanged && !separatorChanged && !documentChanged) return
 
     synchronizingExternalContent.current = true
     try {
@@ -232,7 +245,12 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     } finally {
       synchronizingExternalContent.current = false
     }
-  }, [content])
+    // The document belongs in here beside the text. An autosaved edit brings the
+    // prop up to the editor's own text while the document is still the same, so
+    // the switch that follows carries a prop of equal value - and React does not
+    // re-run an effect for an equal string. Without this the guard above never
+    // ran on the one case it was written for.
+  }, [content, documentSession])
 
   return (
     <>

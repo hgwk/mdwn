@@ -57,4 +57,69 @@ describe("undo after the text has been replaced from disk", () => {
 
     expect(first.view.state.doc.sliceString(0, first.view.state.doc.length, first.view.state.lineBreak)).toBe("mine\r\nedited")
   })
+
+  /** The effect above notices a different *text*, and a different document is
+      not always a different text. Two documents holding the same text left the
+      previous one's history in place: measured by calling undo directly with
+      the editor kept across the change, it returned true and put "X" - the text
+      before the edit, belonging to the document the reader had left - into the
+      one now in front of them, which autosave then wrote to that file.
+
+      app.tsx keys the editor per document and its comment calls that key
+      load-bearing for exactly this. It is: with the key replaced by a constant
+      every one of the 947 tests still passed, because nothing here answered for
+      the case the key was covering. The editor answers for it now, and the key
+      stays as the outer half. */
+  it("leaves nothing to undo when the next document holds the same text", () => {
+    const first = show("X\n")
+    first.view.dispatch({ changes: { from: 0, insert: "EDIT " } })
+    expect(first.view.state.doc.toString()).toBe("EDIT X\n")
+
+    first.rerender(
+      <SourceMarkdownEditor documentSession={2} content={"EDIT X\n"} onChange={() => {}} />,
+    )
+
+    expect(undo(first.view)).toBe(false)
+    expect(first.view.state.doc.toString()).toBe("EDIT X\n")
+  })
+
+  /** Same document, same text, no reason to drop anything: this is the ordinary
+      re-render, and taking the history there would cost the reader their undo
+      for nothing. */
+  it("keeps the history when the same document re-renders", () => {
+    const first = show("X\n")
+    first.view.dispatch({ changes: { from: 0, insert: "EDIT " } })
+
+    first.rerender(
+      <SourceMarkdownEditor documentSession={1} content={"EDIT X\n"} onChange={() => {}} />,
+    )
+
+    expect(undo(first.view)).toBe(true)
+    expect(first.view.state.doc.toString()).toBe("X\n")
+  })
+
+  /** The sequence the app actually produces, and the one the first version of
+      this guard missed: the edit is autosaved, so the content prop catches up
+      with the editor while the document is still the same, and the switch that
+      follows carries a prop of exactly equal value. React re-runs an effect on
+      a changed dependency, and an equal string is not one - so a guard that
+      lives in the text effect has to name the document as a dependency too, or
+      it never runs on the only case it was written for. */
+  it("leaves nothing to undo when the switch changes no text at all", () => {
+    const first = show("X\n")
+    first.view.dispatch({ changes: { from: 0, insert: "EDIT " } })
+    // Autosave: the prop catches up, same document.
+    first.rerender(
+      <SourceMarkdownEditor documentSession={1} content={"EDIT X\n"} onChange={() => {}} />,
+    )
+
+    // The next document, holding the same text to the character.
+    first.rerender(
+      <SourceMarkdownEditor documentSession={2} content={"EDIT X\n"} onChange={() => {}} />,
+    )
+
+    expect(undo(first.view)).toBe(false)
+    expect(first.view.state.doc.toString()).toBe("EDIT X\n")
+  })
 })
+
