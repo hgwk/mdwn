@@ -51,4 +51,20 @@ describe("a document the editor cannot display", () => {
     expect(said).toContain("report.md")
     quiet.mockRestore()
   })
+  /** Shortening bounds the label at 48 glyphs, and that is not the same as
+      fitting. Measured in the running app at the app's minimum window width
+      with the sidebar at its widest, on a document named in wide glyphs that
+      really does throw: the sentence ran 463px through a 360px pane with no
+      scrollbar to reach it, and because it is centred it was cut at both ends -
+      the reader lost "to carry on.", which is the only part telling them what
+      to do about it. */
+  it("lets an unbreakable name wrap, so the way out of the failure stays readable", () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {})
+
+    render(<EditorFailureBoundary label={"W".repeat(41) + "x.md"}><Throws /></EditorFailureBoundary>)
+
+    expect(screen.getByRole("status").className).toContain("[overflow-wrap:anywhere]")
+    quiet.mockRestore()
+  })
 })
+

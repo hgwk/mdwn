@@ -31,7 +31,7 @@ export class EditorFailureBoundary extends Component<
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">
+      <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">
         “{shortenPath(this.props.label)}” could not be shown. Nothing was written to it. Close its tab to carry on.
       </div>
     )

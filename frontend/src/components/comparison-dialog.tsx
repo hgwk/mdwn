@@ -47,7 +47,11 @@ export function ComparisonDialog(
         <form onSubmit={submit}>
           <DialogHeader>
             <DialogTitle>Compare Documents</DialogTitle>
-            <DialogDescription>
+            {/* The label is a reader-supplied name. Shortened, it is still up
+                to 48 glyphs with no break in it, which widened this dialog's
+                content past its own frame and clipped Compare off it - the
+                shape the trash prompt's title hit first. */}
+            <DialogDescription className="[overflow-wrap:anywhere]">
               {candidates.length
                 ? `Choose the document to put beside “${shortenPath(activeLabel)}”.`
                 : "Open a second document to compare this one with."}

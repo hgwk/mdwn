@@ -91,3 +91,26 @@ describe("a long label in the description", () => {
     expect(description.textContent).not.toContain("…")
   })
 })
+
+/** Shortening bounds the name to 48 glyphs, and this dialog already does that -
+    but 48 unbreakable wide glyphs are still 487px of one word, and in the
+    running app at the app's own minimum window width that widened the 384px
+    dialog's content past its frame: the select was cut off, Cancel was sliced
+    in half, and Compare was clipped away entirely, so the reader could not
+    accept the dialog at all. Every other prompt here pairs the shortening with
+    a wrap for exactly this shape. */
+describe("a name with no break in it", () => {
+  it("is allowed to wrap so it cannot push the buttons out of the dialog", () => {
+    show({ activeLabel: "W".repeat(44) + ".md" })
+
+    const sentence = screen.getByText(/Choose the document to put beside/)
+    expect(sentence.className).toContain("[overflow-wrap:anywhere]")
+  })
+
+  it("wraps the empty-handed sentence too, since the reader's name is not in it", () => {
+    show({ candidates: [] })
+
+    expect(screen.getByText(/Open a second document/).className).toContain("[overflow-wrap:anywhere]")
+  })
+})
+
