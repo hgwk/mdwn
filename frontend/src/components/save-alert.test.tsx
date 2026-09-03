@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { SaveAlert } from "@/components/save-alert"
-import type { DocumentSaveIssue } from "@/lib/document-save-issue"
+import { classifyDocumentSaveFailure, type DocumentSaveIssue } from "@/lib/document-save-issue"
 
 const path = "/w/team/note.md"
 const noOpProps = {
@@ -247,3 +247,35 @@ describe("the dismiss control's name", () => {
     expect(screen.getByRole("button", { name: "Dismiss save failure" })).toBeTruthy()
   })
 })
+
+/** Driven through the real classifier rather than a hand-written message,
+    because that is the only way this can go wrong. reasonOnly takes the
+    backend's leading name off a reason whose headline already named the
+    document, and it finds that name with readGoQuotedName - which only reads
+    Go's straight quotes. Every other sentence in these strips uses curly ones,
+    so the two styles look like an oversight worth tidying; tidying them puts the
+    double-naming back, and the tests that would have caught it pinned the
+    quote character in a different file, not this behaviour. Making the quotes
+    curly left all 23 of these passing. */
+describe("a reason that opens with the name the headline already said", () => {
+  it("says the document once", () => {
+    const issue = classifyDocumentSaveFailure(path, new Error('"note.md" ran out of room on the disk'))
+
+    render(<SaveAlert {...noOpProps} issue={issue} issueLabel="team/note.md" />)
+
+    const said = screen.getByRole("alert").textContent ?? ""
+    expect(said).toContain("Ran out of room on the disk")
+    expect(said.match(/note\.md/g) ?? []).toHaveLength(1)
+  })
+
+  /** The banner can be reporting a failure that belongs to a different
+      document, and there the name is the only thing saying so. */
+  it("keeps a name that is not the one in the headline", () => {
+    const issue = classifyDocumentSaveFailure(path, new Error('"other.md" ran out of room on the disk'))
+
+    render(<SaveAlert {...noOpProps} issue={issue} issueLabel="team/note.md" />)
+
+    expect(screen.getByRole("alert").textContent).toContain("other.md")
+  })
+})
+

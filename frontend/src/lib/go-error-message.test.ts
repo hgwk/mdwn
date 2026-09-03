@@ -100,4 +100,31 @@ describe("bounding the names a backend refusal carries", () => {
     const shown = displayErrorMessage(new Error(String.raw`"he said \"hi\".md" is no longer in this workspace`))
     expect(shown).toBe(`"he said "hi".md" is no longer in this workspace`)
   })
+
+  /** The quotes this puts back are straight, and that is load-bearing rather
+      than an oversight in a file whose other sentences all use curly ones.
+      save-alert's reasonOnly runs readGoQuotedName over this very output to take
+      the backend's leading name off a reason whose headline already named the
+      document; its comment records what happens without that - one failure
+      read as two, "“note.md” could not be saved. "note.md" cannot be written
+      here." Tidying the two styles into agreement would put that back, so the
+      relationship is pinned here rather than the character. */
+  it("leaves the name in a form the reason-stripper can still find", () => {
+    const shown = displayErrorMessage(new Error('"note.md" cannot be written here'))
+
+    const quoted = readGoQuotedName(shown)
+    expect(quoted?.name).toBe("note.md")
+    expect(shown.slice(quoted!.end).trim()).toBe("cannot be written here")
+  })
+
+  it("does so for a name it had to shorten, which is where a rewrite would land", () => {
+    const long = "w".repeat(80) + ".md"
+
+    const shown = displayErrorMessage(new Error(`"${long}" cannot be written here`))
+
+    const quoted = readGoQuotedName(shown)
+    expect(quoted?.name.endsWith("\u2026")).toBe(true)
+    expect(shown.slice(quoted!.end).trim()).toBe("cannot be written here")
+  })
 })
+
