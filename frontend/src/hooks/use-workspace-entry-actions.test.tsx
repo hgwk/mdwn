@@ -182,6 +182,36 @@ describe("entry action serialization", () => {
     expect(view.result.current.operationAlert).toBeNull()
   })
 
+  /** The complement of the list above, and the reason the three Finder
+      operations are not alike. Setting an icon is asked for by an inline field
+      that shows its own refusal, so it stays out of the strip. Assign Color and
+      Reset Icon are context-menu items with no field and no dialog: the strip is
+      the only thing that can speak for them, and swallowing either leaves the
+      reader pressing a menu item that does nothing and says nothing.
+
+      Neither was covered on purpose. Removing the report from Reset Icon left
+      all 952 tests passing; removing it from Assign Color failed one test about
+      dismissing unrelated failures, which uses it only as a convenient way to
+      produce one. Reproduced in the running app on a folder the account cannot
+      write: Reset Icon says “marked” cannot have its icon reset and the Icon
+      file stays. */
+  it.each([
+    ["Assign Color", (view: Awaited<ReturnType<typeof showDocument>>) => {
+      bindings.SetFinderLabel.mockRejectedValue(new Error('"notes" cannot be labelled'))
+      return view.result.current.setFinderLabel("/w/folder", 5, "folder-id")
+    }, "cannot be labelled"],
+    ["Reset Icon", (view: Awaited<ReturnType<typeof showDocument>>) => {
+      bindings.ResetFinderIcon.mockRejectedValue(new Error('"notes" cannot have its icon reset'))
+      return view.result.current.resetFinderIcon("/w/folder", "folder-id")
+    }, "cannot have its icon reset"],
+  ])("reports a refused %s, which has nothing else to say it", async (_label, run, said) => {
+    const view = await showDocument()
+
+    await act(async () => { await run(view) })
+
+    await waitFor(() => expect(view.result.current.actionError).toContain(said))
+  })
+
   /** The exemption above is for the drag, and a move has two doors. Asked for
       through the Move dialog, the refusal was shown beside its field, announced,
       and put on the strip as well - and measured in the running app, moving
