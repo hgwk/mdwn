@@ -137,6 +137,47 @@ function blocksPastTheLimit(content: string) {
   return false
 }
 
+// The row limit counts rows, and a table can cost dearly without having many of
+// them. Measured in the running app, all under the byte ceiling and under both
+// the row and block limits: 2,000 columns by 5 rows (10,000 cells) blocked the
+// main thread for 657ms, 200 by 121 (24,200 cells) for 2.9s, and 2,000 by 51 -
+// 102,000 cells in 215 KB - for 62 seconds, during which the browser could not
+// answer a health check.
+//
+// Cells rather than columns: the widest of those three is the cheapest. And
+// alongside the row limit rather than in place of it, because they are separate
+// axes - 1,500 rows cost 518ms where 10,000 cells cost 657ms. Twenty thousand
+// holds the worst case near the couple of seconds the other limits aim at.
+export const MAX_FORMATTED_PREVIEW_TABLE_CELLS = 20_000
+const formattedPreviewCellLimitLabel = MAX_FORMATTED_PREVIEW_TABLE_CELLS.toLocaleString("en-US")
+
+/** Counts the cells of every table row, skipping fenced code for the reason the
+    row count does. A row's cells are its inner separators: "| a | b |" has three
+    pipes and two cells. Stops at the limit rather than counting a whole document
+    out. */
+function tableCellsPastTheLimit(content: string) {
+  let fence: string | null = null
+  let cells = 0
+  for (const line of content.split("\n")) {
+    const trimmed = line.trim()
+    const opening = /^(`{3,}|~{3,})/.exec(trimmed)
+    if (fence) {
+      if (opening && trimmed.startsWith(fence)) fence = null
+      continue
+    }
+    if (opening) {
+      fence = opening[1]
+      continue
+    }
+    if (!trimmed.startsWith("|") || trimmed.indexOf("|", 1) < 0) continue
+    let pipes = 0
+    for (const character of trimmed) if (character === "|") pipes += 1
+    cells += Math.max(pipes - 1, 0)
+    if (cells > MAX_FORMATTED_PREVIEW_TABLE_CELLS) return true
+  }
+  return false
+}
+
 export function MarkdownEditor({ documentSession, onEdit, content, onChange, mode, readOnly = false, cannotSave = false, onLinkRefused }: MarkdownEditorProps) {
   if (mode === "source") return <SourceMarkdownEditor documentSession={documentSession} content={content} onChange={onChange} readOnly={readOnly} cannotSave={cannotSave} />
   if (formattedPreviewIsTooLarge(content)) {
@@ -157,6 +198,13 @@ export function MarkdownEditor({ documentSession, onEdit, content, onChange, mod
     return (
       <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">
         This document has more table rows than the formatted view can draw quickly ({formattedPreviewRowLimitLabel} row limit). Switch to the Markdown source view to read and edit it.
+      </div>
+    )
+  }
+  if (tableCellsPastTheLimit(content)) {
+    return (
+      <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground">
+        This document has more table cells than the formatted view can draw quickly ({formattedPreviewCellLimitLabel} cell limit). Switch to the Markdown source view to read and edit it.
       </div>
     )
   }

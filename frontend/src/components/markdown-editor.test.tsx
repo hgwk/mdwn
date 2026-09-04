@@ -189,3 +189,54 @@ describe("a document of more blocks than the formatted view can draw", () => {
   })
 })
 
+/** The row limit counts rows, and a table can be expensive without having many.
+    Measured in the running app, every one of these under the 512 KB ceiling and
+    under both the row and the block limit: 2,000 columns by 5 rows (10,000
+    cells) blocked for 657ms, 200 columns by 121 rows (24,200 cells) for 2.9s,
+    and 2,000 columns by 51 rows - 102,000 cells in a 215 KB document - for 62
+    seconds. The window was not merely slow; the browser could not answer a
+    health check while it drew.
+
+    Cells, not columns: the widest table here is also the cheapest of the three.
+    And not instead of rows either - 1,500 rows cost 518ms where 10,000 cells
+    cost 657ms, so the two are separate axes and both limits stay. */
+describe("a table too wide for the formatted view", () => {
+  afterEach(cleanup)
+
+  const table = (cols: number, rows: number) => [
+    "|" + Array.from({ length: cols }, (_, i) => `c${i}`).join("|") + "|",
+    "|" + Array.from({ length: cols }, () => "-").join("|") + "|",
+    ...Array.from({ length: rows }, () => "|" + Array.from({ length: cols }, () => "x").join("|") + "|"),
+  ].join("\n")
+
+  it("refuses a table past the cell limit and says which limit it was", () => {
+    const view = render(<MarkdownEditor documentSession={1} content={table(500, 60)} onChange={() => {}} mode="formatted" />)
+
+    const said = view.container.querySelector("[role=status]")!.textContent!
+    expect(said).toContain("cells")
+    expect(said).toContain("Markdown source")
+  })
+
+  it("draws a table that is wide but small enough", async () => {
+    const view = render(<MarkdownEditor documentSession={1} content={table(200, 20)} onChange={() => {}} mode="formatted" />)
+
+    await waitFor(() => expect(view.container.querySelector("[role=status]")).toBeNull())
+  })
+
+  it("counts cells only where a table can be, not inside a fenced code block", async () => {
+    const fenced = ["```", table(500, 60), "```"].join("\n")
+    const view = render(<MarkdownEditor documentSession={1} content={fenced} onChange={() => {}} mode="formatted" />)
+
+    await waitFor(() => expect(view.container.querySelector("[role=status]")).toBeNull())
+  })
+
+  /** A tall narrow table stays with the row limit, which is the cheaper question
+      and the one that answers it: 3,000 rows of two columns is 6,000 cells. */
+  it("still refuses a tall table by its rows rather than its cells", () => {
+    const tall = table(2, 4000)
+    const view = render(<MarkdownEditor documentSession={1} content={tall} onChange={() => {}} mode="formatted" />)
+
+    expect(view.container.querySelector("[role=status]")!.textContent).toContain("rows")
+  })
+})
+
