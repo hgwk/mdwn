@@ -129,11 +129,17 @@ describe("a table too big for the formatted view", () => {
     await waitFor(() => expect(view.container.querySelector("[role=status]")).toBeNull())
   })
 
-  it("leaves a long document of ordinary lines alone", async () => {
+  /** Asserted on what the limits say rather than on the pane being ready. Each
+      guard answers synchronously, before the preview is built, so waiting for
+      the status to be null was waiting for the renderer instead - and under
+      full-suite load that wait timed out on this fixture, the heaviest here,
+      failing a test about limits for a reason that had nothing to do with them.
+      Alone it passed; the flake was in the waiting. */
+  it("leaves a long document of ordinary lines alone", () => {
     const prose = Array.from({ length: 20000 }, (_, index) => `line ${index}`).join("\n")
     const view = render(<MarkdownEditor documentSession={1} content={prose} onChange={() => {}} mode="formatted" />)
 
-    await waitFor(() => expect(view.container.querySelector("[role=status]")).toBeNull())
+    expect(view.container.querySelector("[role=status]")?.textContent ?? "").not.toContain("limit")
   })
 })
 
