@@ -41,7 +41,10 @@ function spanOf(node: Node | null, root: Element, edge: "first" | "last"): { sta
   return offsetsOf(edge === "first" ? within[0] ?? null : within[within.length - 1] ?? null)
 }
 
-export function markdownForSelection(source: string, selection: Selection | null, root: Element): string | null {
+/** The span of source a selection reaches, before it is measured against any
+    particular document. Shared so that the two flavours the clipboard carries
+    cannot come to describe different blocks. */
+function spanForSelection(selection: Selection | null, root: Element): { start: number; end: number } | null {
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null
   const range = selection.getRangeAt(0)
   if (!root.contains(range.commonAncestorContainer)) return null
@@ -50,8 +53,47 @@ export function markdownForSelection(source: string, selection: Selection | null
   const last = spanOf(range.endContainer, root, "last")
   if (!first && !last) return null
 
-  const start = Math.max(0, Math.min(first?.start ?? last!.start, last?.start ?? first!.start))
-  const end = Math.min(source.length, Math.max(first?.end ?? last!.end, last?.end ?? first!.end))
-  if (end <= start) return null
-  return source.slice(start, end)
+  return {
+    start: Math.max(0, Math.min(first?.start ?? last!.start, last?.start ?? first!.start)),
+    end: Math.max(first?.end ?? last!.end, last?.end ?? first!.end),
+  }
+}
+
+export function markdownForSelection(source: string, selection: Selection | null, root: Element): string | null {
+  const span = spanForSelection(selection, root)
+  if (!span) return null
+  const end = Math.min(source.length, span.end)
+  if (end <= span.start) return null
+  return source.slice(span.start, end)
+}
+
+/**
+ * The same blocks as they are drawn, for the clipboard's other flavour.
+ *
+ * A clipboard carries several flavours at once and this pane was filling one.
+ * preventDefault cancels the ones the browser would have supplied - the
+ * text/html of the rendered selection among them - and only text/plain was put
+ * back, so an application that prefers html and falls back to plain received the
+ * Markdown source and pasted it literally. Measured in the running app:
+ * defaultPrevented true, types ["text/plain"], no text/html at all.
+ *
+ * The plain flavour stays the document's own text, which is what this module is
+ * for. This one is what the reader is looking at, cut to the same blocks so that
+ * one copy cannot paste two different things depending on where it lands.
+ *
+ * Only the outermost blocks: the preview puts offsets on a list and on every
+ * item inside it, and taking every element that has them would hand the items
+ * over twice. Class names and the offset attributes ride along, which the
+ * receiving applications ignore - they read the tags.
+ */
+export function htmlForSelection(selection: Selection | null, root: Element): string | null {
+  const span = spanForSelection(selection, root)
+  if (!span) return null
+  const blocks = [...root.querySelectorAll(`[${SOURCE_START}]`)].filter((element) => {
+    if (element.parentElement?.closest(`[${SOURCE_START}]`)) return false
+    const offsets = offsetsOf(element)
+    return offsets !== null && offsets.start >= span.start && offsets.end <= span.end
+  })
+  if (!blocks.length) return null
+  return blocks.map((block) => block.outerHTML).join("\n")
 }

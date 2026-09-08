@@ -6,7 +6,7 @@ import { recallPreviewPosition, rememberPreviewPosition } from "@/lib/preview-po
 import { createMarkdownPreview, type MarkdownPreview } from "@/editor/create-editor"
 import { PREVIEW_BLOCK_SELECTOR, PREVIEW_DOCUMENT_CLASS, PREVIEW_PANE_CLASS } from "@/editor/preview-markup"
 import { shortenName } from "@/lib/display-name"
-import { DOCUMENT_HREF, markdownForSelection } from "@/lib/preview-copy"
+import { DOCUMENT_HREF, htmlForSelection, markdownForSelection } from "@/lib/preview-copy"
 import type { EditorMode } from "@/hooks/use-editor-mode"
 import { cn } from "@/lib/utils"
 import {
@@ -497,6 +497,12 @@ function FormattedMarkdownPreview(
           if (markdown === null) return
           event.preventDefault()
           event.clipboardData.setData("text/plain", markdown)
+          // Both flavours, because preventDefault above cancelled the ones the
+          // browser had. Without the second, an application that prefers html
+          // and falls back to plain - Google Docs, Word, Slack - pasted the
+          // Markdown source literally.
+          const html = htmlForSelection(window.getSelection(), event.currentTarget)
+          if (html) event.clipboardData.setData("text/html", html)
         }}
         // The same answer down the other pipe. A selection dragged out of here
         // would have carried what the browser makes of the rendering - the same
@@ -507,6 +513,8 @@ function FormattedMarkdownPreview(
           const markdown = markdownForSelection(latestContentRef.current, window.getSelection(), event.currentTarget)
           if (markdown === null) return
           event.dataTransfer.setData("text/plain", markdown)
+          const html = htmlForSelection(window.getSelection(), event.currentTarget)
+          if (html) event.dataTransfer.setData("text/html", html)
         }}
         onScroll={recordPlace}
         onClick={(event) => openPreviewLink(event, onLinkRefused)}
