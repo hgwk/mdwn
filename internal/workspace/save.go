@@ -108,9 +108,9 @@ func (s *Service) Save(path, content, expectedVersion, expectedIdentity string) 
 	if err != nil {
 		return Document{}, err
 	}
-	if err = directory.sync(); err != nil {
-		return Document{}, err
-	}
+	// The swap is done and the bytes were synced; a failed directory sync only
+	// doubts the rename across a crash. Failing the save here made every later one conflict.
+	_ = directory.sync()
 	if s.afterSaveCommit != nil {
 		s.afterSaveCommit()
 	}

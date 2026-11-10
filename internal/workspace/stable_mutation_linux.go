@@ -46,7 +46,9 @@ func renameEntryAt(
 	}
 	moved, err := inspectEntryIdentity(targetDirectory, target)
 	if err != nil || !sameInspectedEntry(expected, moved) {
-		return errEntryChangedDuringMutation
+		// The rename has happened; a failed check afterwards cannot undo it, so
+		// the caller must hear that it was applied, as on Windows.
+		return errors.Join(errEntryChangedDuringMutation, errMutationApplied)
 	}
 	return nil
 }

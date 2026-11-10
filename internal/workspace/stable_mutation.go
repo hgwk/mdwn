@@ -170,7 +170,13 @@ func (s *Service) renameStableEntry(
 	}
 	moved, err := inspectEntryIdentity(targetDirectory, targetName)
 	if err != nil || !sameInspectedEntry(entry.inspected, moved) {
-		return RenameResult{}, fmt.Errorf("%q changed while it was being moved", entry.name)
+		// The rename already happened. Reporting it as refused left the frontend
+		// on the old path, where recovery could recreate the document.
+		result := s.finishRenamedEntry(before, entry.resolved, destination, entry.inspected.isDir,
+			func() (Snapshot, error) {
+				return Snapshot{}, fmt.Errorf("%q was moved, but it changed during the move", entry.name)
+			})
+		return result, nil
 	}
 	return s.finishRenamedEntry(
 		before, entry.resolved, destination, entry.inspected.isDir, s.snapshot,
