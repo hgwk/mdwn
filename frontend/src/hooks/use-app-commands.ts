@@ -11,11 +11,13 @@ export interface AppCommandHandlers {
   onNewDocument: () => void
   onNewFolder: () => void
   onOpenFolder: () => void
+  onQuickOpen: () => void
+  onSearch: () => void
+  onGoToHeading: () => void
   onSave: () => void
   onDuplicate: () => void
   onCloseTab: () => void
   onToggleSidebar: () => void
-  onToggleSource: () => void
   onOpenSettings: () => void
 }
 
@@ -87,11 +89,13 @@ export function commands(handlers: AppCommandHandlers): Record<string, () => voi
     "new-document": handlers.onNewDocument,
     "new-folder": handlers.onNewFolder,
     "open-folder": handlers.onOpenFolder,
+    "quick-open": handlers.onQuickOpen,
+    "search-workspace": handlers.onSearch,
+    "go-to-heading": handlers.onGoToHeading,
     save: handlers.onSave,
     "duplicate-document": handlers.onDuplicate,
     "close-tab": handlers.onCloseTab,
     "toggle-sidebar": handlers.onToggleSidebar,
-    "toggle-source": handlers.onToggleSource,
     "open-settings": handlers.onOpenSettings,
   }
 }

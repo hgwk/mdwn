@@ -4,21 +4,49 @@ import { EditorView } from "@codemirror/view"
 
 export const sourceTheme = EditorView.theme({
   "&": { height: "100%", background: "transparent" },
-  ".cm-scroller": { overflow: "auto", fontFamily: "var(--font-mono)" },
-  ".cm-content": { maxWidth: "52rem", margin: "0 auto", padding: "64px 56px clamp(140px, 42vh, 520px)", fontSize: "0.9rem", lineHeight: "1.7", caretColor: "var(--foreground)" },
+  /* Set in the document's own type, the one the formatted preview used: this is
+     the only view of a document now, so it reads as the document rather than as
+     its source. Code keeps the monospace face, below. */
+  ".cm-scroller": { overflow: "auto", fontFamily: "var(--font-sans)" },
+  ".cm-content": { maxWidth: "46rem", margin: "0 auto", padding: "72px 56px clamp(140px, 42vh, 520px)", fontSize: "1rem", lineHeight: "1.75", caretColor: "var(--foreground)" },
   ".cm-line": { padding: "0" },
   /* Live preview. Restrained on purpose: this is still the editor, so the type
      stays in the editor's own face and only weight and a step of size separate a
      heading from its body. */
-  ".cm-md-heading": { fontWeight: "600" },
-  ".cm-md-heading-1": { fontSize: "1.35em" },
-  ".cm-md-heading-2": { fontSize: "1.2em" },
-  ".cm-md-heading-3": { fontSize: "1.08em" },
+  ".cm-md-heading": { fontWeight: "650", letterSpacing: "-0.02em" },
+  ".cm-md-heading-1": { fontSize: "1.95rem", lineHeight: "1.25" },
+  ".cm-md-heading-2": { fontSize: "1.45rem", lineHeight: "1.35" },
+  ".cm-md-heading-3": { fontSize: "1.18rem", lineHeight: "1.45" },
+  // The room above a heading that the preview gave it, on the line itself.
+  ".cm-md-heading-line-1": { paddingTop: "1.4rem !important" },
+  ".cm-md-heading-line-2": { paddingTop: "1.1rem !important" },
+  ".cm-md-heading-line-3": { paddingTop: "0.8rem !important" },
   ".cm-md-strong": { fontWeight: "600" },
   ".cm-md-emphasis": { fontStyle: "italic" },
   ".cm-md-strikethrough": { textDecoration: "line-through", color: "var(--muted-foreground)" },
-  ".cm-md-code": { backgroundColor: "color-mix(in oklch, var(--foreground) 6%, transparent)", padding: "0.1em 0.3em" },
+  ".cm-md-code": { backgroundColor: "var(--muted)", padding: "0.15em 0.35em", fontFamily: "var(--font-mono)", fontSize: "0.875em" },
   ".cm-md-link": { color: "var(--link)", textDecoration: "underline", textUnderlineOffset: "3px" },
+  // Sized to the line's own text so a task does not jostle the lines around it,
+  // and inked like the rest of the chrome: one stroke marks what is active.
+  ".cm-md-task": {
+    appearance: "none", boxSizing: "border-box", width: "0.8em", height: "0.8em", margin: "0 0.5em 0 0",
+    verticalAlign: "-0.05em", border: "1px solid var(--muted-foreground)", borderRadius: "0", cursor: "pointer",
+  },
+  ".cm-md-task:checked": { borderColor: "var(--foreground)", backgroundColor: "var(--foreground)" },
+  ".cm-md-quote": { borderInlineStart: "2px solid var(--border)", paddingInlineStart: "1em !important", color: "var(--muted-foreground)" },
+  ".cm-md-codeblock": { backgroundColor: "var(--muted)", paddingInline: "1rem !important", fontFamily: "var(--font-mono)", fontSize: "0.875rem" },
+  ".cm-md-rule": { display: "inline-block", width: "100%", verticalAlign: "middle", borderTop: "1px solid var(--border)" },
+  ".cm-md-bullet": { color: "var(--muted-foreground)" },
+  ".cm-md-picture": { display: "block" },
+  ".cm-md-table-frame": { overflowX: "auto", margin: "0.4em 0", cursor: "text" },
+  ".cm-md-table": { borderCollapse: "collapse", fontFamily: "var(--font-sans)", fontSize: "0.92em" },
+  ".cm-md-table th, .cm-md-table td": { border: "1px solid var(--border)", padding: "0.3em 0.7em", verticalAlign: "top" },
+  ".cm-md-table th": { fontWeight: "600", textAlign: "left", backgroundColor: "color-mix(in oklch, var(--foreground) 4%, transparent)" },
+  ".cm-md-image": { display: "block", maxWidth: "100%", height: "auto", margin: "0.5em 0" },
+  ".cm-md-image-missing": {
+    display: "inline-block", padding: "0.4em 0.8em", border: "1px solid var(--border)",
+    color: "var(--muted-foreground)", fontSize: "0.85em",
+  },
   ".cm-gutters": { display: "none" },
   ".cm-activeLine": { backgroundColor: "color-mix(in oklch, var(--foreground) 3%, transparent)" },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "color-mix(in oklch, var(--foreground) 16%, transparent) !important" },

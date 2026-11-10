@@ -44,7 +44,7 @@ describe("what the editor says about a document it cannot save", () => {
   // top of that chain, so this covers the part that can be.
   it("is carried through the editor that chooses the mode", () => {
     const view = render(
-      <MarkdownEditor documentSession={1} content="text" onChange={() => {}} mode="source" cannotSave />,
+      <MarkdownEditor documentSession={1} content="text" onChange={() => {}} cannotSave />,
     )
 
     expect(hintOf(view.container)).toContain("cannot be saved")

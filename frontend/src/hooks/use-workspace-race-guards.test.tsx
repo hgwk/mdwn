@@ -9,14 +9,14 @@ describe("reopening the remembered workspace", () => {
   beforeEach(resetBindings)
 
   it("keeps a folder that may be on an unavailable removable volume", async () => {
-    localStorage.setItem("mdwn.recent-workspace", "/w")
+    localStorage.setItem("mdwn.recent-workspace", "/Volumes/w")
     bindings.ReopenWorkspace.mockRejectedValue(new Error('workspace folder is unavailable: "w"'))
 
     const view = renderHook(() => useWorkspace())
     await act(async () => { await Promise.resolve() })
 
     await waitFor(() => expect(bindings.ReopenWorkspace).toHaveBeenCalled())
-    expect(localStorage.getItem("mdwn.recent-workspace")).toBe("/w")
+    expect(localStorage.getItem("mdwn.recent-workspace")).toBe("/Volumes/w")
     expect(view.result.current.snapshot).toBeNull()
   })
 
@@ -31,9 +31,9 @@ describe("reopening the remembered workspace", () => {
     )
 
     const view = renderHook(() => useWorkspace())
-    await waitFor(() => expect(view.result.current.error).toMatch(/unavailable/i))
+    await waitFor(() => expect(view.result.current.error).toMatch(/cannot be found/i))
 
-    expect(view.result.current.error).toBe('workspace folder is unavailable: "notes"')
+    expect(view.result.current.error).toBe("\u201Cnotes\u201D, the folder open last time, cannot be found. It may be on a drive that is not connected.")
   })
 
   it("does not read non-folder wording out of an unavailable workspace name", async () => {
@@ -52,7 +52,7 @@ describe("reopening the remembered workspace", () => {
       .mockRejectedValueOnce(new Error('workspace folder is unavailable: "notes"'))
       .mockResolvedValueOnce({ ...workspace, path: "/Volumes/notes", name: "notes" })
     const view = renderHook(() => useWorkspace())
-    await waitFor(() => expect(view.result.current.error).toMatch(/unavailable/i))
+    await waitFor(() => expect(view.result.current.error).toMatch(/cannot be found/i))
     expect(view.result.current.recentWorkspaceName).toBe("notes")
 
     await act(async () => { await view.result.current.retryRecentWorkspace() })

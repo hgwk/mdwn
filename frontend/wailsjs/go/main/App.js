@@ -74,6 +74,10 @@ export function SaveDocument(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SaveDocument'](arg1, arg2, arg3, arg4);
 }
 
+export function SearchWorkspace(arg1) {
+  return window['go']['main']['App']['SearchWorkspace'](arg1);
+}
+
 export function SetFinderLabel(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetFinderLabel'](arg1, arg2, arg3);
 }

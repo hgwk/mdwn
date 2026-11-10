@@ -15,8 +15,6 @@ function show(overrides: Partial<Parameters<typeof SettingsPanel>[0]> = {}) {
     onThemeMode: () => {},
     comfort: "normal" as const,
     onComfort: () => {},
-    editorMode: "source" as const,
-    onEditorMode: () => {},
     pane: stubPane,
     drawnWidth: 288,
     widthMaximum: 420,
@@ -36,7 +34,7 @@ describe("the settings panel", () => {
   it("offers each remembered choice as a named group", () => {
     show()
 
-    for (const name of ["Theme", "Contrast", "Documents open in"]) {
+    for (const name of ["Theme", "Contrast"]) {
       expect(screen.getByRole("radiogroup", { name })).toBeTruthy()
     }
   })
@@ -48,15 +46,15 @@ describe("the settings panel", () => {
   it("says which way its options run", () => {
     show()
 
-    for (const name of ["Theme", "Contrast", "Documents open in"]) {
+    for (const name of ["Theme", "Contrast"]) {
       expect(screen.getByRole("radiogroup", { name }).getAttribute("aria-orientation")).toBe("vertical")
     }
   })
 
   it("shows which one is on", () => {
-    show({ themeMode: "dark", comfort: "soft", editorMode: "formatted" })
+    show({ themeMode: "dark", comfort: "soft" })
 
-    for (const name of [/^Dark/, /^Softer/, /^Formatted preview/]) {
+    for (const name of [/^Dark/, /^Softer/]) {
       expect(screen.getByRole("radio", { name, checked: true })).toBeTruthy()
     }
   })
@@ -64,7 +62,6 @@ describe("the settings panel", () => {
   it.each([
     ["Theme", /^Light$/, "onThemeMode", "light"],
     ["Contrast", /^Softer/, "onComfort", "soft"],
-    ["Documents open in", /^Formatted preview$/, "onEditorMode", "formatted"],
   ])("hands back the %s the reader chose", (_group, label, handler, value) => {
     const spy = vi.fn()
     show({ [handler]: spy })
@@ -192,7 +189,6 @@ describe("the settings panel", () => {
       focusNonce={2} onClose={() => {}}
       themeMode="system" onThemeMode={() => {}}
       comfort="normal" onComfort={() => {}}
-      editorMode="source" onEditorMode={() => {}}
       pane={stubPane} drawnWidth={288} widthMaximum={420}
     />)
 
@@ -235,23 +231,6 @@ describe("the settings panel", () => {
     expect(toggleVariants()).toContain("data-pressed:bg-muted")
   })
 
-  /** The hint said "The footer switches the document in front of you; this is
-      where the next one starts", which reads as two separate things: a
-      momentary switch and a default sitting behind it. Measured in the running
-      app, both ways: pressing the footer's toggle flips this choice and writes
-      it to storage, and picking a choice here switches the document already
-      open. There is one setting, and the sentence promised two.
-
-      Asserted against the whole panel rather than the hint's own element,
-      because "the footer" appears again further down about skipped symbolic
-      links and a text query for it matches both. */
-  it("does not promise the footer is a separate thing from this choice", () => {
-    show()
-
-    const panel = screen.getByRole("complementary", { name: "Settings" }).textContent ?? ""
-    expect(panel).not.toContain("the next one starts")
-    expect(panel).toMatch(/same choice/i)
-  })
 })
 
 /** The panel is drawn narrower than its remembered width when there is not room
@@ -267,7 +246,7 @@ describe("the settings separator when there is not room for the whole panel", ()
     render(
       <SettingsPanel
         focusNonce={1} onClose={() => {}} themeMode="system" onThemeMode={() => {}}
-        comfort="normal" onComfort={() => {}} editorMode="source" onEditorMode={() => {}}
+        comfort="normal" onComfort={() => {}}
         pane={{ width: 300, beginResize: () => {}, adjust: () => {} }} drawnWidth={232} widthMaximum={420}
       />,
     )
@@ -281,7 +260,7 @@ describe("the settings separator when there is not room for the whole panel", ()
     render(
       <SettingsPanel
         focusNonce={1} onClose={() => {}} themeMode="system" onThemeMode={() => {}}
-        comfort="normal" onComfort={() => {}} editorMode="source" onEditorMode={() => {}}
+        comfort="normal" onComfort={() => {}}
         pane={{ width: 300, beginResize: () => {}, adjust: () => {} }} drawnWidth={232} widthMaximum={420}
       />,
     )

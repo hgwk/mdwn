@@ -38,7 +38,9 @@ describe("a field whose name was refused", () => {
     fireEvent.submit(field.closest("form")!)
     await waitFor(() => expect(screen.getByText(/cannot begin with a dot/)).toBeTruthy())
 
-    expect(document.activeElement).toBe(field)
+    // The focus moves in an effect after the text is drawn; under a loaded run
+    // it had not always moved yet when this was read.
+    await waitFor(() => expect(document.activeElement).toBe(field))
   })
 
   /** Nothing was refused, so nothing is pulled anywhere - a reader who moved on
@@ -94,7 +96,9 @@ describe("a field whose name was refused", () => {
     fireEvent.click(act)
     await waitFor(() => expect(screen.getByText(/permission/)).toBeTruthy())
 
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }))
+    // The focus moves in an effect after the text is drawn; under a loaded run
+    // it had not always moved yet when this was read.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" })))
   })
 
 })
@@ -130,7 +134,9 @@ describe("a button disabled while it works", () => {
     fireEvent.click(retry)
     await waitFor(() => expect(screen.getByText("attempts 1")).toBeTruthy())
 
-    expect(document.activeElement).toBe(retry)
+    // The focus moves in an effect after the text is drawn; under a loaded run
+    // it had not always moved yet when this was read.
+    await waitFor(() => expect(document.activeElement).toBe(retry))
   })
 
   it("does so again on a second attempt that fails the same way", async () => {
@@ -143,7 +149,9 @@ describe("a button disabled while it works", () => {
     fireEvent.click(retry)
     await waitFor(() => expect(screen.getByText("attempts 2")).toBeTruthy())
 
-    expect(document.activeElement).toBe(retry)
+    // The focus moves in an effect after the text is drawn; under a loaded run
+    // it had not always moved yet when this was read.
+    await waitFor(() => expect(document.activeElement).toBe(retry))
   })
 
   /** The strips render nothing until there is something to report, so the control
@@ -178,7 +186,9 @@ describe("a button disabled while it works", () => {
     fireEvent.click(retry)
     await waitFor(() => expect(screen.getByText("attempts 1")).toBeTruthy())
 
-    expect(document.activeElement).toBe(retry)
+    // The focus moves in an effect after the text is drawn; under a loaded run
+    // it had not always moved yet when this was read.
+    await waitFor(() => expect(document.activeElement).toBe(retry))
   })
 
   /** Only if it had the focus. A press with the mouse leaves the reader where
@@ -222,7 +232,9 @@ describe("a button disabled while it works", () => {
     fireEvent.click(second)
     await waitFor(() => expect(screen.getByText("done 1")).toBeTruthy())
 
-    expect(document.activeElement).toBe(second)
+    // The focus moves in an effect after the text is drawn; under a loaded run
+    // it had not always moved yet when this was read.
+    await waitFor(() => expect(document.activeElement).toBe(second))
   })
 
 })

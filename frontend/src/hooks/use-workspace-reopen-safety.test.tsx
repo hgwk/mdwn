@@ -76,7 +76,7 @@ describe("a remembered folder that did not finish opening last time", () => {
 
     const view = renderHook(() => useWorkspace())
 
-    await waitFor(() => expect(view.result.current.error).toMatch(/unavailable/))
+    await waitFor(() => expect(view.result.current.error).toMatch(/cannot be found/))
     await waitFor(() => expect(marker()).toBeNull())
   })
 

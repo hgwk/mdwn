@@ -27,6 +27,24 @@
     "nativeMenuGroup": 1
   },
   {
+    "command": "quick-open",
+    "label": "Quick open",
+    "key": "p",
+    "shift": false,
+    "nativeMenu": "File",
+    "nativeMenuLabel": "Quick Open…",
+    "nativeMenuGroup": 1
+  },
+  {
+    "command": "search-workspace",
+    "label": "Search in files",
+    "key": "f",
+    "shift": true,
+    "nativeMenu": "File",
+    "nativeMenuLabel": "Search in Files…",
+    "nativeMenuGroup": 1
+  },
+  {
     "command": "save",
     "label": "Save",
     "key": "s",
@@ -54,15 +72,6 @@
     "nativeMenuGroup": 3
   },
   {
-    "command": "toggle-source",
-    "label": "Toggle source",
-    "key": "m",
-    "shift": true,
-    "nativeMenu": "View",
-    "nativeMenuLabel": "Toggle Markdown Source",
-    "nativeMenuGroup": 1
-  },
-  {
     "command": "toggle-sidebar",
     "label": "Toggle sidebar",
     "key": "\\",
@@ -70,6 +79,15 @@
     "nativeMenu": "View",
     "nativeMenuLabel": "Toggle Sidebar",
     "nativeMenuGroup": 1
+  },
+  {
+    "command": "go-to-heading",
+    "label": "Go to heading",
+    "key": "o",
+    "shift": true,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Go to Heading…",
+    "nativeMenuGroup": 2
   },
   {
     "command": "open-settings",

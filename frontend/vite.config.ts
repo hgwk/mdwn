@@ -1,10 +1,26 @@
 import path from "node:path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
-import { defineConfig } from "vite"
+import { defineConfig, type Plugin } from "vite"
+
+/* Pictures a document embeds are served by the Go side, as the asset server's
+   fallback for whatever the frontend does not answer. Vite's dev server answers
+   every unknown path with the page itself, so under wails dev the request never
+   reached Go and every picture came back as HTML. Answered 404 here, as the
+   built app's embedded assets do, so the fallback runs in both. */
+const leaveWorkspaceImagesToGo: Plugin = {
+  name: "mdwn-leave-workspace-images-to-go",
+  configureServer(server) {
+    server.middlewares.use((request, response, next) => {
+      if (!request.url?.startsWith("/workspace-image/")) return next()
+      response.statusCode = 404
+      response.end()
+    })
+  },
+}
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), leaveWorkspaceImagesToGo],
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
   },
@@ -22,9 +38,7 @@ export default defineConfig({
        something instead: a little above what the app builds today, so ordinary
        work is quiet and a jump has to explain itself.
 
-       Checked before choosing it: mermaid, katex and shiki are named in the
-       renderer's imports but tree-shaken out, so what is left is CodeMirror,
-       React and the Markdown pipeline, all of it used. */
-    chunkSizeWarningLimit: 1700,
+       What is left is CodeMirror and React, all of it used. */
+    chunkSizeWarningLimit: 1200,
   },
 })

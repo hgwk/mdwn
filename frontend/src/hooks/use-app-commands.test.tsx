@@ -18,6 +18,9 @@ const noModals = {
   trashing: null,
   unsavedPrompt: null,
   choosingComparison: false,
+  quickOpen: false,
+  goingToHeading: false,
+  searching: false,
 }
 
 const handlers = (overrides = {}) => ({
@@ -26,6 +29,9 @@ const handlers = (overrides = {}) => ({
   onNewDocument: () => {},
   onNewFolder: () => {},
   onOpenFolder: () => {},
+  onQuickOpen: () => {},
+  onSearch: () => {},
+  onGoToHeading: () => {},
   onSave: () => {},
   onDuplicate: () => {},
   onCloseTab: () => {},
@@ -45,7 +51,7 @@ describe("whether the window is taking commands", () => {
     expect(commandIsAvailable(handlers())).toBe(true)
   })
 
-  it.each(["creatingDocument", "choosingComparison"] as const)(
+  it.each(["creatingDocument", "choosingComparison", "quickOpen", "goingToHeading", "searching"] as const)(
     "is not, while %s",
     (source) => {
       expect(commandIsAvailable(handlers({ modals: { ...noModals, [source]: true } }))).toBe(false)

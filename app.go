@@ -252,3 +252,11 @@ func (a *App) ResetFinderIcon(path, expectedIdentity string) (workspace.EntryMut
 	defer a.workspaceMu.Unlock()
 	return a.workspace.ResetFinderIcon(path, expectedIdentity)
 }
+
+// SearchWorkspace holds the workspace lock for as long as the search runs, which
+// the search bounds by time and by results so a save waits at most that long.
+func (a *App) SearchWorkspace(query string) (workspace.SearchResult, error) {
+	a.workspaceMu.Lock()
+	defer a.workspaceMu.Unlock()
+	return a.workspace.Search(query)
+}

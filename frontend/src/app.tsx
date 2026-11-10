@@ -1,8 +1,4 @@
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
-
-import { ConsumeLaunchPath } from "../wailsjs/go/main/App"
-import { EventsOn, WindowToggleMaximise } from "../wailsjs/runtime/runtime"
+import { useMemo, useState } from "react"
 
 import { ComparisonDialog } from "@/components/comparison-dialog"
 import { SettingsPanel, useSettingsPaneWidth } from "@/components/settings-panel"
@@ -12,16 +8,14 @@ import { EmptyDocumentPanel } from "@/components/empty-document-panel"
 import { EditorFailureBoundary } from "@/components/editor-failure-boundary"
 import { EmptyWorkspace } from "@/components/empty-workspace"
 import { MarkdownEditor } from "@/components/markdown-editor"
-import { OperationAlert } from "@/components/operation-alert"
-import { SaveAlert } from "@/components/save-alert"
 import { ShortcutGuide } from "@/components/shortcut-guide"
-import { DOCUMENT_PANEL_ID, documentTabId, TabBar } from "@/components/tab-bar"
+import { DOCUMENT_PANEL_ID, documentTabId } from "@/components/tab-bar"
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog"
+import { WorkspaceAlerts } from "@/components/workspace-alerts"
 import { WorkspaceDialogs } from "@/components/workspace-dialogs"
-import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { WorkspacePickers } from "@/components/workspace-pickers"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
-import { Wordmark } from "@/components/wordmark"
+import { WindowHeader } from "@/components/window-header"
 import { useReturnToTheDocument } from "@/lib/field-refusal"
 import { useTheme } from "@/hooks/use-theme"
 import { useWindowWidth } from "@/hooks/use-window-width"
@@ -29,10 +23,8 @@ import { fitPanes, fittedPaneMaximums } from "@/lib/fit-panes"
 import { useFavorites } from "@/hooks/use-favorites"
 import { useAppCommands } from "@/hooks/use-app-commands"
 import { useDocumentComparison } from "@/hooks/use-document-comparison"
-import { useEditorMode } from "@/hooks/use-editor-mode"
 import { useFavoriteEntryActions } from "@/hooks/use-favorite-entry-actions"
 import { useMarkdownLinks } from "@/hooks/use-markdown-links"
-import { useSafeEditorModeToggle } from "@/hooks/use-safe-editor-mode-toggle"
 import { useWorkspaceDialogState } from "@/hooks/use-workspace-dialog-state"
 import { useTrashTarget } from "@/hooks/use-trash-target"
 import { useCommandGuide } from "@/hooks/use-command-guide"
@@ -40,19 +32,20 @@ import { useSidebarOpen } from "@/hooks/use-sidebar-open"
 import { useSidebarWidth } from "@/hooks/use-sidebar-width"
 import { useWorkspace } from "@/hooks/use-workspace"
 import { useTrashSupport } from "@/hooks/use-trash-support"
-import { isMac, trafficLightInset } from "@/lib/platform"
+import { usePickers } from "@/hooks/use-pickers"
+import { useWindowEvents } from "@/hooks/use-window-events"
 
 export function App() {
   const workspace = useWorkspace()
   const trashSupport = useTrashSupport()
   const { mode, cycleTheme, comfort, setComfort, setThemeMode } = useTheme()
   const favorites = useFavorites(workspace.snapshot?.path ?? null, workspace.snapshot?.identity ?? "")
-  const editorMode = useEditorMode()
   const comparison = useDocumentComparison(workspace.documents, workspace.activePath, workspace.sessionIdForPath)
   const commandGuideVisible = useCommandGuide()
   const sidebar = useSidebarWidth()
   const { open: sidebarOpen, toggle: toggleSidebar } = useSidebarOpen()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const pickers = usePickers()
   const settingsPane = useSettingsPaneWidth()
   const room = useWindowWidth()
   // Both panes remember a width and neither knows about the other or about
@@ -80,43 +73,12 @@ export function App() {
   // and the focus with it. Both strips hand it back here, to whichever pane is
   // drawing the document.
   const [documentRegion, returnToTheDocument] = useReturnToTheDocument<HTMLElement>()
-  const toggleEditorMode = useSafeEditorModeToggle({
-    mode: editorMode.mode,
-    activePath: activeDocument?.path ?? null,
-    dirty: activeDocument?.dirty ?? false,
-    saveDocument: workspace.saveDocument,
-    toggle: editorMode.toggle,
-    onRefused: (message) => workspace.reportActionError(message),
-  })
   const favoriteEntryActions = useFavoriteEntryActions(
     favorites.remap, workspace.moveEntry, workspace.renameEntry,
   )
   useMarkdownLinks(workspace.snapshot?.path, workspace.activePath, workspace.openDocument, workspace.reportActionError)
 
-  useEffect(() => {
-    const toggleOnHeaderDoubleClick = (event: MouseEvent) => {
-      const target = event.target
-      if (!(target instanceof Element) || !target.closest(".drag-region")) return
-      if (target.closest("button, input, a, [role='tab'], [role='separator']")) return
-      WindowToggleMaximise()
-    }
-    window.addEventListener("dblclick", toggleOnHeaderDoubleClick)
-    return () => window.removeEventListener("dblclick", toggleOnHeaderDoubleClick)
-  }, [])
-
-  useEffect(() => {
-    const openPendingFile = async () => {
-      const path = await ConsumeLaunchPath()
-      if (path) await workspace.openFile(path)
-    }
-    const unsubscribeFileOpen = EventsOn("mdwn:file-open", () => void openPendingFile())
-    const unsubscribeBeforeClose = EventsOn("mdwn:before-close", () => void workspace.quitApplication())
-    void openPendingFile()
-    return () => {
-      unsubscribeFileOpen()
-      unsubscribeBeforeClose()
-    }
-  }, [workspace.openFile, workspace.quitApplication])
+  useWindowEvents(workspace.openFile, workspace.quitApplication)
 
   const commands = useAppCommands({
     resolvingUnsaved: workspace.resolvingUnsaved,
@@ -128,15 +90,18 @@ export function App() {
       trashing: trashTarget.target,
       unsavedPrompt: workspace.unsavedAction,
       choosingComparison: comparison.picking,
+      ...pickers.open,
     },
     onNewDocument: () => setCreateOpen(true),
     onNewFolder: () => setCreateFolderOpen(true),
     onOpenFolder: () => void workspace.openWorkspace(),
+    onQuickOpen: () => pickers.show("quickOpen"),
+    onSearch: () => pickers.show("searching"),
+    onGoToHeading: () => { if (activeDocument) pickers.show("goingToHeading") },
     onSave: () => { if (activeDocument) void workspace.saveDocument(activeDocument.path) },
     onDuplicate: () => { if (activeDocument) void workspace.duplicateDocument(activeDocument.path) },
     onCloseTab: () => { if (activeDocument) workspace.closeDocument(activeDocument.path) },
     onToggleSidebar: toggleSidebar,
-    onToggleSource: () => void toggleEditorMode(),
     onOpenSettings: () => {
       setSettingsOpen(true)
       setSettingsFocusNonce((count) => count + 1)
@@ -153,50 +118,16 @@ export function App() {
       inert={workspace.resolvingUnsaved || undefined}
       className="flex h-full flex-col overflow-hidden bg-background text-foreground"
     >
-      {/* One window-wide bar carrying only what governs the window: the traffic
-          lights, the sidebar, and the tabs. Everything that belongs to the
-          workspace or to the open document sits beside that thing instead. */}
-      <header
-        className="drag-region flex h-13 shrink-0 items-center gap-1 border-b bg-sidebar pe-0"
-        style={{ paddingInlineStart: trafficLightInset || undefined }}
-      >
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="ms-1 shrink-0"
-                aria-label={sidebarOpen ? "Hide the sidebar" : "Show the sidebar"}
-                onClick={toggleSidebar}
-              />
-            }
-          >
-            {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{sidebarOpen ? "Hide the sidebar" : "Show the sidebar"}</TooltipContent>
-        </Tooltip>
-        <TabBar
-          documents={workspace.documents}
-          activePath={workspace.activePath}
-          onActivate={workspace.activateDocument}
-          onClose={workspace.closeDocument}
-        />
-        <Wordmark className="me-3 ms-2 h-4 shrink-0 text-muted-foreground/70" />
-      </header>
-
-      <SaveAlert
-        issue={workspace.saveIssue}
-        issueLabel={workspace.saveIssueLabel}
-        actionError={workspace.actionError}
-        readOnlyName={activeDocument?.readOnly ? activeDocument.name : null}
-        busy={workspace.saveIssueBusy}
-        onResolve={(path, choice) => void workspace.resolveConflict(path, choice)}
-        onRestore={(path) => void workspace.restoreDocument(path)}
-        onRetry={(path) => void workspace.retryDocument(path)}
-        onDismiss={(path) => { returnToTheDocument(); workspace.dismissError(path) }}
+      <WindowHeader
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={toggleSidebar}
+        documents={workspace.documents}
+        activePath={workspace.activePath}
+        onActivate={workspace.activateDocument}
+        onClose={workspace.closeDocument}
       />
-      <OperationAlert message={workspace.operationAlert} retryable={workspace.operationAlertRetryable} busy={workspace.operationRetryBusy} onRetry={() => void workspace.retryOperationWorkspace()} onDismiss={() => { returnToTheDocument(); workspace.dismissOperationError() }} />
+
+      <WorkspaceAlerts workspace={workspace} activeDocument={activeDocument} onDismissed={returnToTheDocument} />
 
       <div className="flex min-h-0 flex-1">
         {sidebarOpen && (
@@ -265,9 +196,8 @@ export function App() {
                  that earned it. */
               key={documentSession ?? activeDocument.path}
               documentSession={documentSession}
-              onEdit={() => { if (editorMode.mode === "formatted") void toggleEditorMode() }}
               content={activeDocument.content}
-              mode={editorMode.mode}
+              location={{ workspacePath: workspace.snapshot.path, documentPath: activeDocument.path }}
               readOnly={workspace.resolvingUnsaved}
               cannotSave={activeDocument?.readOnly ?? false}
               onChange={(content) => workspace.updateDocument(activeDocument.path, content)}
@@ -281,9 +211,8 @@ export function App() {
             <DocumentFooter
               workspacePath={workspace.snapshot.path}
               documentPath={activeDocument.path}
-              mode={editorMode.mode}
+              content={activeDocument.content}
               saveState={workspace.saveStateForPath(activeDocument.path)}
-              onToggleMode={toggleEditorMode}
               comparable={comparison.candidates.length > 0}
               onCompare={comparison.openPicker}
             />
@@ -301,12 +230,17 @@ export function App() {
             onThemeMode={setThemeMode}
             comfort={comfort}
             onComfort={setComfort}
-            editorMode={editorMode.mode}
-            onEditorMode={editorMode.setMode}
           />
         )}
       </div>
 
+      <WorkspacePickers
+        pickers={pickers}
+        entries={workspace.snapshot.tree}
+        activePath={workspace.activePath}
+        onOpenDocument={workspace.openDocument}
+        content={activeDocument?.content ?? null}
+      />
       <ComparisonDialog
         open={comparison.picking}
         activeLabel={comparison.activeLabel}

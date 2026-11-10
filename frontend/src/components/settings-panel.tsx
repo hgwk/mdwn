@@ -5,7 +5,6 @@ import { PaneResizeHandle } from "@/components/pane-resize-handle"
 import { SettingsChoice } from "@/components/settings-choice"
 import { Button } from "@/components/ui/button"
 import { usePaneWidth, type PaneWidth } from "@/hooks/use-pane-width"
-import type { EditorMode } from "@/hooks/use-editor-mode"
 import { isMac } from "@/lib/platform"
 import type { Comfort, ThemeMode } from "@/lib/theme"
 
@@ -21,8 +20,6 @@ interface SettingsPanelProps {
   onThemeMode: (mode: ThemeMode) => void
   comfort: Comfort
   onComfort: (comfort: Comfort) => void
-  editorMode: EditorMode
-  onEditorMode: (mode: EditorMode) => void
   /** Supplied by the caller rather than held here, because fitting the panes
       around the document needs both widths at once - see lib/fit-panes. */
   pane: PaneWidth
@@ -151,16 +148,6 @@ export function SettingsPanel(props: SettingsPanelProps) {
             { value: "soft", label: "Softer", detail: "12.6:1 light · 10.6:1 dark" },
           ]}
         />
-        <SettingsChoice
-          label="Documents open in"
-          hint="The footer changes this same choice, and every document follows it - the one in front of you and the one you open next."
-          value={props.editorMode}
-          onChange={props.onEditorMode}
-          options={[
-            { value: "source", label: "Markdown source" },
-            { value: "formatted", label: "Formatted preview" },
-          ]}
-        />
 
         {/* Said once, here, rather than only when a reader runs into it. */}
         <section className="grid gap-2">
@@ -172,7 +159,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
               folder like .git is not looked inside. It is also not a name MDWN will create.
             </li>
             <li>
-              A document larger than 64 MB is not opened, and the formatted view stops at 512 KB.
+              A document larger than 64 MB is not opened.
               Below that limit size still costs: a twenty megabyte document pauses for about three
               seconds at a time while it is edited.
             </li>

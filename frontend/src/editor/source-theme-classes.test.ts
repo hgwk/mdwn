@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url"
 import { expect, it } from "vitest"
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8")
-const decorations = read("./live-preview.ts")
+// The checkbox a task is drawn as is a widget of its own, beside the decorations.
+const decorations = read("./live-preview.ts") + read("./task-checkbox.ts") + read("./live-preview-blocks.ts") + read("./live-preview-tables.ts")
 const theme = read("./source-theme.ts")
 
 /**
@@ -17,7 +18,7 @@ const theme = read("./source-theme.ts")
  * behind, and the next reader has no way to tell it is dead.
  */
 const emitted = new Set(
-  [...decorations.matchAll(/class:\s*"([^"]+)"/g)]
+  [...decorations.matchAll(/class(?:Name)?\s*[:=]\s*"([^"]+)"/g)]
     .flatMap((match) => match[1].split(/\s+/))
     .filter((name) => name.startsWith("cm-md-")),
 )

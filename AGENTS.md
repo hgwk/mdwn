@@ -21,10 +21,10 @@ sync, backlinks, graph, or plugin system without explicit approval.
   is on, so what is being written can always be read, and must be measured against
   a large file: a caret move and a keystroke each stay inside a frame because only
   the visible range is drawn.
-- Milkdown owns the optional read-only CommonMark/GFM preview and stays read-only.
-  It normalises Markdown when it serialises - heading style, list markers, line
-  breaks - so a Milkdown surface that owned the bytes would rewrite the reader's
-  file.
+- There is no separate formatted view. The editor's live preview is the only
+  reading surface, and pictures it draws come from the workspace through the
+  Go asset handler in `workspace_images.go`, which serves image files inside
+  the root and nothing else.
 - Design tokens and primitives come from the shadcn preset recorded in
   `frontend/components.json`. Do not duplicate those tokens elsewhere.
 - `frontend/src/lib/shortcuts.json` is the shortcut manifest used by the

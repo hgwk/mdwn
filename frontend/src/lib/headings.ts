@@ -1,0 +1,61 @@
+import { lineSeparatorOf } from "@/lib/line-breaks"
+
+export interface Heading {
+  /** 1-based, as CodeMirror numbers lines, whatever the file's line endings. */
+  line: number
+  level: number
+  text: string
+}
+
+const atx = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/
+const fence = /^ {0,3}(`{3,}|~{3,})/
+
+/**
+ * The document's headings, in order, for jumping to one.
+ *
+ * Read line by line rather than off CodeMirror's syntax tree, which is parsed
+ * only as far as the reader has scrolled in a long file - and the heading being
+ * looked for is usually the one not on screen. A "#" inside a fenced block is
+ * code, not a heading, so fences are followed. Setext headings - text over a
+ * line of = or - - are left out: the underline alone cannot be told from a
+ * rule without parsing the paragraph above it.
+ */
+export function headingsIn(text: string): Heading[] {
+  const found: Heading[] = []
+  let open: string | null = null
+  // Split the way the editor splits, on the one separator it chose: in a mixed
+  // file a stray ending is a character inside a line, not a line of its own,
+  // and counting it as one sent every later heading too far down.
+  const lines = text.split(lineSeparatorOf(text))
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]
+    const marker = fence.exec(line)?.[1]
+    if (open) {
+      if (marker && marker[0] === open[0] && marker.length >= open.length && !line.trim().slice(marker.length)) open = null
+      continue
+    }
+    if (marker) { open = marker; continue }
+    const heading = atx.exec(line)
+    if (heading) found.push({ line: index + 1, level: heading[1].length, text: (heading[2] ?? "").trim() })
+  }
+  return found
+}
+
+/** The line of the heading a link's fragment names, as GitHub spells its
+    anchors: lower case, punctuation dropped, spaces as hyphens, and a repeated
+    heading numbered from its second occurrence. */
+export function headingLineFor(text: string, fragment: string): number | null {
+  const wanted = fragment.toLowerCase()
+  const seen = new Map<string, number>()
+  for (const heading of headingsIn(text)) {
+    const base = headingSlug(heading.text)
+    const count = seen.get(base) ?? 0
+    seen.set(base, count + 1)
+    if ((count ? `${base}-${count}` : base) === wanted) return heading.line
+  }
+  return null
+}
+
+export function headingSlug(value: string): string {
+  return value.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s+/g, "-")
+}

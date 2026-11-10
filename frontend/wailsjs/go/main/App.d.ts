@@ -38,6 +38,8 @@ export function ResetFinderIcon(arg1:string,arg2:string):Promise<workspace.Entry
 
 export function SaveDocument(arg1:string,arg2:string,arg3:string,arg4:string):Promise<workspace.Document>;
 
+export function SearchWorkspace(arg1:string):Promise<workspace.SearchResult>;
+
 export function SetFinderLabel(arg1:string,arg2:number,arg3:string):Promise<workspace.EntryMutationResult>;
 
 export function SetFolderIcon(arg1:string,arg2:string,arg3:string):Promise<workspace.EntryMutationResult>;

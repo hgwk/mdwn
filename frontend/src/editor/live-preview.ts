@@ -2,6 +2,9 @@ import { syntaxTree } from "@codemirror/language"
 import { type EditorState, type Extension, type Range } from "@codemirror/state"
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view"
 
+import { blockDecorations } from "@/editor/live-preview-blocks"
+import { taskCheckbox } from "@/editor/task-checkbox"
+
 /** Markdown drawn as what it means, in the surface that still holds the text.
  *
  *  Nothing here rewrites the document. The formatted view is read-only for a
@@ -38,6 +41,15 @@ const headingMark: Record<string, typeof marked.heading1 | undefined> = {
   ATXHeading6: marked.heading3,
 }
 
+/** Room above a heading, as the preview gave it, set on the heading's line. */
+const headingLine: Record<string, Decoration | undefined> = {
+  ATXHeading1: Decoration.line({ class: "cm-md-heading-line-1" }),
+  SetextHeading1: Decoration.line({ class: "cm-md-heading-line-1" }),
+  ATXHeading2: Decoration.line({ class: "cm-md-heading-line-2" }),
+  SetextHeading2: Decoration.line({ class: "cm-md-heading-line-2" }),
+  ATXHeading3: Decoration.line({ class: "cm-md-heading-line-3" }),
+}
+
 const inlineMark: Record<string, typeof marked.strong | undefined> = {
   StrongEmphasis: marked.strong,
   Emphasis: marked.emphasis,
@@ -53,6 +65,7 @@ const inlineMark: Record<string, typeof marked.strong | undefined> = {
 const hiddenMarks = new Set([
   "HeaderMark", "EmphasisMark", "StrikethroughMark", "LinkMark", "CodeMark", "URL",
 ])
+const linkTargets = new Set(["Link", "Image"])
 
 /** Lines the caret or a selection touches, where nothing is hidden. A reader
     editing a heading needs to see the hashes they are editing. */
@@ -124,13 +137,36 @@ function decorations(view: EditorView): DecorationSet {
       from,
       to,
       enter: (node) => {
-        // A fenced block is literal, including its fences and its language.
-        if (node.name === "FencedCode" || node.name === "CodeBlock") return false
+        // Rules, quotes, bullets, pictures, and code blocks, which are literal
+        // - fences and language included - and are not looked inside.
+        if (blockDecorations(view, node, revealed, found) === false) return false
+
+        // "[words]" with nothing after it is a link only if a reference
+        // somewhere defines it, which the parser does not check - and "[[note]]"
+        // is written by readers who have used Obsidian. Neither is drawn as a
+        // link, so neither loses its brackets.
+        if (node.name === "Link" && !node.node.getChild("URL")) return false
+
+        // An address on its own, or in angle brackets, is a link too.
+        if (node.name === "URL" && !linkTargets.has(node.node.parent?.name ?? "")) {
+          found.push(marked.link.range(node.from, node.to))
+          return
+        }
+
+        const line = headingLine[node.name]
+        if (line) found.push(line.range(view.state.doc.lineAt(node.from).from))
 
         const style = headingMark[node.name] ?? inlineMark[node.name]
         if (style) {
           const styleTo = styledTo(view.state, node.name, node.from, node.to)
           if (styleTo > node.from) found.push(style.range(node.from, styleTo))
+        }
+
+        if (node.name === "TaskMarker") {
+          if (revealed.has(view.state.doc.lineAt(node.from).number)) return
+          const box = taskCheckbox(view.state, node)
+          if (box) found.push(box)
+          return
         }
 
         if (!hiddenMarks.has(node.name) || node.from === node.to) return

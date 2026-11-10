@@ -12,6 +12,8 @@ import { useWorkspaceOperationQueue } from "@/hooks/use-workspace-operation-queu
 import { requireApplied } from "@/lib/applied-outcome"
 import { requireEntryIdentity } from "@/lib/entry-identity"
 import { isPermanentWorkspacePathError, isPickerSelectionCancelled } from "@/lib/native-error-contract"
+import { isUnavailableWorkspaceError, mayComeBack, recentFailureMessage } from "@/lib/recent-workspace-message"
+import { useDiskChanges } from "@/hooks/use-disk-changes"
 import {
   actionErrorForSaveIssue, type OperationFailure, type ReportOperationFailure,
 } from "@/lib/operation-failure"
@@ -66,6 +68,7 @@ export function useWorkspace() {
   const sessions = useDocumentSessions(recordDocumentIdentity)
   const { unsavedAction, resolvingUnsaved, runGuarded, resolveUnsavedAction } = useUnsavedGuard(sessions)
   useDocumentAutosave(sessions)
+  useDiskChanges(sessions, { snapshotRef, setSnapshot, runWorkspaceOperation, onIdentityChange: recordDocumentIdentity })
   const activateSnapshot = useCallback((next: WorkspaceSnapshot) => {
     workspaceGeneration.current += 1
     setActivationEpoch((current) => current + 1)
@@ -120,10 +123,15 @@ export function useWorkspace() {
       setRecentWorkspace(null)
       setRecentRetryReady(false)
     } else {
+      // Offered again for this session either way; remembered past it only
+      // where the folder may come back, so a deleted one is asked about once.
+      if (isUnavailableWorkspaceError(cause) && recentWorkspace && !mayComeBack(recentWorkspace)) {
+        localStorage.removeItem(recentWorkspaceKey)
+      }
       setRecentRetryReady(true)
     }
-    setOperationError(displayErrorMessage(cause))
-  }, [setOperationError])
+    setOperationError(recentFailureMessage(cause, recentWorkspace))
+  }, [recentWorkspace, setOperationError])
   // Counted as busy, like picking a folder and like pressing Retry, which is the
   // whole of what the empty screen has to go on. Without it that screen showed
   // "Open folder" - the words for no folder being open - while a folder was

@@ -40,6 +40,20 @@ describe("the source editor", () => {
     expect(editorFrom(view.container).state.lineBreak).toBe("\r\n")
   })
 
+  /** One Windows line pasted into a Unix file used to make CRLF the separator,
+      turning every other line break into a character inside one huge line. */
+  it("splits on the ending most of the document uses", () => {
+    const onChange = vi.fn()
+    const content = "one\ntwo\nthree\r\nfour\nfive\n"
+    const view = render(<SourceMarkdownEditor documentSession={1} content={content} onChange={onChange} />)
+
+    const editor = editorFrom(view.container)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(editor.state.lineBreak).toBe("\n")
+    expect(editor.state.doc.lines).toBe(6)
+    expect(editor.state.doc.sliceString(0, editor.state.doc.length, editor.state.lineBreak)).toBe(content)
+  })
+
   it("reports no edit when a document uses LF line endings", () => {
     const onChange = vi.fn()
     render(<SourceMarkdownEditor documentSession={1} content={"alpha\nbeta\n"} onChange={onChange} />)

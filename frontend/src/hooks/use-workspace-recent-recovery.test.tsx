@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { bindings, resetBindings } from "@/hooks/use-workspace.test-support"
 import { useWorkspace } from "@/hooks/use-workspace"
 
-const remembered = "/remembered"
+const remembered = "/Volumes/remembered"
 
 function reopening(cause: string) {
   localStorage.setItem("mdwn.recent-workspace", remembered)
@@ -33,6 +33,19 @@ describe("a remembered folder that will not open", () => {
     expect(localStorage.getItem("mdwn.recent-workspace")).toBe(remembered)
   })
 
+  /** A folder that is simply gone was asked about at every launch, in the
+      backend's own words. It is offered for this session and not remembered
+      past it; only a folder on a drive or share may come back on its own. */
+  it("is offered once, not at every launch, when it was not on a drive", async () => {
+    localStorage.setItem("mdwn.recent-workspace", "/Users/me/w")
+    bindings.ReopenWorkspace.mockRejectedValue(new Error('workspace folder is unavailable: "w"'))
+    const view = renderHook(() => useWorkspace())
+
+    await waitFor(() => expect(view.result.current.recentWorkspaceName).toBe("w"))
+    expect(view.result.current.error).toMatch(/moved or deleted/)
+    expect(localStorage.getItem("mdwn.recent-workspace")).toBeNull()
+  })
+
   /** The one failure that cannot pass: something is there, and it is not a
       folder. Reopening it would refuse for the same reason every time, so the
       offer would be a button that never works. */
@@ -47,7 +60,7 @@ describe("a remembered folder that will not open", () => {
     const view = reopening('workspace folder is unavailable: "remembered"')
 
     await waitFor(() => expect(view.result.current.error ?? view.result.current.actionError)
-      .toMatch(/unavailable/i))
+      .toMatch(/cannot be found/i))
   })
 
   /** The offer has to stay up across an attempt. It used to be withdrawn while the

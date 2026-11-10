@@ -1,33 +1,26 @@
-import { Columns2, Glasses, PenLine } from "lucide-react"
+import { Columns2 } from "lucide-react"
+import { useEffect, useState } from "react"
 
 import { DocumentPath } from "@/components/document-path"
-import { useFocusKeeping } from "@/hooks/use-focus-keeping"
 import { SaveIndicator } from "@/components/save-indicator"
 import { Button } from "@/components/ui/button"
-import { Toggle } from "@/components/ui/toggle"
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import type { EditorMode } from "@/hooks/use-editor-mode"
-import { isMac } from "@/lib/platform"
-import { shortcutKeys, shortcuts } from "@/lib/shortcuts"
-
-const toggleSourceKeys = shortcutKeys(shortcuts.find((entry) => entry.command === "toggle-source")!, isMac)
+import { countText } from "@/lib/word-count"
 
 interface DocumentFooterProps {
   workspacePath: string
   documentPath: string
-  mode: EditorMode
+  content: string
   saveState: string
-  onToggleMode: () => Promise<void>
   comparable: boolean
   onCompare: () => void
 }
 
 export function DocumentFooter(
-  { workspacePath, documentPath, mode, saveState, onToggleMode, comparable, onCompare }: DocumentFooterProps,
+  { workspacePath, documentPath, content, saveState, comparable, onCompare }: DocumentFooterProps,
 ) {
-  const showingPreview = mode === "formatted"
-  const viewSwitch = useFocusKeeping<HTMLButtonElement>()
+  const count = useSettledCount(content, documentPath)
 
   return (
     <>
@@ -35,39 +28,11 @@ export function DocumentFooter(
       <footer className="flex h-10 shrink-0 items-center gap-1 pe-2 ps-4">
         <DocumentPath workspacePath={workspacePath} documentPath={documentPath} />
         <div className="ms-auto flex shrink-0 items-center gap-1">
-          {/* A control with two states, so the state is what it reports: the
-              label used to be a sentence that changed under the reader - "Markdown
-              source view. Show formatted preview" - which a screen reader had to
-              hear out to the end twice to learn one bit. Pressed means the preview
-              is what is showing, and it is the mode that decides that rather than
-              the press, so a switch that gets refused does not light up anyway.
-
-              Both marks stay. A single icon showed only where you would land, so
-              nothing said a second view existed until you pressed it. Two, with
-              the one you are in carried in the foreground ink and the other faint,
-              say what there is and where you are at once. */}
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Toggle
-                  variant="default"
-                  size="sm"
-                  className="gap-1.5 px-2"
-                  ref={viewSwitch.control}
-                  aria-label="Formatted preview"
-                  pressed={showingPreview}
-                  onPressedChange={() => void viewSwitch.keepingFocus(onToggleMode)}
-                />
-              }
-            >
-              <PenLine className={mode === "source" ? "text-foreground" : "text-muted-foreground/60"} />
-              <Glasses className={mode === "formatted" ? "text-foreground" : "text-muted-foreground/60"} />
-            </TooltipTrigger>
-            <TooltipContent side="top">{showingPreview ? "Markdown source" : "Formatted preview"} · {toggleSourceKeys}</TooltipContent>
-          </Tooltip>
-          {/* Beside the view toggle because both answer the same question - how
-              am I looking at this - and hidden rather than disabled when there is
-              nothing to compare with, so it never invites a press that refuses. */}
+          <span className="me-2 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground max-sm:hidden" aria-live="off">
+            {plural(count.words, "word")} · {plural(count.characters, "character")}
+          </span>
+          {/* Hidden rather than disabled when there is nothing to compare with,
+              so it never invites a press that refuses. */}
           {comparable && (
             <Tooltip>
               <TooltipTrigger
@@ -91,4 +56,28 @@ export function DocumentFooter(
       </footer>
     </>
   )
+}
+
+function plural(count: number, noun: string): string {
+  return `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`
+}
+
+/** The count, worked out once typing pauses rather than on every keystroke. It
+    costs about 20ms a megabyte and runs in one piece, so a deferred render did
+    not help: on a large file each keystroke still paid for a count it then threw
+    away. A document that has just been opened is counted at once. */
+function useSettledCount(content: string, document: string) {
+  const [counted, setCounted] = useState(() => ({ document, count: countText(content) }))
+  // The footer outlives a change of tab, and the last document's count under the
+  // next one's name would be wrong for as long as the pause lasts.
+  let current = counted
+  if (counted.document !== document) {
+    current = { document, count: countText(content) }
+    setCounted(current)
+  }
+  useEffect(() => {
+    const timer = setTimeout(() => setCounted({ document, count: countText(content) }), 300)
+    return () => clearTimeout(timer)
+  }, [content, document])
+  return current.count
 }

@@ -28,6 +28,8 @@ func main() {
 		MinHeight: 520,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
+			// Pictures documents embed, drawn in place by the editor.
+			Handler: workspaceImages{app: app},
 		},
 		BackgroundColour: &options.RGBA{R: 247, G: 246, B: 243, A: 1},
 		OnStartup:        app.startup,
