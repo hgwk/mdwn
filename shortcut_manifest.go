@@ -13,6 +13,7 @@ type shortcutDefinition struct {
 	Label           string `json:"label"`
 	Key             string `json:"key"`
 	Shift           bool   `json:"shift"`
+	Alt             bool   `json:"alt"`
 	NativeMenu      string `json:"nativeMenu"`
 	NativeMenuLabel string `json:"nativeMenuLabel"`
 	NativeMenuGroup int    `json:"nativeMenuGroup"`
@@ -61,6 +62,9 @@ func loadShortcutDefinitions(manifest []byte) ([]shortcutDefinition, error) {
 		if definition.Shift {
 			combination = "shift+" + combination
 		}
+		if definition.Alt {
+			combination = "alt+" + combination
+		}
 		if owner, taken := combinations[combination]; taken {
 			return nil, fmt.Errorf(
 				"shortcut manifest gives %q to both %q and %q", combination, owner, definition.Command,
@@ -87,9 +91,21 @@ func loadShortcutDefinitions(manifest []byte) ([]shortcutDefinition, error) {
 	return definitions, nil
 }
 
+// shiftedBrackets are what a shifted bracket types. A Mac menu matches the
+// character a chord produces, so Cmd+Shift+] is the key equivalent "}" - an
+// item given "]" with Shift never fires.
+var shiftedBrackets = map[string]string{"]": "}", "[": "{"}
+
 func nativeShortcutAccelerator(definition shortcutDefinition) *keys.Accelerator {
-	if definition.Shift {
-		return keys.Combo(definition.Key, keys.CmdOrCtrlKey, keys.ShiftKey)
+	if shifted, ok := shiftedBrackets[definition.Key]; ok && definition.Shift && !definition.Alt {
+		return &keys.Accelerator{Key: shifted, Modifiers: []keys.Modifier{keys.CmdOrCtrlKey}}
 	}
-	return keys.CmdOrCtrl(definition.Key)
+	modifiers := []keys.Modifier{keys.CmdOrCtrlKey}
+	if definition.Shift {
+		modifiers = append(modifiers, keys.ShiftKey)
+	}
+	if definition.Alt {
+		modifiers = append(modifiers, keys.OptionOrAltKey)
+	}
+	return &keys.Accelerator{Key: definition.Key, Modifiers: modifiers}
 }

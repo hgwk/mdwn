@@ -11,6 +11,10 @@ import { scrollSnapshotOf, topVisibleOffset } from "@/lib/editor-viewport"
 import { lineSeparatorOf } from "@/lib/line-breaks"
 import { useRevealedLines } from "@/hooks/use-revealed-lines"
 import { documentText } from "@/editor/file-line-breaks"
+import type { WorkspaceEntry } from "@/types"
+import { selectionReport } from "@/editor/selection-report"
+import { foldCalloutsWrittenFolded } from "@/editor/callout-fold"
+import { keepDocumentState, stateForDocument } from "@/editor/kept-state"
 
 interface SourceMarkdownEditorProps {
   /** Which open document this is. Undefined means nothing is remembered, which
@@ -27,9 +31,11 @@ interface SourceMarkdownEditorProps {
   onLinkRefused?: (message: string) => void
   /** Where the document lives, so a picture it names beside itself is found. */
   location?: DocumentLocation
+  /** The workspace's documents, offered as a link's target is typed. */
+  documents?: readonly WorkspaceEntry[]
 }
 
-export function SourceMarkdownEditor({ documentSession, content, onChange, readOnly = false, cannotSave = false, onLinkRefused, location }: SourceMarkdownEditorProps) {
+export function SourceMarkdownEditor({ documentSession, content, onChange, readOnly = false, cannotSave = false, onLinkRefused, location, documents = [] }: SourceMarkdownEditorProps) {
   const host = useRef<HTMLDivElement>(null)
   const hintId = useId()
   const view = useRef<EditorView | null>(null)
@@ -42,6 +48,8 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
   onChangeRef.current = onChange
   const onLinkRefusedRef = useRef(onLinkRefused)
   onLinkRefusedRef.current = onLinkRefused
+  const documentsRef = useRef(documents)
+  documentsRef.current = documents
   // Where the top of the pane was, kept up to date while the editor is alive.
   // The cleanup below cannot work this out for itself: a passive effect's cleanup
   // runs after React has already detached the subtree, and a detached pane has no
@@ -66,34 +74,33 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
 
   useEffect(() => {
     if (!host.current) return
-    const editor = new EditorView({
-      parent: host.current,
-      state: EditorState.create({
-        doc: content,
-        extensions: [
-          // Everything that makes this a Markdown editor and does not change
-          // while it lives; what follows is what this component reconfigures.
-          markdownWriting(() => onLinkRefusedRef.current),
-          undoHistory.current.of(history()),
-          place.current.of(location ? documentLocation.of(location) : []),
-          lineSeparator.current.of(EditorState.lineSeparator.of(lineSeparatorOf(content))),
-          interaction.current.of([
-            EditorState.readOnly.of(readOnly),
-            EditorView.editable.of(!readOnly),
-          ]),
-          // The name identifies the surface; the way out is a description, which
-          // is announced after it - and announced on arrival, which is when a
-          // reader needs to hear it.
-          EditorView.contentAttributes.of({ "aria-label": "Markdown source", "aria-describedby": hintId }),
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged && !synchronizingExternalContent.current) {
-              onChangeRef.current(documentText(update.state))
-            }
-            if (update.docChanged) capture.current()
-          }),
-        ],
+    const extensions = [
+      // Everything that makes this a Markdown editor and does not change
+      // while it lives; what follows is what this component reconfigures.
+      markdownWriting(() => onLinkRefusedRef.current, () => documentsRef.current),
+      undoHistory.current.of(history()),
+      place.current.of(location ? documentLocation.of(location) : []),
+      lineSeparator.current.of(EditorState.lineSeparator.of(lineSeparatorOf(content))),
+      interaction.current.of([
+        EditorState.readOnly.of(readOnly),
+        EditorView.editable.of(!readOnly),
+      ]),
+      // The name identifies the surface; the way out is a description, which
+      // is announced after it - and announced on arrival, which is when a
+      // reader needs to hear it.
+      EditorView.contentAttributes.of({ "aria-label": "Markdown source", "aria-describedby": hintId }),
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged && !synchronizingExternalContent.current) {
+          onChangeRef.current(documentText(update.state))
+        }
+        if (update.docChanged) capture.current()
       }),
-    })
+      selectionReport,
+    ]
+    // The undo history and folds this document had when its tab was last in
+    // front, if the text is still what they were made against.
+    const { restored, state } = stateForDocument(documentSession, content, extensions)
+    const editor = new EditorView({ parent: host.current, state })
     view.current = editor
     // Only when nothing else holds it. The pane that arrives taking the focus is
     // right when a document was opened and wrong when a control did the opening:
@@ -133,6 +140,9 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
         editor.dispatch({ selection, effects: byOffset() })
       }
     }
+    // Callouts written "[!NOTE]-" open folded - the first time only. After
+    // that the folds come back as the reader left them, with the history.
+    if (!restored) foldCalloutsWrittenFolded(editor)
     // The restore scrolls, and that scroll would be recorded like any other. Its
     // measurement comes back a few pixels above the line it just aligned, which
     // is the line before - so the place crept one line up the document on every
@@ -158,6 +168,7 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
       // The number cannot change while this editor lives - the editor is keyed on
       // it - so there is no stale value to guard against here.
       if (documentSession !== undefined) {
+        keepDocumentState(documentSession, editor.state)
         rememberEditorPosition(documentSession, {
           anchor, head,
           topOffset: topOffset.current,

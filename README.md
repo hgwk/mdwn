@@ -53,6 +53,14 @@ MDWN follows the system light or dark setting. The control in the sidebar
 footer cycles system, light, and dark; a manual choice is remembered in
 `localStorage` under `mdwn.theme`.
 
+Text runs in a readable column by default, as with Obsidian's readable line
+length. Settings > Line width can let it fill the pane instead, remembered
+under `mdwn.line-width`.
+
+Settings > Spelling turns on the system's spelling check in the text. It starts
+off, because names, paths and code are underlined as well; corrections are never
+applied on their own.
+
 The palette is monotone on a single cool hue. Chrome (sidebar, toolbar, find
 panel) sits a shade behind the editor canvas so the document reads as a sheet
 in the window, and one ink stroke marks whatever is active: the open file in
@@ -77,7 +85,9 @@ items are never overwritten.
 
 Drag a file or folder onto another folder to move it, or drop it on the Files
 section to move it to the workspace root. The header has separate controls for
-new documents and new folders. Destructive actions always require confirmation
+new documents and new folders, and one that collapses every open folder. A row's
+context menu can also reveal the item in Finder (Explorer on Windows) and copy
+its path, whole or relative to the workspace. Destructive actions always require confirmation
 and are shown only when the operating system provides a recoverable Trash.
 
 On macOS, **Assign Color** in the row context menu reads and writes the Finder
@@ -103,26 +113,78 @@ manifest used by the window listener and native File menu.
 - `Cmd+Shift+F`: Search in Files - every line in the workspace that holds the
   words typed, with its document and line. Enter opens the document at that
   line. Case is ignored; a search stops after 200 matches and says so.
+- `Cmd+Shift+]` and `Cmd+Shift+[`: the next and the previous tab.
+- Right-clicking a tab offers Close, Close Others, Close Tabs to the Right and
+  Close All; each document is closed in turn, so one that cannot be saved still
+  asks first.
+- `Cmd+=`, `Cmd+-` and `Cmd+0`: the whole window larger, smaller, and back to
+  actual size; the size is remembered.
+- `Cmd+Option+Left` and `Cmd+Option+Right`: back to the document shown before
+  (after following a link, the one the link was in) and forward again.
+- `Cmd+Shift+P`: the command palette - every command by name, the window's
+  and the editor's, each with its shortcut, and commands that insert a table,
+  a callout, a code block, a math block or a rule at the caret.
 - `Cmd+P`: Quick Open - type part of a document's name or folder and press
   Enter to open it. Matching ignores case and takes the characters in order.
+  Before anything is typed, the documents shown most recently come first.
 - Standard undo, redo, cut, copy, paste, select-all, and find shortcuts work in
-  the editor.
+  the editor. Each open document keeps its undo history and its folded
+  sections while its tab is in the background, unless its text changed
+  meanwhile.
 - `Cmd+B` and `Cmd+I` toggle bold and italic around the selection, and `Cmd+K`
   makes it a link. `Cmd+L` turns each selected line into a task (`- [ ]`) or
   checks and unchecks it. Each is an ordinary edit of the selected text.
 - Off the caret's line, a task's `- [ ]` is drawn as a checkbox; pressing it
   changes only the character inside the box.
+- `Cmd+C` copies the Markdown itself. `Cmd+Shift+C` copies it formatted -
+  headings, emphasis, links, lists, tables - for Google Docs, Mail or Slack,
+  with the Markdown beside it for anything that takes plain text; with nothing
+  selected it copies the whole document.
 - Pasting a web or mail address over selected words makes them a link to it.
+- Formatted text pasted from a web page or a word processor arrives as Markdown
+  (headings, emphasis, links, lists, quotes, code, tables). Inside code the
+  paste stays plain, and so does Markdown copied from a code editor.
+  `Cmd+Shift+V` pastes the clipboard's plain text anywhere, as it is.
+- A picture written `![description|300](file.png)`, as Obsidian sizes one, is
+  drawn 300 pixels wide (`|300x200` sets the height too).
+- Pasting or dropping a picture saves it as a new file beside the document
+  (`pasted-image-<date>-<time>.png`, never replacing a file) and embeds it with
+  `![](name)`.
+- In a table, Tab and Shift-Tab go to the next and previous cell; Tab past the
+  last cell adds a row.
+- Tab and Shift-Tab on a list item indent and outdent it together with the
+  items nested under it, by as far as Markdown needs for it to nest (three
+  columns under `1.`), and number the numbered lists it leaves and joins again.
+- Dragging a document from the sidebar into the text inserts a link to it.
+- Typing a link's target after `](` offers the workspace's documents, inserted
+  as an ordinary relative path from the current document; after `](#` it offers
+  this document's headings.
+- A heading's section folds: press the chevron that appears beside a heading,
+  or `Cmd+Alt+[` and `Cmd+Alt+]` at the caret. Folding changes only what is
+  shown.
+- More than one caret: Cmd-click adds one (off a link), Alt-drag draws a column
+  of them, and `Cmd+D` adds the next match of the selection.
 - Typing a bracket, backtick, quote or emphasis mark over selected text wraps
   the text in it. MDWN does not close a bracket on its own as it is opened,
   because that would write a character you did not type.
 
-The document footer shows the word and character count. Markdown marks such as
+The document footer shows the word and character count, or the selection's
+while text is selected. Markdown marks such as
 heading hashes and list dashes are not counted as words.
 
 There is one view of a document, as in Obsidian's live preview. Every line but
 the one being written is drawn as what it means - headings, emphasis, links,
-tasks as checkboxes, bullets, quotes, rules, code blocks, tables, and pictures the
+tasks as checkboxes, bullets, quotes, rules, code blocks (highlighted in the
+language their fence names), callouts (`> [!NOTE]`, as GitHub and Obsidian
+write them; `[!NOTE]-` opens folded and any callout folds by its chevron),
+the YAML block a document opens with (set apart as its data, not drawn as a
+rule and a heading), footnotes (`[^1]`, raised; pressing one goes to its note and
+back), tags (`#todo`, `#project/mdwn`) as Obsidian marks them, mathematics in TeX
+(`$x^2$` in a sentence, `$$...$$` on a line or over several, drawn by KaTeX),
+diagrams in a ```` ```mermaid ```` block (drawn by Mermaid, or the reason one
+cannot be), Obsidian's `==highlight==`, the inline HTML
+people write for what Markdown cannot say
+(`<mark>`, `<u>`, `<kbd>`, `<sup>`, `<sub>`), tables, and pictures the
 document embeds from the workspace or the web - and the line with the caret
 shows its Markdown, so what is being written can always be read. Pressing a
 link follows it: a heading in the document, another Markdown document in the

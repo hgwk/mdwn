@@ -22,6 +22,10 @@ export function CreateFolder(arg1, arg2) {
   return window['go']['main']['App']['CreateFolder'](arg1, arg2);
 }
 
+export function DiskWatchActive() {
+  return window['go']['main']['App']['DiskWatchActive']();
+}
+
 export function DuplicateDocument(arg1, arg2) {
   return window['go']['main']['App']['DuplicateDocument'](arg1, arg2);
 }
@@ -70,8 +74,16 @@ export function ResetFinderIcon(arg1, arg2) {
   return window['go']['main']['App']['ResetFinderIcon'](arg1, arg2);
 }
 
+export function RevealEntry(arg1) {
+  return window['go']['main']['App']['RevealEntry'](arg1);
+}
+
 export function SaveDocument(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SaveDocument'](arg1, arg2, arg3, arg4);
+}
+
+export function SaveImage(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SaveImage'](arg1, arg2, arg3);
 }
 
 export function SearchWorkspace(arg1) {

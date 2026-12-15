@@ -1,4 +1,4 @@
-import { FilePlus, FolderOpen, FolderPlus } from "lucide-react"
+import { ChevronsDownUp, FilePlus, FolderOpen, FolderPlus } from "lucide-react"
 import { useMemo, useRef } from "react"
 
 import { FileTree } from "@/components/file-tree"
@@ -11,6 +11,7 @@ import { sidebarWidthRange } from "@/hooks/use-sidebar-width"
 import type { ThemeMode } from "@/lib/theme"
 import { countDocuments } from "@/lib/count-documents"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
+import { collapseAllFolders } from "@/lib/collapse-folders"
 
 interface WorkspaceSidebarProps {
   /** The widest the sidebar can be drawn right now, which the room decides.
@@ -102,6 +103,7 @@ export function WorkspaceSidebar({
             <>
               <IconAction label="New document" onClick={onNewDocument}><FilePlus /></IconAction>
               <IconAction label="New folder" onClick={onNewFolder}><FolderPlus /></IconAction>
+              <IconAction label="Collapse all folders" onClick={collapseAllFolders}><ChevronsDownUp /></IconAction>
             </>
           }
         >

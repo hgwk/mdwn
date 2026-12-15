@@ -13,7 +13,7 @@ interface WindowHeaderProps {
   documents: DocumentSession[]
   activePath: string | null
   onActivate: (path: string) => void
-  onClose: (path: string) => void
+  onClose: (path: string) => void | Promise<unknown>
 }
 
 export function WindowHeader({

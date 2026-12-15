@@ -1,10 +1,12 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { XIcon } from "lucide-react"
 
 import { PaneResizeHandle } from "@/components/pane-resize-handle"
 import { SettingsChoice } from "@/components/settings-choice"
 import { Button } from "@/components/ui/button"
 import { usePaneWidth, type PaneWidth } from "@/hooks/use-pane-width"
+import { readSpellcheck, storeSpellcheck } from "@/editor/spellcheck"
+import { useLineWidth } from "@/lib/line-width"
 import { isMac } from "@/lib/platform"
 import type { Comfort, ThemeMode } from "@/lib/theme"
 
@@ -72,6 +74,8 @@ const findShortcut = isMac ? "\u2318F" : "Ctrl+F"
 export function SettingsPanel(props: SettingsPanelProps) {
   const { pane, drawnWidth } = props
   const panel = useRef<HTMLElement>(null)
+  const [lineWidth, setLineWidth] = useLineWidth()
+  const [spelling, setSpelling] = useState(readSpellcheck)
 
   // Handed back on the way out, because a panel that closes and leaves the focus
   // nowhere puts the reader at the top of the window. Remembered once, on the way
@@ -146,6 +150,28 @@ export function SettingsPanel(props: SettingsPanelProps) {
           options={[
             { value: "normal", label: "Normal", detail: "16.4:1 light · 14.2:1 dark" },
             { value: "soft", label: "Softer", detail: "12.6:1 light · 10.6:1 dark" },
+          ]}
+        />
+
+        <SettingsChoice
+          label="Line width"
+          hint="A readable column keeps the eye's way back to the next line short. Filling the pane suits wide tables and long code."
+          value={lineWidth}
+          onChange={setLineWidth}
+          options={[
+            { value: "readable", label: "Readable column" },
+            { value: "full", label: "Fill the pane" },
+          ]}
+        />
+
+        <SettingsChoice
+          label="Spelling"
+          hint="The system's spelling check underlines words it does not know. Names, paths and code are underlined too, which is why it starts off."
+          value={spelling ? "check" : "off"}
+          onChange={(value) => { setSpelling(value === "check"); storeSpellcheck(value === "check") }}
+          options={[
+            { value: "off", label: "Don't check" },
+            { value: "check", label: "Check spelling" },
           ]}
         />
 

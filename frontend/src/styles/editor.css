@@ -38,3 +38,9 @@
   background-color: transparent;
   box-shadow: inset 2px 0 0 var(--spine);
 }
+
+/* Settings > Line width > Fill the pane. The editor's own theme holds the text
+   to a readable column; this lets it go. */
+.wide-lines .cm-content {
+  max-width: none !important;
+}

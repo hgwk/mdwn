@@ -73,6 +73,16 @@ func (s *Service) readResolvedDocument(
 		return Document{}, "", err
 	}
 	defer directory.Close()
+	return readDocumentIn(directory, base, resolved, refuse, true)
+}
+
+// readDocumentIn reads the document named base inside a folder already opened
+// through the checked path, so several documents of one folder share one open.
+// Asking whether it could be saved tries opening it for writing, which a reader
+// that only looks at the text - a search - has no use for.
+func readDocumentIn(
+	directory *saveDirectory, base, resolved string, refuse func(error, string) error, askSavable bool,
+) (Document, string, error) {
 	file, err := directory.openFile(base, false)
 	if err != nil {
 		return Document{}, "", refuse(err, base)
@@ -95,6 +105,9 @@ func (s *Service) readResolvedDocument(
 	}
 	document := documentFrom(resolved, data)
 	document.Identity = inspected.identity
+	if !askSavable {
+		return document, inspected.identity, nil
+	}
 	if info, statErr := file.Stat(); statErr == nil {
 		document.ReadOnly = documentIsReadOnly(directory, base, file, info) || directoryIsReadOnly(directory)
 	}

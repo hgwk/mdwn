@@ -20,11 +20,15 @@ sync, backlinks, graph, or plugin system without explicit approval.
   fidelity. Anything that hides syntax must reveal it again on the line the caret
   is on, so what is being written can always be read, and must be measured against
   a large file: a caret move and a keystroke each stay inside a frame because only
-  the visible range is drawn.
+  the visible range is drawn. Blocks the syntax tree does not know - math, Mermaid
+  diagrams, callouts that open folded - are found by reading lines; they
+  follow fenced code through `frontend/src/editor/fences.ts` and read the
+  document again only when an edit could move one.
 - There is no separate formatted view. The editor's live preview is the only
   reading surface, and pictures it draws come from the workspace through the
   Go asset handler in `workspace_images.go`, which serves image files inside
-  the root and nothing else.
+  the root and nothing else. A picture pasted into a document is written beside
+  it as a new file by `SaveImage`, which never replaces one.
 - Design tokens and primitives come from the shadcn preset recorded in
   `frontend/components.json`. Do not duplicate those tokens elsewhere.
 - `frontend/src/lib/shortcuts.json` is the shortcut manifest used by the

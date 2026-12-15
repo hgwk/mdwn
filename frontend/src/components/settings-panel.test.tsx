@@ -71,6 +71,18 @@ describe("the settings panel", () => {
     expect(spy).toHaveBeenCalledWith(value)
   })
 
+  it("lets the text fill the pane, and remembers it", () => {
+    show()
+
+    fireEvent.click(screen.getByRole("radio", { name: /^Fill the pane/ }))
+
+    expect(document.documentElement.classList.contains("wide-lines")).toBe(true)
+    expect(localStorage.getItem("mdwn.line-width")).toBe("full")
+    fireEvent.click(screen.getByRole("radio", { name: /^Readable column/ }))
+    expect(document.documentElement.classList.contains("wide-lines")).toBe(false)
+    expect(localStorage.getItem("mdwn.line-width")).toBeNull()
+  })
+
   /** Following the system keeps the window near the brightness of the room,
       which is the largest single thing a reader can do for comfort. */
   it("says what following the system is for", () => {

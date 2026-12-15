@@ -1,6 +1,7 @@
 import { X } from "lucide-react"
 import { useEffect, useRef, type KeyboardEvent } from "react"
 
+import { TabMenu } from "@/components/tab-menu"
 import { cn } from "@/lib/utils"
 import { tabLabels } from "@/lib/document-labels"
 import type { DocumentSession } from "@/types"
@@ -15,7 +16,7 @@ interface TabBarProps {
   documents: DocumentSession[]
   activePath: string | null
   onActivate: (path: string) => void
-  onClose: (path: string) => void
+  onClose: (path: string) => void | Promise<unknown>
 }
 
 
@@ -122,8 +123,8 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
       {documents.map((document, index) => {
         const active = activePath === document.path
         return (
+          <TabMenu key={document.path} label={labels[index]} path={document.path} paths={documents.map((each) => each.path)} onClose={onClose}>
           <div
-            key={document.path}
             className={cn(
               "group relative flex h-full min-w-32 max-w-52 items-center border-e text-xs transition-colors",
               active ? "bg-background text-foreground" : "text-muted-foreground hover:bg-sidebar-accent",
@@ -176,6 +177,7 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
               </button>
             </span>
           </div>
+          </TabMenu>
         )
       })}
     </div>

@@ -37,15 +37,23 @@ class Picture extends WidgetType {
     // the widget's own element is the one CodeMirror keeps track of.
     const frame = document.createElement("span")
     frame.className = "cm-md-picture"
+    // "alt|300" or "alt|300x200" sizes the picture, as Obsidian writes it;
+    // the number is not part of what the picture is described as.
+    const sized = /^(.*?)\|(\d+)(?:x(\d+))?$/.exec(this.alt)
+    const alt = sized ? sized[1].trim() : this.alt
     if (!this.src) {
-      frame.append(missingPicture(this.alt))
+      frame.append(missingPicture(alt))
       return frame
     }
     const image = document.createElement("img")
     image.className = "cm-md-image"
     image.src = this.src
-    image.alt = this.alt
-    image.addEventListener("error", () => image.replaceWith(missingPicture(this.alt)), { once: true })
+    image.alt = alt
+    if (sized) {
+      image.style.width = `${sized[2]}px`
+      if (sized[3]) image.style.height = `${sized[3]}px`
+    }
+    image.addEventListener("error", () => image.replaceWith(missingPicture(alt)), { once: true })
     frame.append(image)
     return frame
   }
@@ -62,11 +70,29 @@ function missingPicture(alt: string) {
   return missing
 }
 
+/** The label a callout's "[!type]" is drawn as: the type, as a word. */
+class CalloutLabel extends WidgetType {
+  constructor(readonly kind: string) { super() }
+  eq(other: CalloutLabel) { return other.kind === this.kind }
+  toDOM() {
+    const label = document.createElement("span")
+    label.className = "cm-md-callout-label"
+    label.textContent = this.kind.charAt(0).toUpperCase() + this.kind.slice(1).toLowerCase()
+    return label
+  }
+}
+
+/** "> [!NOTE]" opening a quote, as GitHub and Obsidian both write a callout. */
+const calloutOpening = /^(\s*>\s?)(\[!([A-Za-z]+)\][+-]?)/
+const warningKinds = new Set(["warning", "caution", "danger", "error", "bug", "failure", "attention"])
+
 const rule = Decoration.replace({ widget: new Rule() })
 const bullet = Decoration.replace({ widget: new Bullet() })
 const hidden = Decoration.replace({})
 const quoteLine = Decoration.line({ class: "cm-md-quote" })
 const codeLine = Decoration.line({ class: "cm-md-codeblock" })
+const calloutLine = Decoration.line({ class: "cm-md-quote cm-md-callout" })
+const warningLine = Decoration.line({ class: "cm-md-quote cm-md-callout cm-md-callout-warning" })
 
 /** Decorations for a block-level node, pushed onto found. Answers false when the
     node's children are not to be looked at. */
@@ -80,9 +106,18 @@ export function blockDecorations(
     case "CodeBlock":
       for (const line of linesOf(state, node.from, node.to)) found.push(codeLine.range(line))
       return false
-    case "Blockquote":
-      for (const line of linesOf(state, node.from, node.to)) found.push(quoteLine.range(line))
+    case "Blockquote": {
+      const first = state.doc.lineAt(node.from)
+      const callout = calloutOpening.exec(first.text)
+      const kind = callout?.[3].toLowerCase()
+      const line = !kind ? quoteLine : warningKinds.has(kind) ? warningLine : calloutLine
+      for (const start of linesOf(state, node.from, node.to)) found.push(line.range(start))
+      if (callout && kind && !revealed.has(first.number)) {
+        const from = first.from + callout[1].length
+        found.push(Decoration.replace({ widget: new CalloutLabel(kind) }).range(from, from + callout[2].length))
+      }
       return
+    }
     case "QuoteMark": {
       if (revealed.has(lineOf(node.from))) return
       const after = state.sliceDoc(node.to, node.to + 1) === " " ? 1 : 0

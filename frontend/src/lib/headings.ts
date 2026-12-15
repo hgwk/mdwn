@@ -41,19 +41,23 @@ export function headingsIn(text: string): Heading[] {
   return found
 }
 
-/** The line of the heading a link's fragment names, as GitHub spells its
-    anchors: lower case, punctuation dropped, spaces as hyphens, and a repeated
-    heading numbered from its second occurrence. */
-export function headingLineFor(text: string, fragment: string): number | null {
-  const wanted = fragment.toLowerCase()
+/** Each heading with the anchor a link names it by, as GitHub spells anchors:
+    lower case, punctuation dropped, spaces as hyphens, and a repeated heading
+    numbered from its second occurrence. */
+export function headingAnchors(text: string): (Heading & { anchor: string })[] {
   const seen = new Map<string, number>()
-  for (const heading of headingsIn(text)) {
+  return headingsIn(text).map((heading) => {
     const base = headingSlug(heading.text)
     const count = seen.get(base) ?? 0
     seen.set(base, count + 1)
-    if ((count ? `${base}-${count}` : base) === wanted) return heading.line
-  }
-  return null
+    return { ...heading, anchor: count ? `${base}-${count}` : base }
+  })
+}
+
+/** The line of the heading a link's fragment names. */
+export function headingLineFor(text: string, fragment: string): number | null {
+  const wanted = fragment.toLowerCase()
+  return headingAnchors(text).find((heading) => heading.anchor === wanted)?.line ?? null
 }
 
 export function headingSlug(value: string): string {

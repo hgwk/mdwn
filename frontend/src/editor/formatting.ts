@@ -3,6 +3,8 @@ import { type KeyBinding } from "@codemirror/view"
 
 import { withoutTrailingBreak } from "@/editor/selected-lines"
 import { toggleTask } from "@/editor/task-list"
+import { copyFormatted } from "@/editor/copy-formatted"
+import { pastePlain } from "@/editor/paste-plain"
 
 /** The formatting a writer reaches for by hand: bold, italic and a link, each a
  *  plain edit of the text they asked for. Nothing here touches a byte outside the
@@ -91,18 +93,23 @@ export const insertLink: StateCommand = ({ state, dispatch }) => {
  *  syntax node and Mod-l to selecting the line - neither what a Markdown writer
  *  pressing them means. Mod-l toggles a task, as it does in Obsidian. */
 const formatting = [
-  { command: "bold", label: "Bold", key: "b", run: toggleBold },
-  { command: "italic", label: "Italic", key: "i", run: toggleItalic },
-  { command: "link", label: "Link", key: "k", run: insertLink },
-  { command: "task", label: "Task", key: "l", run: toggleTask },
+  { command: "bold", label: "Bold", key: "b", shift: false, run: toggleBold },
+  { command: "italic", label: "Italic", key: "i", shift: false, run: toggleItalic },
+  { command: "link", label: "Link", key: "k", shift: false, run: insertLink },
+  { command: "task", label: "Task", key: "l", shift: false, run: toggleTask },
+  { command: "copy-formatted", label: "Copy formatted", key: "c", shift: true, run: copyFormatted },
+  { command: "paste-plain", label: "Paste as plain text", key: "v", shift: true, run: pastePlain },
 ] as const
 
 export const formattingKeymap: readonly KeyBinding[] = formatting.map(
-  ({ key, run }) => ({ key: `Mod-${key}`, run }),
+  ({ key, shift, run }) => ({ key: `Mod-${shift ? "Shift-" : ""}${key}`, run }),
 )
+
+/** Every editor command with its name, for the command palette. */
+export const editorFormattingCommands = formatting.map(({ command, label, key, shift, run }) => ({ command, label, key, shift, run }))
 
 /** The same chords for the guide a held modifier raises, read from the table the
     keymap is built from so the two cannot drift. */
 export const formattingShortcuts = formatting.map(
-  ({ command, label, key }) => ({ command, label, key, shift: false }),
+  ({ command, label, key, shift }) => ({ command, label, key, shift }),
 )

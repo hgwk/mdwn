@@ -1,8 +1,10 @@
+import { CommandPaletteDialog } from "@/components/command-palette-dialog"
 import { HeadingJumpDialog } from "@/components/heading-jump-dialog"
 import { QuickOpenDialog } from "@/components/quick-open-dialog"
 import { SearchDialog } from "@/components/search-dialog"
 import { DOCUMENT_PANEL_ID } from "@/components/tab-bar"
 import type { usePickers } from "@/hooks/use-pickers"
+import { useRecentDocuments } from "@/hooks/use-recent-documents"
 import { holdRevealForNextEditor, requestRevealLine } from "@/lib/reveal-line"
 import type { WorkspaceEntry } from "@/types"
 
@@ -13,6 +15,8 @@ interface WorkspacePickersProps {
   onOpenDocument: (path: string) => Promise<void>
   /** The open document's text, or null when none is open. */
   content: string | null
+  /** Runs one of the window's commands, for the command palette. */
+  onRunCommand: (command: string) => void
 }
 
 /** Back to the text, where the caret now is, rather than to whatever held the
@@ -21,7 +25,8 @@ const theText = () => document.querySelector<HTMLElement>(`#${DOCUMENT_PANEL_ID}
 
 /** The choose-by-typing dialogs: a document by name, a heading in the document
     in front of the reader, and a line anywhere in the workspace. */
-export function WorkspacePickers({ pickers, entries, activePath, onOpenDocument, content }: WorkspacePickersProps) {
+export function WorkspacePickers({ pickers, entries, activePath, onOpenDocument, content, onRunCommand }: WorkspacePickersProps) {
+  const recent = useRecentDocuments(activePath)
   const openAtLine = (path: string, line: number) => {
     if (path === activePath) {
       requestRevealLine(line)
@@ -36,6 +41,7 @@ export function WorkspacePickers({ pickers, entries, activePath, onOpenDocument,
       <QuickOpenDialog
         open={pickers.open.quickOpen}
         entries={entries}
+        recent={recent}
         onOpenChange={pickers.change("quickOpen")}
         onOpen={(path) => void onOpenDocument(path)}
       />
@@ -46,6 +52,7 @@ export function WorkspacePickers({ pickers, entries, activePath, onOpenDocument,
         onJump={requestRevealLine}
         finalFocus={theText}
       />
+      <CommandPaletteDialog open={pickers.open.commands} onOpenChange={pickers.change("commands")} onRunCommand={onRunCommand} />
       <SearchDialog
         open={pickers.open.searching}
         onOpenChange={pickers.change("searching")}

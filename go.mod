@@ -3,6 +3,8 @@ module MDWN
 go 1.25.0
 
 require (
+	github.com/fsnotify/fsevents v0.2.0
+	github.com/fsnotify/fsnotify v1.9.0
 	github.com/wailsapp/wails/v2 v2.15.0
 	golang.org/x/sys v0.46.0
 	golang.org/x/text v0.39.0

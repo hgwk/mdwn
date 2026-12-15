@@ -1,9 +1,15 @@
 import type React from "react"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { RevealEntry } from "../../wailsjs/go/main/App"
+import { ClipboardSetText } from "../../wailsjs/runtime/runtime"
 import { finderLabels } from "@/lib/finder-label"
+import { isMac } from "@/lib/platform"
 import type { WorkspaceEntry } from "@/types"
 import type { RowActions } from "@/components/tree-row-actions"
+
+/** Each system names its file manager. */
+const revealLabel = isMac ? "Reveal in Finder" : /Win/.test(navigator.platform) ? "Show in Explorer" : "Show in File Manager"
 
 /** A row's own menu. Words rather than icons, apart from two marks that are the
     value itself: a colour swatch, and the character an icon would be set to. */
@@ -32,6 +38,10 @@ export function EntryContextMenu({ entry, favorite, children, onSetIconRequest, 
             <ContextMenuItem onClick={() => actions.onResetIcon(entry.path, entry.identity ?? "")}>Reset Icon</ContextMenuItem>
           </>
         )}
+        <ContextMenuSeparator />
+        <ContextMenuItem onClick={() => void RevealEntry(entry.path).catch(() => undefined)}>{revealLabel}</ContextMenuItem>
+        <ContextMenuItem onClick={() => void ClipboardSetText(entry.path)}>Copy Path</ContextMenuItem>
+        <ContextMenuItem onClick={() => void ClipboardSetText(entry.relative.replace(/\\/g, "/"))}>Copy Relative Path</ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem onClick={() => actions.onMoveRequest(entry)}>Move…</ContextMenuItem>
         <ContextMenuItem onClick={() => actions.onRename(entry)}>Rename…</ContextMenuItem>

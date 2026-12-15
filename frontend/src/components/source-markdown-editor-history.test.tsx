@@ -5,6 +5,7 @@ import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
+import { forgetHistories } from "@/lib/editor-history"
 
 function show(content: string) {
   const result = render(
@@ -15,7 +16,7 @@ function show(content: string) {
 }
 
 describe("undo after the text has been replaced from disk", () => {
-  afterEach(cleanup)
+  afterEach(() => { cleanup(); forgetHistories() })
 
   /** Replacing the text is how the app answers "use the version on disk" - the
       reader's own choice, made in a banner with two buttons. Leaving that
@@ -123,3 +124,35 @@ describe("undo after the text has been replaced from disk", () => {
   })
 })
 
+describe("undo after coming back to a tab", () => {
+  afterEach(() => { cleanup(); forgetHistories() })
+
+  /** The editor is built afresh each time its tab comes to the front, and the
+      history went with the old one: switch away and back, and Cmd-Z had nothing
+      to undo. Obsidian keeps it, and so does this now. */
+  it("still undoes what was typed before the tab was left", () => {
+    const first = render(<SourceMarkdownEditor documentSession={41} content={"note\n"} onChange={() => {}} />)
+    const before = EditorView.findFromDOM(first.container.querySelector<HTMLElement>(".cm-editor")!)!
+    before.dispatch({ changes: { from: 4, insert: " typed" } })
+    first.unmount()
+
+    const back = render(<SourceMarkdownEditor documentSession={41} content={"note typed\n"} onChange={() => {}} />)
+    const after = EditorView.findFromDOM(back.container.querySelector<HTMLElement>(".cm-editor")!)!
+    undo(after)
+
+    expect(after.state.doc.toString()).toBe("note\n")
+  })
+
+  it("starts again when the text changed while the tab was away", () => {
+    const first = render(<SourceMarkdownEditor documentSession={42} content={"note\n"} onChange={() => {}} />)
+    const before = EditorView.findFromDOM(first.container.querySelector<HTMLElement>(".cm-editor")!)!
+    before.dispatch({ changes: { from: 4, insert: " typed" } })
+    first.unmount()
+
+    const back = render(<SourceMarkdownEditor documentSession={42} content={"changed on disk\n"} onChange={() => {}} />)
+    const after = EditorView.findFromDOM(back.container.querySelector<HTMLElement>(".cm-editor")!)!
+    undo(after)
+
+    expect(after.state.doc.toString()).toBe("changed on disk\n")
+  })
+})

@@ -92,7 +92,7 @@ func TestTheViewMenuCarriesTheShortcutsFileDoesNot(t *testing.T) {
 	built := applicationMenu(&App{})
 
 	got := labels(submenu(t, built, "View"))
-	want := []string{"Toggle Sidebar", "---", "Go to Heading…"}
+	want := []string{"Toggle Sidebar", "---", "Go to Heading…", "Command Palette…", "---", "Show Next Tab", "Show Previous Tab", "---", "Back", "Forward", "---", "Zoom In", "Zoom Out", "Actual Size"}
 	if len(got) != len(want) {
 		t.Fatalf("View menu:\n got %q\nwant %q", got, want)
 	}
@@ -117,6 +117,23 @@ func TestEveryShortcutTheAppAnswersIsOnAMenu(t *testing.T) {
 	for _, shortcut := range shortcutDefinitions {
 		if !onMenus[shortcut.NativeMenuLabel] {
 			t.Errorf("%q answers %s and no menu shows it", shortcut.Command, shortcut.Key)
+		}
+	}
+}
+
+// A Mac menu matches the character a chord types, so Cmd+Shift+] is "}" -
+// the item has to be given that, or it never fires.
+func TestShiftedBracketsAreGivenTheCharacterTheyType(t *testing.T) {
+	for _, definition := range shortcutDefinitions {
+		if definition.Command != "next-tab" && definition.Command != "previous-tab" {
+			continue
+		}
+		accelerator := nativeShortcutAccelerator(definition)
+		if accelerator.Key != "}" && accelerator.Key != "{" {
+			t.Fatalf("%s: key %q", definition.Command, accelerator.Key)
+		}
+		if len(accelerator.Modifiers) != 1 {
+			t.Fatalf("%s: modifiers %v", definition.Command, accelerator.Modifiers)
 		}
 	}
 }

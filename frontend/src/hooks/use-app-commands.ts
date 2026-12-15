@@ -1,9 +1,10 @@
-import { useEffect } from "react"
+import { useCallback, useEffect, useRef } from "react"
 
 import { EventsOn } from "../../wailsjs/runtime/runtime"
 import { aModalIsOpen, type ModalSources } from "@/lib/modal-state"
 import { isMac } from "@/lib/platform"
 import { commandForKey } from "@/lib/shortcuts"
+import { stepZoom } from "@/lib/zoom"
 
 export interface AppCommandHandlers {
   resolvingUnsaved: boolean
@@ -14,9 +15,14 @@ export interface AppCommandHandlers {
   onQuickOpen: () => void
   onSearch: () => void
   onGoToHeading: () => void
+  onCommandPalette: () => void
   onSave: () => void
   onDuplicate: () => void
   onCloseTab: () => void
+  onNextTab: () => void
+  onPreviousTab: () => void
+  onBack: () => void
+  onForward: () => void
   onToggleSidebar: () => void
   onOpenSettings: () => void
 }
@@ -71,7 +77,16 @@ export function useAppCommands(handlers: AppCommandHandlers) {
   // them would have been refused - and the reader most likely holding the key
   // there is reaching for Cmd+W to dismiss the dialog, which is the case the
   // guard exists for.
-  return { available }
+  /** Runs a command by name, as the command palette chooses one - after its
+      dialog has closed, so it reads the handlers as they are then, not as they
+      were when the palette opened and a dialog was up. */
+  const latest = useRef(handlers)
+  latest.current = handlers
+  const run = useCallback((command: string) => {
+    if (!commandIsAvailable(latest.current)) return
+    commands(latest.current)[command]?.()
+  }, [])
+  return { available, run }
 }
 
 /**
@@ -92,9 +107,18 @@ export function commands(handlers: AppCommandHandlers): Record<string, () => voi
     "quick-open": handlers.onQuickOpen,
     "search-workspace": handlers.onSearch,
     "go-to-heading": handlers.onGoToHeading,
+    "command-palette": handlers.onCommandPalette,
     save: handlers.onSave,
     "duplicate-document": handlers.onDuplicate,
     "close-tab": handlers.onCloseTab,
+    "next-tab": handlers.onNextTab,
+    "previous-tab": handlers.onPreviousTab,
+    "go-back": handlers.onBack,
+    "go-forward": handlers.onForward,
+    // The window's own size, which nothing else in the app holds state for.
+    "zoom-in": () => stepZoom(1),
+    "zoom-out": () => stepZoom(-1),
+    "zoom-reset": () => stepZoom(0),
     "toggle-sidebar": handlers.onToggleSidebar,
     "open-settings": handlers.onOpenSettings,
   }

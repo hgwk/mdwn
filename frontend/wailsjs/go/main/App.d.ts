@@ -12,6 +12,8 @@ export function CreateDocument(arg1:string,arg2:string):Promise<workspace.Docume
 
 export function CreateFolder(arg1:string,arg2:string):Promise<workspace.CreateFolderResult>;
 
+export function DiskWatchActive():Promise<boolean>;
+
 export function DuplicateDocument(arg1:string,arg2:string):Promise<workspace.DocumentMutationResult>;
 
 export function InspectEntry(arg1:string,arg2:string):Promise<string>;
@@ -36,7 +38,11 @@ export function ReopenWorkspace(arg1:string):Promise<workspace.Snapshot>;
 
 export function ResetFinderIcon(arg1:string,arg2:string):Promise<workspace.EntryMutationResult>;
 
+export function RevealEntry(arg1:string):Promise<void>;
+
 export function SaveDocument(arg1:string,arg2:string,arg3:string,arg4:string):Promise<workspace.Document>;
+
+export function SaveImage(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function SearchWorkspace(arg1:string):Promise<workspace.SearchResult>;
 

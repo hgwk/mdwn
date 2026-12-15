@@ -4,7 +4,7 @@ import { expect, it } from "vitest"
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8")
 // The checkbox a task is drawn as is a widget of its own, beside the decorations.
-const decorations = read("./live-preview.ts") + read("./task-checkbox.ts") + read("./live-preview-blocks.ts") + read("./live-preview-tables.ts")
+const decorations = read("./live-preview.ts") + read("./task-checkbox.ts") + read("./live-preview-blocks.ts") + read("./live-preview-tables.ts") + read("./heading-fold.ts") + read("./footnotes.ts") + read("./inline-html.ts") + read("./tags.ts") + read("./math.ts") + read("./mermaid-blocks.ts") + read("./front-matter.ts")
 const theme = read("./source-theme.ts")
 
 /**
@@ -22,8 +22,11 @@ const emitted = new Set(
     .flatMap((match) => match[1].split(/\s+/))
     .filter((name) => name.startsWith("cm-md-")),
 )
+// Every class a theme key names, compound selectors included: a callout is
+// styled as ".cm-md-quote.cm-md-callout" so it outranks the plain quote.
 const styled = new Set(
-  [...theme.matchAll(/"\.(cm-md-[a-zA-Z0-9-]+)"/g)].map((match) => match[1]),
+  [...theme.matchAll(/^\s*"([^"]*)":/gm)]
+    .flatMap((key) => [...key[1].matchAll(/\.(cm-md-[a-zA-Z0-9-]+)/g)].map((match) => match[1])),
 )
 
 it("has classes to compare, so this is not vacuous", () => {

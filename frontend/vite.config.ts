@@ -38,7 +38,11 @@ export default defineConfig({
        something instead: a little above what the app builds today, so ordinary
        work is quiet and a jump has to explain itself.
 
-       What is left is CodeMirror and React, all of it used. */
-    chunkSizeWarningLimit: 1200,
+       What is left is CodeMirror and React, all of it used. Raised from 1200
+       when the editor grew link completion (@codemirror/autocomplete) and the
+       index of fenced-code languages (@codemirror/language-data, whose
+       grammars load on their own when a block names one): 1,120 kB to
+       1,206 kB. */
+    chunkSizeWarningLimit: 1300,
   },
 })

@@ -58,6 +58,14 @@ describe("the quick open dialog", () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
+  it("offers the recently shown documents first before anything is typed", () => {
+    render(<QuickOpenDialog open entries={entries} recent={["/w/notes/gamma.md", "/w/beta.md"]} onOpen={vi.fn()} onOpenChange={vi.fn()} />)
+
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      expect.stringContaining("gamma.md"), expect.stringContaining("beta.md"), expect.stringContaining("alpha.md"),
+    ])
+  })
+
   it("says so when nothing matches, and Enter does nothing", () => {
     const { onOpen, field } = show()
 

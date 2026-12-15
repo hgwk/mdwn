@@ -23,9 +23,12 @@ export const bindings = {
   ActivateOpenedFile: vi.fn(),
   ConsumeLaunchPath: vi.fn(),
   QuitApplication: vi.fn(),
+  DiskWatchActive: vi.fn(),
 }
 
 vi.mock("../../wailsjs/go/main/App", () => bindings)
+// The disk watch's event; these tests drive the disk through the bindings.
+vi.mock("../../wailsjs/runtime/runtime", () => ({ EventsOn: () => () => {} }))
 
 export const entryIdentity = "entry-id"
 export const rootIdentity = "root-id"
@@ -50,6 +53,7 @@ export function resetBindings() {
   localStorage.clear()
   for (const binding of Object.values(bindings)) binding.mockReset()
   bindings.RefreshWorkspace.mockResolvedValue(workspace)
+  bindings.DiskWatchActive.mockResolvedValue(false)
   bindings.ActivateOpenedWorkspace.mockImplementation(async (path: string, workspaceIdentity: string) => (
     openedWorkspace(await bindings.ReopenWorkspace(path), workspaceIdentity)
   ))

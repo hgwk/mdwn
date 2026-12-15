@@ -62,10 +62,14 @@ describe("the shortcut table", () => {
       could be changed in one and not the other. Both now read this table. */
   it("labels every command it can match, and matches every command it labels", () => {
     for (const entry of shortcuts) {
-      const event = press(entry.key, { meta: true, shift: entry.shift, ctrl: false })
+      // The key as the browser names it: the manifest says "left" where the
+      // event says "ArrowLeft".
+      const key = { left: "ArrowLeft", right: "ArrowRight" }[entry.key] ?? entry.key
+      const event = press(key, { meta: true, shift: entry.shift, alt: entry.alt, ctrl: false })
       expect(commandForKey(event, true)).toBe(entry.command)
       expect(shortcutKeys(entry, true)).toContain("⌘")
       if (entry.shift) expect(shortcutKeys(entry, true)).toContain("⇧")
+      if (entry.alt) expect(shortcutKeys(entry, true)).toContain("⌥")
     }
   })
 
@@ -73,5 +77,29 @@ describe("the shortcut table", () => {
     const save = shortcuts.find((entry) => entry.command === "save")!
     expect(shortcutKeys(save, true)).toBe("⌘S")
     expect(shortcutKeys(save, false)).toBe("Ctrl+S")
+  })
+})
+
+/** Shift turns "]" into "}" on a US layout, and into other characters on
+    others, so the tab chords are read by where the key is. */
+describe("the tab chords", () => {
+  it("go back and forward on Cmd+Option+Left and Right, and not without Option", () => {
+    expect(commandForKey(press("ArrowLeft", { meta: true, alt: true }), true)).toBe("go-back")
+    expect(commandForKey(press("ArrowRight", { meta: true, alt: true }), true)).toBe("go-forward")
+    expect(commandForKey(press("ArrowLeft", { meta: true }), true)).toBeNull()
+  })
+
+  it("answer Cmd+Shift+] and Cmd+Shift+[ whatever the bracket types", () => {
+    expect(commandForKey({ ...press("}", { meta: true, shift: true }), code: "BracketRight" }, true)).toBe("next-tab")
+    expect(commandForKey({ ...press("{", { meta: true, shift: true }), code: "BracketLeft" }, true)).toBe("previous-tab")
+    expect(commandForKey({ ...press("]", { meta: true }), code: "BracketRight" }, true)).toBeNull()
+  })
+})
+
+describe("zoom in", () => {
+  it("answers Cmd+= and Cmd++ however = is reached", () => {
+    expect(commandForKey(press("=", { meta: true }), true)).toBe("zoom-in")
+    expect(commandForKey(press("+", { meta: true, shift: true }), true)).toBe("zoom-in")
+    expect(commandForKey(press("=", { meta: true, shift: true }), true)).toBe("zoom-in")
   })
 })

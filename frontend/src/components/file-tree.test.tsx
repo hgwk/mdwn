@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { FileTree } from "@/components/file-tree"
 import type { WorkspaceEntry } from "@/types"
+import { collapseAllFolders } from "@/lib/collapse-folders"
 
 const entry = (name: string, path: string, isDir = false, children?: WorkspaceEntry[], identity = `identity:${path}`) =>
   ({ name, path, isDir, children, identity }) as WorkspaceEntry
@@ -178,6 +179,18 @@ describe("FileTree", () => {
     expect(screen.getByText("inner")).toBeTruthy()
     // A folder revealed inside a collapsed tree starts collapsed too.
     expect(screen.getByRole("treeitem", { name: /deep/ }).getAttribute("aria-expanded")).toBe("false")
+  })
+
+  it("closes every open folder when asked to collapse them all", () => {
+    render(<FileTree entries={nested} {...props} />)
+    fireEvent.click(screen.getByRole("treeitem", { name: /folder/ }))
+    fireEvent.click(screen.getByRole("treeitem", { name: /deep/ }))
+    expect(screen.getByText("deeper")).toBeTruthy()
+
+    act(() => collapseAllFolders())
+
+    expect(screen.queryByText("inner")).toBeNull()
+    expect(screen.getByRole("treeitem", { name: /folder/ }).getAttribute("aria-expanded")).toBe("false")
   })
 
   /** Every row was its own tab stop: measured in the running app as 62 of the

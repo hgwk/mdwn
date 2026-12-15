@@ -4,6 +4,7 @@ import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate
 
 import { blockDecorations } from "@/editor/live-preview-blocks"
 import { taskCheckbox } from "@/editor/task-checkbox"
+import { frontMatterEnd, frontMatterLines } from "@/editor/front-matter"
 
 /** Markdown drawn as what it means, in the surface that still holds the text.
  *
@@ -132,11 +133,15 @@ function decorations(view: EditorView): DecorationSet {
   const revealed = revealedLines(view.state)
   const tree = syntaxTree(view.state)
 
+  const matterEnd = frontMatterEnd(view.state)
+  if (matterEnd >= 0) found.push(...frontMatterLines(view.state, matterEnd))
   for (const { from, to } of rangesToDraw(view)) {
     tree.iterate({
       from,
       to,
       enter: (node) => {
+        // The opening field block is the file's data, drawn as itself.
+        if (node.from <= matterEnd) return node.name === "Document"
         // Rules, quotes, bullets, pictures, and code blocks, which are literal
         // - fences and language included - and are not looked inside.
         if (blockDecorations(view, node, revealed, found) === false) return false
@@ -147,6 +152,11 @@ function decorations(view: EditorView): DecorationSet {
         // link, so neither loses its brackets.
         if (node.name === "Link" && !node.node.getChild("URL")) return false
 
+        // "[^1]: Ibid." reads to the parser as a link reference whose address is
+        // "Ibid.". It is a footnote, which footnotes.ts draws; as a link its
+        // colon went missing and its word became an address to follow.
+        if (node.name === "LinkReference" && view.state.sliceDoc(node.from, node.from + 2) === "[^") return false
+
         // An address on its own, or in angle brackets, is a link too.
         if (node.name === "URL" && !linkTargets.has(node.node.parent?.name ?? "")) {
           found.push(marked.link.range(node.from, node.to))
@@ -155,6 +165,16 @@ function decorations(view: EditorView): DecorationSet {
 
         const line = headingLine[node.name]
         if (line) found.push(line.range(view.state.doc.lineAt(node.from).from))
+
+        // A link's target is hidden off the caret's line, so it shows on hover.
+        if (node.name === "Link") {
+          const url = node.node.getChild("URL")
+          if (url) {
+            const title = view.state.sliceDoc(url.from, url.to)
+            found.push(Decoration.mark({ class: "cm-md-link", attributes: { title } }).range(node.from, node.to))
+            return
+          }
+        }
 
         const style = headingMark[node.name] ?? inlineMark[node.name]
         if (style) {
@@ -166,6 +186,13 @@ function decorations(view: EditorView): DecorationSet {
           if (revealed.has(view.state.doc.lineAt(node.from).number)) return
           const box = taskCheckbox(view.state, node)
           if (box) found.push(box)
+          return
+        }
+
+        // "\*" is written so the asterisk is read as itself; what it means is
+        // the asterisk, so only the backslash steps aside.
+        if (node.name === "Escape") {
+          if (!revealed.has(view.state.doc.lineAt(node.from).number)) found.push(hidden.range(node.from, node.from + 1))
           return
         }
 

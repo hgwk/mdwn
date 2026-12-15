@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -106,5 +107,46 @@ func TestSearchWithNothingTypedFindsNothing(t *testing.T) {
 	result, err := service.Search("   ")
 	if err != nil || len(result.Matches) != 0 || !result.Complete {
 		t.Fatalf("%#v %v", result, err)
+	}
+}
+
+// Documents are read several at a time; what is shown must not depend on
+// which read finished first, or the same search would show different results.
+func TestSearchShowsTheFirstResultsInTheOrderOfTheTree(t *testing.T) {
+	files := map[string]string{}
+	for index := 0; index < 60; index++ {
+		files[fmt.Sprintf("%02d.md", index)] = strings.Repeat("plan\n", 7)
+	}
+	service := searchWorkspace(t, files)
+	var want []string
+	for _, entry := range documentEntries(service.lastSnapshot.Tree) {
+		for line := 1; line <= 7 && len(want) < searchMatchLimit; line++ {
+			want = append(want, fmt.Sprintf("%s:%d", entry.Relative, line))
+		}
+	}
+
+	for range 5 {
+		result, _ := service.Search("plan")
+		var got []string
+		for _, match := range result.Matches {
+			got = append(got, fmt.Sprintf("%s:%d", match.Relative, match.Line))
+		}
+		if result.Complete || strings.Join(got, " ") != strings.Join(want, " ") {
+			t.Fatalf("complete=%v\ngot  %v\nwant %v", result.Complete, got, want)
+		}
+	}
+}
+
+func TestSearchFindsAMatchInEveryDocumentOfALargeFolder(t *testing.T) {
+	files := map[string]string{}
+	for index := 0; index < 150; index++ {
+		files[fmt.Sprintf("d%d/%03d.md", index%7, index)] = "nothing\nplan\n"
+	}
+	service := searchWorkspace(t, files)
+
+	result, _ := service.Search("plan")
+
+	if !result.Complete || len(result.Matches) != 150 {
+		t.Fatalf("complete=%v matches=%d", result.Complete, len(result.Matches))
 	}
 }

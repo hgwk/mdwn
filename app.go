@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"MDWN/internal/diskwatch"
 	"MDWN/internal/workspace"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -15,6 +16,7 @@ type App struct {
 	ctx         context.Context
 	workspace   *workspace.Service
 	workspaceMu sync.Mutex
+	watcher     *diskwatch.Watcher
 	launchMu    sync.Mutex
 	launchPath  string
 	quitMu      sync.Mutex
@@ -96,7 +98,11 @@ func (a *App) OpenWorkspace() (workspace.OpenedWorkspace, error) {
 func (a *App) ReopenWorkspace(path string) (workspace.Snapshot, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
-	return a.workspace.Open(path)
+	snapshot, err := a.workspace.Open(path)
+	if err == nil {
+		a.watchWorkspace(snapshot.Path)
+	}
+	return snapshot, err
 }
 
 // ActivateOpenedWorkspace rescans the selected folder and swaps the active
@@ -112,6 +118,7 @@ func (a *App) ActivateOpenedWorkspace(
 		return workspace.OpenedWorkspace{}, err
 	}
 	a.workspace = candidate
+	a.watchWorkspace(opened.Workspace.Path)
 	return opened, nil
 }
 
@@ -158,6 +165,7 @@ func (a *App) ActivateOpenedFile(
 		return workspace.OpenedFile{}, fmt.Errorf("%q %w", filepath.Base(path), workspace.ErrOpenedFileChanged)
 	}
 	a.workspace = candidate
+	a.watchWorkspace(opened.Workspace.Path)
 	return opened, nil
 }
 
@@ -172,6 +180,10 @@ func (a *App) SaveDocument(
 ) (workspace.Document, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
+	if a.watcher != nil {
+		// Said before writing, so the event cannot arrive ahead of it.
+		a.watcher.ExpectWrite(path)
+	}
 	return a.workspace.Save(path, content, expectedVersion, expectedIdentity)
 }
 

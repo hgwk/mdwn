@@ -6,6 +6,7 @@ import { SaveIndicator } from "@/components/save-indicator"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { useSelectionCount } from "@/lib/selection-count"
 import { countText } from "@/lib/word-count"
 
 interface DocumentFooterProps {
@@ -21,6 +22,7 @@ export function DocumentFooter(
   { workspacePath, documentPath, content, saveState, comparable, onCompare }: DocumentFooterProps,
 ) {
   const count = useSettledCount(content, documentPath)
+  const selected = useSelectionCount()
 
   return (
     <>
@@ -29,7 +31,9 @@ export function DocumentFooter(
         <DocumentPath workspacePath={workspacePath} documentPath={documentPath} />
         <div className="ms-auto flex shrink-0 items-center gap-1">
           <span className="me-2 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground max-sm:hidden" aria-live="off">
-            {plural(count.words, "word")} · {plural(count.characters, "character")}
+            {selected
+              ? `${plural(selected.words, "word")} · ${plural(selected.characters, "character")} selected`
+              : `${plural(count.words, "word")} · ${plural(count.characters, "character")}`}
           </span>
           {/* Hidden rather than disabled when there is nothing to compare with,
               so it never invites a press that refuses. */}

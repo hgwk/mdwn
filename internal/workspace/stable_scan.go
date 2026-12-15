@@ -80,17 +80,32 @@ func scanStableWorkspaceWith(
 func scanStableDirectory(
 	root, relative string, directory *saveDirectory, skipped, unreadable, irregular *int,
 ) ([]Entry, error) {
+	scan := &folderScan{
+		root: root, skipped: skipped, unreadable: unreadable, irregular: irregular,
+		slots: make(chan struct{}, scanWorkers-1),
+	}
+	return scan.folder(relative, directory)
+}
+
+// folder lists one folder and, once its own entries are read, scans its
+// subfolders - several at once - and checks each is still the one it listed.
+func (s *folderScan) folder(relative string, directory *saveDirectory) ([]Entry, error) {
+	root := s.root
 	items, err := directory.file.ReadDir(-1)
 	if err != nil {
 		return nil, err
 	}
+	// Where the folder can say at once what each entry is, it does; an entry it
+	// did not cover, or a folder that could not say, is inspected one by one.
+	known, _ := readFolderAttributes(directory)
 	entries := make([]Entry, 0, len(items))
+	var subfolders []childScan
 	for _, item := range items {
 		if strings.HasPrefix(item.Name(), ".") {
 			continue
 		}
 		if unsupportedScanType(item.Type()) {
-			*skipped++
+			s.tally(s.skipped)
 			continue
 		}
 		// Not a real file and not a real folder. Listing one would mean opening
@@ -99,17 +114,21 @@ func scanStableDirectory(
 		// finished opening at all. Counted apart from the links because a pipe is
 		// not a link and saying so would be wrong.
 		if irregularScanType(item.Type()) {
-			*irregular++
+			s.tally(s.irregular)
 			continue
 		}
-		inspected, inspectErr := inspectEntryIdentity(directory, item.Name())
+		attributes, looked := known[item.Name()]
+		inspected, inspectErr := attributes.inspected, error(nil)
+		if !looked {
+			inspected, inspectErr = inspectEntryIdentity(directory, item.Name())
+		}
 		identityKnown := inspectErr == nil
 		if inspectErr != nil && !errors.Is(inspectErr, errStableEntryIdentityUnavailable) {
 			if errors.Is(inspectErr, os.ErrNotExist) {
 				return nil, errScanChanged
 			}
 			if errors.Is(inspectErr, errSymbolicLinksUnsupported) {
-				*skipped++
+				s.tally(s.skipped)
 				continue
 			}
 			if !errors.Is(inspectErr, os.ErrPermission) && !isTransientIdentityError(inspectErr) {
@@ -130,53 +149,21 @@ func scanStableDirectory(
 			if identityKnown {
 				entry.Identity = inspected.identity
 			}
-			child, openErr := directory.openChildDirectory(item.Name())
-			if openErr == nil {
-				validChild := true
-				if identityKnown {
-					handleEntry, identityErr := inspectOpenFile(child.file, true)
-					validChild = identityErr == nil && sameInspectedEntry(inspected, handleEntry)
-				}
-				if validChild {
-					entry.Label = finderLabelFromFile(child.file)
-					var childErr error
-					entry.Children, childErr = scanStableDirectory(root, entryRelative, child, skipped, unreadable, irregular)
-					if childErr != nil && !errors.Is(childErr, os.ErrPermission) {
-						_ = child.Close()
-						return nil, childErr
-					}
-				}
-				_ = child.Close()
-				if !validChild {
-					return nil, errScanChanged
-				}
-			} else if errors.Is(openErr, os.ErrPermission) {
-				// One folder the account cannot read must not fail the scan of
-				// every other folder, and passing over it silently left a row
-				// that expands to nothing - exactly what an empty folder looks
-				// like. Measured in the running app at mode 000 with a document
-				// inside it.
-				*unreadable++
-			} else {
-				if errors.Is(openErr, os.ErrNotExist) || isNotDirectoryError(openErr) ||
-					isSymlinkTraversalError(openErr) {
-					return nil, errScanChanged
-				}
-				return nil, openErr
-			}
-			if identityKnown {
-				current, currentErr := inspectEntryIdentity(directory, item.Name())
-				if currentErr != nil || !sameInspectedEntry(inspected, current) {
-					return nil, errScanChanged
-				}
-			}
+			subfolders = append(subfolders, childScan{
+				at: len(entries), name: item.Name(), relative: entryRelative,
+				inspected: inspected, identityKnown: identityKnown,
+				label: attributes.label, labelKnown: looked,
+			})
 			entries = append(entries, entry)
 		} else if isMarkdown(path) {
 			entry := Entry{Name: item.Name(), Path: path, Relative: entryRelative}
 			if identityKnown {
 				entry.Identity = inspected.identity
 			}
-			if identityKnown {
+			if looked {
+				// Identity and label came from one look at this entry.
+				entry.Label = attributes.label
+			} else if identityKnown {
 				file, openErr := directory.openFile(item.Name(), false)
 				if openErr == nil {
 					handleEntry, identityErr := inspectOpenFile(file, false)
@@ -193,6 +180,21 @@ func scanStableDirectory(
 				}
 			}
 			entries = append(entries, entry)
+		}
+	}
+	for index, result := range s.children(directory, subfolders) {
+		if result.err != nil {
+			return nil, result.err
+		}
+		job := subfolders[index]
+		entries[job.at].Children = result.entries
+		entries[job.at].Label = result.label
+		// Still the folder listed, now that everything inside it has been read.
+		if job.identityKnown {
+			current, currentErr := inspectEntryIdentity(directory, job.name)
+			if currentErr != nil || !sameInspectedEntry(job.inspected, current) {
+				return nil, errScanChanged
+			}
 		}
 	}
 	sortWorkspaceEntries(entries)

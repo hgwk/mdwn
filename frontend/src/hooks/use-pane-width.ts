@@ -1,5 +1,6 @@
 import type React from "react"
 import { useCallback, useState } from "react"
+import { readZoom } from "@/lib/zoom"
 
 export interface PaneWidthRange {
   minimum: number
@@ -55,7 +56,10 @@ export function usePaneWidth({ storageKey, range, defaultWidth, edge }: PaneWidt
     const startX = event.clientX
     const startWidth = width
     const towardsWider = edge === "start" ? 1 : -1
-    const widthAt = (clientX: number) => startWidth + (clientX - startX) * towardsWider
+    // The pointer moves in the screen's pixels and the pane is sized in its own,
+    // which zoom draws larger: the edge follows the pointer only once divided.
+    const zoom = readZoom()
+    const widthAt = (clientX: number) => startWidth + ((clientX - startX) / zoom) * towardsWider
     document.body.style.cursor = "col-resize"
     document.body.style.userSelect = "none"
     const move = (moveEvent: PointerEvent) => setWidth(clamp(widthAt(moveEvent.clientX)))

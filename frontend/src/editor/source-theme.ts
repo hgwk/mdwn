@@ -21,6 +21,35 @@ export const sourceTheme = EditorView.theme({
   ".cm-md-heading-line-1": { paddingTop: "1.4rem !important" },
   ".cm-md-heading-line-2": { paddingTop: "1.1rem !important" },
   ".cm-md-heading-line-3": { paddingTop: "0.8rem !important" },
+  ".cm-md-footnote": { color: "var(--link)", fontSize: "0.75em", verticalAlign: "super", lineHeight: "0", cursor: "pointer" },
+  ".cm-md-footnote-note": { color: "var(--muted-foreground)", cursor: "pointer" },
+  ".cm-md-footnote-written": { color: "var(--link)" },
+  // The parser reads "[^1]" as a link and the highlighter underlines it; a
+  // footnote is not one.
+  ".cm-md-footnote span, .cm-md-footnote-note span, .cm-md-footnote-written span": { textDecoration: "none" },
+  // A highlighter's yellow, the Finder label's own, so it is not mistaken for
+  // the grey of a selection.
+  ".cm-md-html-mark": { backgroundColor: "color-mix(in oklch, var(--finder-yellow) 38%, transparent)", borderRadius: "2px" },
+  ".cm-md-html-underline": { textDecoration: "underline", textUnderlineOffset: "3px" },
+  ".cm-md-html-kbd": {
+    fontFamily: "var(--font-mono)", fontSize: "0.85em", padding: "0.05em 0.35em",
+    border: "1px solid var(--border)", borderBottomWidth: "2px", borderRadius: "4px",
+  },
+  ".cm-md-html-sup": { fontSize: "0.75em", verticalAlign: "super", lineHeight: "0" },
+  ".cm-md-html-sub": { fontSize: "0.75em", verticalAlign: "sub", lineHeight: "0" },
+  ".cm-md-tag": {
+    color: "var(--link)", backgroundColor: "color-mix(in oklch, var(--link) 10%, transparent)",
+    borderRadius: "999px", padding: "0.05em 0.45em", fontSize: "0.92em",
+  },
+  ".cm-md-math": { cursor: "text" },
+  ".cm-md-diagram": { display: "flex", justifyContent: "center", margin: "0.6em 0", whiteSpace: "pre-wrap", fontFamily: "var(--font-mono)", fontSize: "0.85em", color: "var(--muted-foreground)" },
+  ".cm-md-diagram svg": { maxWidth: "100%", height: "auto" },
+  ".cm-md-diagram-error": { justifyContent: "flex-start", fontFamily: "var(--font-sans)", color: "var(--destructive)" },
+  ".cm-md-math-display": { display: "block", textAlign: "center", margin: "0.4em 0" },
+  ".cm-md-frontmatter": {
+    fontFamily: "var(--font-mono)", fontSize: "0.85em", color: "var(--muted-foreground)",
+    backgroundColor: "var(--muted)", paddingInline: "0.8em !important",
+  },
   ".cm-md-strong": { fontWeight: "600" },
   ".cm-md-emphasis": { fontStyle: "italic" },
   ".cm-md-strikethrough": { textDecoration: "line-through", color: "var(--muted-foreground)" },
@@ -33,6 +62,14 @@ export const sourceTheme = EditorView.theme({
     verticalAlign: "-0.05em", border: "1px solid var(--muted-foreground)", borderRadius: "0", cursor: "pointer",
   },
   ".cm-md-task:checked": { borderColor: "var(--foreground)", backgroundColor: "var(--foreground)" },
+  // A callout keeps the quote's shape, with the bar and its label in the
+  // link's ink, or the destructive one for a warning.
+  // Both classes, so it outranks the plain quote's muted ink whatever order
+  // the rules come in.
+  ".cm-md-quote.cm-md-callout": { borderInlineStartColor: "var(--link)", color: "var(--foreground)" },
+  ".cm-md-quote.cm-md-callout-warning": { borderInlineStartColor: "var(--destructive)" },
+  ".cm-md-callout-label": { fontWeight: "650", color: "var(--link)" },
+  ".cm-md-callout-warning .cm-md-callout-label": { color: "var(--destructive)" },
   ".cm-md-quote": { borderInlineStart: "2px solid var(--border)", paddingInlineStart: "1em !important", color: "var(--muted-foreground)" },
   ".cm-md-codeblock": { backgroundColor: "var(--muted)", paddingInline: "1rem !important", fontFamily: "var(--font-mono)", fontSize: "0.875rem" },
   ".cm-md-rule": { display: "inline-block", width: "100%", verticalAlign: "middle", borderTop: "1px solid var(--border)" },
@@ -48,6 +85,27 @@ export const sourceTheme = EditorView.theme({
     color: "var(--muted-foreground)", fontSize: "0.85em",
   },
   ".cm-gutters": { display: "none" },
+  // In the margin, taking no room in the line, so a heading does not move when
+  // it appears.
+  ".cm-md-fold": {
+    position: "absolute", marginLeft: "-1.3em", width: "1em", textAlign: "center",
+    color: "var(--muted-foreground)", cursor: "pointer", opacity: "0", transform: "rotate(90deg)",
+    transition: "opacity 120ms", userSelect: "none", fontWeight: "400",
+  },
+  // Drawn by the stylesheet, so the chevron is no character of the line's text.
+  ".cm-md-fold::before": { content: '"›"' },
+  ".cm-line:hover .cm-md-fold, .cm-md-fold-closed": { opacity: "1" },
+  ".cm-md-fold-closed": { transform: "none" },
+  ".cm-tooltip.cm-tooltip-autocomplete": {
+    background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)",
+    fontFamily: "var(--font-sans)", fontSize: "0.85rem", padding: "2px",
+  },
+  ".cm-tooltip-autocomplete ul li[aria-selected]": { background: "var(--accent)", color: "var(--accent-foreground)" },
+  ".cm-completionDetail": { marginLeft: "0.8em", color: "var(--muted-foreground)", fontStyle: "normal" },
+  ".cm-foldPlaceholder": {
+    background: "var(--muted)", border: "none", color: "var(--muted-foreground)", padding: "0 0.4em", margin: "0 0.3em",
+  },
+  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--foreground)", borderLeftWidth: "1.5px" },
   ".cm-activeLine": { backgroundColor: "color-mix(in oklch, var(--foreground) 3%, transparent)" },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "color-mix(in oklch, var(--foreground) 16%, transparent) !important" },
   /* No ring around the text. The editor takes focus as soon as a document opens
@@ -95,4 +153,11 @@ export const inkHighlightStyle = HighlightStyle.define([
   { tag: tags.strong, fontWeight: "650" },
   { tag: tags.emphasis, fontStyle: "italic" },
   { tag: tags.strikethrough, textDecoration: "line-through" },
+  // Code inside a fenced block, in the same restrained ink: structure by
+  // weight, literals in the link's hue, comments stepped back.
+  { tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword, tags.moduleKeyword, tags.operatorKeyword], fontWeight: "600" },
+  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: "color-mix(in oklch, var(--link) 70%, var(--muted-foreground))" },
+  { tag: [tags.number, tags.bool, tags.null, tags.atom], color: "var(--link)" },
+  { tag: [tags.comment, tags.lineComment, tags.blockComment], color: "var(--muted-foreground)", fontStyle: "italic" },
+  { tag: [tags.typeName, tags.className, tags.tagName, tags.attributeName, tags.propertyName], color: "color-mix(in oklch, var(--foreground) 78%, var(--muted-foreground))" },
 ])

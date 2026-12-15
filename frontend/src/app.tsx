@@ -22,6 +22,7 @@ import { useWindowWidth } from "@/hooks/use-window-width"
 import { fitPanes, fittedPaneMaximums } from "@/lib/fit-panes"
 import { useFavorites } from "@/hooks/use-favorites"
 import { useAppCommands } from "@/hooks/use-app-commands"
+import { useDocumentNavigation } from "@/hooks/use-document-navigation"
 import { useDocumentComparison } from "@/hooks/use-document-comparison"
 import { useFavoriteEntryActions } from "@/hooks/use-favorite-entry-actions"
 import { useMarkdownLinks } from "@/hooks/use-markdown-links"
@@ -80,6 +81,7 @@ export function App() {
 
   useWindowEvents(workspace.openFile, workspace.quitApplication)
 
+  const navigation = useDocumentNavigation(workspace)
   const commands = useAppCommands({
     resolvingUnsaved: workspace.resolvingUnsaved,
     modals: {
@@ -98,9 +100,11 @@ export function App() {
     onQuickOpen: () => pickers.show("quickOpen"),
     onSearch: () => pickers.show("searching"),
     onGoToHeading: () => { if (activeDocument) pickers.show("goingToHeading") },
+    onCommandPalette: () => pickers.show("commands"),
     onSave: () => { if (activeDocument) void workspace.saveDocument(activeDocument.path) },
     onDuplicate: () => { if (activeDocument) void workspace.duplicateDocument(activeDocument.path) },
     onCloseTab: () => { if (activeDocument) workspace.closeDocument(activeDocument.path) },
+    ...navigation,
     onToggleSidebar: toggleSidebar,
     onOpenSettings: () => {
       setSettingsOpen(true)
@@ -198,6 +202,7 @@ export function App() {
               documentSession={documentSession}
               content={activeDocument.content}
               location={{ workspacePath: workspace.snapshot.path, documentPath: activeDocument.path }}
+              documents={workspace.snapshot.tree}
               readOnly={workspace.resolvingUnsaved}
               cannotSave={activeDocument?.readOnly ?? false}
               onChange={(content) => workspace.updateDocument(activeDocument.path, content)}
@@ -240,6 +245,7 @@ export function App() {
         activePath={workspace.activePath}
         onOpenDocument={workspace.openDocument}
         content={activeDocument?.content ?? null}
+        onRunCommand={commands.run}
       />
       <ComparisonDialog
         open={comparison.picking}

@@ -90,6 +90,80 @@
     "nativeMenuGroup": 2
   },
   {
+    "command": "command-palette",
+    "label": "Command palette",
+    "key": "p",
+    "shift": true,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Command Palette…",
+    "nativeMenuGroup": 2
+  },
+  {
+    "command": "next-tab",
+    "label": "Next tab",
+    "key": "]",
+    "shift": true,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Show Next Tab",
+    "nativeMenuGroup": 3
+  },
+  {
+    "command": "previous-tab",
+    "label": "Previous tab",
+    "key": "[",
+    "shift": true,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Show Previous Tab",
+    "nativeMenuGroup": 3
+  },
+  {
+    "command": "go-back",
+    "label": "Back",
+    "key": "left",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Back",
+    "nativeMenuGroup": 4
+  },
+  {
+    "command": "go-forward",
+    "label": "Forward",
+    "key": "right",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Forward",
+    "nativeMenuGroup": 4
+  },
+  {
+    "command": "zoom-in",
+    "label": "Zoom in",
+    "key": "=",
+    "shift": false,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Zoom In",
+    "nativeMenuGroup": 5
+  },
+  {
+    "command": "zoom-out",
+    "label": "Zoom out",
+    "key": "-",
+    "shift": false,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Zoom Out",
+    "nativeMenuGroup": 5
+  },
+  {
+    "command": "zoom-reset",
+    "label": "Actual size",
+    "key": "0",
+    "shift": false,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Actual Size",
+    "nativeMenuGroup": 5
+  },
+  {
     "command": "open-settings",
     "label": "Settings",
     "key": ",",
