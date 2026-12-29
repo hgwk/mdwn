@@ -1,8 +1,12 @@
 import { syntaxTree } from "@codemirror/language"
 import { type EditorState, type Extension, type Range } from "@codemirror/state"
-import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view"
+import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view"
+import type { SyntaxNode } from "@lezer/common"
 
-import { blockDecorations } from "@/editor/live-preview-blocks"
+import { blockDecorations, unlinked } from "@/editor/live-preview-blocks"
+import { linkHint, linkReferences, linkTarget, referencesOf } from "@/editor/link-references"
+import { textRedraws } from "@/editor/redraw"
+import { character, isAddress } from "@/editor/plain-text"
 import { taskCheckbox } from "@/editor/task-checkbox"
 import { frontMatterEnd, frontMatterLines } from "@/editor/front-matter"
 
@@ -56,7 +60,6 @@ const inlineMark: Record<string, typeof marked.strong | undefined> = {
   Emphasis: marked.emphasis,
   Strikethrough: marked.strikethrough,
   InlineCode: marked.code,
-  Link: marked.link,
 }
 
 /** The syntax that carries meaning without being read: the hashes of a heading,
@@ -64,9 +67,20 @@ const inlineMark: Record<string, typeof marked.strong | undefined> = {
     not here - a fenced block is literal text and its fences are part of what it
     says - so CodeMark is hidden only inside inline code, checked below. */
 const hiddenMarks = new Set([
-  "HeaderMark", "EmphasisMark", "StrikethroughMark", "LinkMark", "CodeMark", "URL",
+  "HeaderMark", "EmphasisMark", "StrikethroughMark", "LinkMark", "CodeMark", "URL", "LinkLabel", "LinkTitle",
 ])
-const linkTargets = new Set(["Link", "Image"])
+
+/** "&copy;" drawn as the character it names. */
+class Character extends WidgetType {
+  constructor(readonly written: string) { super() }
+  eq(other: Character) { return other.written === this.written }
+  toDOM() {
+    const drawn = document.createElement("span")
+    drawn.textContent = character(this.written)
+    return drawn
+  }
+  ignoreEvent() { return false }
+}
 
 /** Lines the caret or a selection touches, where nothing is hidden. A reader
     editing a heading needs to see the hashes they are editing. */
@@ -80,13 +94,18 @@ function revealedLines(state: EditorState): Set<number> {
   return lines
 }
 
+/** Characters drawn either way of a view with nothing measured in it. */
+const unmeasured = 10_000
+
 /** What to draw over. The visible ranges keep the work proportional to the pane
     rather than to the file, but a view that has not been measured yet reports
-    none - and drawing nothing then would show the reader a frame of raw syntax
-    before the first measurement lands. */
+    none, as one does for a moment after a long jump - and drawing nothing then
+    would show the reader a frame of raw syntax. About a screen from where it is,
+    then: the whole of a megabyte took a tenth of a second. */
 function rangesToDraw(view: EditorView): readonly { from: number; to: number }[] {
   if (view.visibleRanges.length > 0) return view.visibleRanges
-  return [{ from: 0, to: view.state.doc.length }]
+  const { from, to } = view.viewport
+  return [{ from: Math.max(0, from - unmeasured), to: Math.min(view.state.doc.length, to + unmeasured) }]
 }
 
 const blank = /[ \t]/
@@ -104,6 +123,14 @@ const blank = /[ \t]/
 function hiddenSpan(
   state: EditorState, name: string, parent: string, from: number, to: number,
 ): { from: number; to: number } | null {
+  // A label or a title may run onto another line, and a line break cannot be
+  // hidden this way: it is left as written.
+  if (to > state.doc.lineAt(from).to) return null
+  if (name === "LinkTitle") {
+    let start = from
+    while (blank.test(state.sliceDoc(start - 1, start))) start -= 1
+    return { from: start, to }
+  }
   if (name !== "HeaderMark") return { from, to }
   if (!parent.startsWith("ATXHeading")) return null
 
@@ -118,11 +145,11 @@ function hiddenSpan(
   return { from, to: end }
 }
 
-/** A setext heading's weight belongs to its words, not to the underline it is
-    written with, and the node covers both lines. */
+/** A setext heading's weight belongs to its words, all the lines of them, not to
+    the underline it is written with, and the node covers both. */
 function styledTo(state: EditorState, name: string, from: number, to: number): number {
   if (!name.startsWith("SetextHeading")) return to
-  return Math.min(to, state.doc.lineAt(from).to)
+  return Math.max(from, state.doc.lineAt(to).from - 1)
 }
 
 function decorations(view: EditorView): DecorationSet {
@@ -132,6 +159,8 @@ function decorations(view: EditorView): DecorationSet {
   const found: Range<Decoration>[] = []
   const revealed = revealedLines(view.state)
   const tree = syntaxTree(view.state)
+  const references = referencesOf(view.state)
+  const targetOf = (link: SyntaxNode) => linkTarget(link, (from, to) => view.state.sliceDoc(from, to), references)
 
   const matterEnd = frontMatterEnd(view.state)
   if (matterEnd >= 0) found.push(...frontMatterLines(view.state, matterEnd))
@@ -144,37 +173,38 @@ function decorations(view: EditorView): DecorationSet {
         if (node.from <= matterEnd) return node.name === "Document"
         // Rules, quotes, bullets, pictures, and code blocks, which are literal
         // - fences and language included - and are not looked inside.
-        if (blockDecorations(view, node, revealed, found) === false) return false
+        if (blockDecorations(view, [{ from, to }], node, revealed, found) === false) return false
 
-        // "[words]" with nothing after it is a link only if a reference
-        // somewhere defines it, which the parser does not check - and "[[note]]"
-        // is written by readers who have used Obsidian. Neither is drawn as a
-        // link, so neither loses its brackets.
-        if (node.name === "Link" && !node.node.getChild("URL")) return false
+        // "[words]" is a link only if a reference somewhere defines it, which
+        // the parser does not check - and "[[note]]" is written by readers who
+        // have used Obsidian. Undefined, neither is drawn as a link, so neither
+        // loses its brackets. A link's address is hidden off the caret's line,
+        // so it shows on hover.
+        if (node.name === "Link") {
+          const target = targetOf(node.node)
+          if (!target) {
+            found.push(unlinked.range(node.from, node.to))
+            return
+          }
+          found.push(Decoration.mark({ class: "cm-md-link", attributes: { title: linkHint(target) } }).range(node.from, node.to))
+          return
+        }
 
         // "[^1]: Ibid." reads to the parser as a link reference whose address is
         // "Ibid.". It is a footnote, which footnotes.ts draws; as a link its
         // colon went missing and its word became an address to follow.
         if (node.name === "LinkReference" && view.state.sliceDoc(node.from, node.from + 2) === "[^") return false
 
-        // An address on its own, or in angle brackets, is a link too.
-        if (node.name === "URL" && !linkTargets.has(node.node.parent?.name ?? "")) {
-          found.push(marked.link.range(node.from, node.to))
+        // An address on its own, or in angle brackets, is a link too. Among the
+        // words of a link it is one of them.
+        if (node.name === "URL" && !isAddress(node.node)) {
+          const link = node.node.parent
+          if (link?.name !== "Link" || !targetOf(link)) found.push(marked.link.range(node.from, node.to))
           return
         }
 
         const line = headingLine[node.name]
         if (line) found.push(line.range(view.state.doc.lineAt(node.from).from))
-
-        // A link's target is hidden off the caret's line, so it shows on hover.
-        if (node.name === "Link") {
-          const url = node.node.getChild("URL")
-          if (url) {
-            const title = view.state.sliceDoc(url.from, url.to)
-            found.push(Decoration.mark({ class: "cm-md-link", attributes: { title } }).range(node.from, node.to))
-            return
-          }
-        }
 
         const style = headingMark[node.name] ?? inlineMark[node.name]
         if (style) {
@@ -191,12 +221,23 @@ function decorations(view: EditorView): DecorationSet {
 
         // "\*" is written so the asterisk is read as itself; what it means is
         // the asterisk, so only the backslash steps aside.
-        if (node.name === "Escape") {
+        // The same for the one that breaks a line.
+        if (node.name === "Escape" || (node.name === "HardBreak" && view.state.sliceDoc(node.from, node.from + 1) === "\\")) {
           if (!revealed.has(view.state.doc.lineAt(node.from).number)) found.push(hidden.range(node.from, node.from + 1))
           return
         }
 
+        if (node.name === "Entity") {
+          if (revealed.has(view.state.doc.lineAt(node.from).number)) return
+          found.push(Decoration.replace({ widget: new Character(view.state.sliceDoc(node.from, node.to)) }).range(node.from, node.to))
+          return
+        }
+
         if (!hiddenMarks.has(node.name) || node.from === node.to) return
+        // Brackets that make no link are text.
+        if (node.node.parent?.name === "Link" && !targetOf(node.node.parent)) return
+        // A reference's definition is drawn nowhere else, so it is all there.
+        if (node.node.parent?.name === "LinkReference") return
         // Inline code keeps its backticks out of the way; a fence's would be part
         // of the text, but a fence never reaches here.
         if (node.name === "CodeMark" && node.node.parent?.name !== "InlineCode") return
@@ -212,7 +253,7 @@ function decorations(view: EditorView): DecorationSet {
 }
 
 export function livePreview(): Extension {
-  return ViewPlugin.fromClass(
+  return [linkReferences, ViewPlugin.fromClass(
     class {
       decorations: DecorationSet
 
@@ -222,11 +263,11 @@ export function livePreview(): Extension {
 
       update(update: ViewUpdate) {
         // Selection too: moving the caret onto a line reveals that line's syntax.
-        if (update.docChanged || update.selectionSet || update.viewportChanged) {
+        if (update.selectionSet || textRedraws(update)) {
           this.decorations = decorations(update.view)
         }
       }
     },
     { decorations: (plugin) => plugin.decorations },
-  )
+  )]
 }

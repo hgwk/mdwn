@@ -2,6 +2,8 @@ import { syntaxTree } from "@codemirror/language"
 import { EditorSelection } from "@codemirror/state"
 import { EditorView } from "@codemirror/view"
 
+import { readSelection } from "@/editor/read-through"
+
 /** An address on its own: what a copied link looks like on the clipboard. */
 const address = /^(?:https?:\/\/|mailto:)\S+$/i
 
@@ -22,7 +24,7 @@ export const pasteAddressAsLink = EditorView.domEventHandlers({
   paste(event, view) {
     if (view.state.readOnly) return false
     const pasted = event.clipboardData?.getData("text/plain")?.trim()
-    if (!pasted || !address.test(pasted)) return false
+    if (!pasted || !address.test(pasted) || !readSelection(view)) return false
     const { state } = view
     const ranges = state.selection.ranges
     if (ranges.some((range) => range.empty || !linkable(view, range.from, range.to))) return false

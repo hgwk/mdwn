@@ -1,17 +1,17 @@
 import { defaultKeymap, historyKeymap, indentWithTab } from "@codemirror/commands"
-import { markdown } from "@codemirror/lang-markdown"
-import { languages } from "@codemirror/language-data"
 import { syntaxHighlighting } from "@codemirror/language"
 import { searchKeymap } from "@codemirror/search"
 import { EditorState, type Extension } from "@codemirror/state"
 import { EditorView, highlightSpecialChars, keymap } from "@codemirror/view"
-import { GFM } from "@lezer/markdown"
 
 import { arrivingTextKeepsTheFilesLineBreaks } from "@/editor/file-line-breaks"
 import { formattingKeymap } from "@/editor/formatting"
 import { formattedCopy } from "@/editor/copy-formatted"
+import { drawnBlockArrows } from "@/editor/drawn-block-arrows"
 import { dropDocumentLink } from "@/editor/drop-document-link"
 import { liveFootnotes } from "@/editor/footnotes"
+import { liveComments } from "@/editor/html-comments"
+import { liveHtmlBlocks } from "@/editor/html-blocks"
 import { liveInlineHtml } from "@/editor/inline-html"
 import { liveTags } from "@/editor/tags"
 import { spellcheck } from "@/editor/spellcheck"
@@ -21,15 +21,24 @@ import { liveDiagrams } from "@/editor/mermaid-blocks"
 import { followLinks } from "@/editor/link-click"
 import { headingFolding } from "@/editor/heading-fold"
 import { linkCompletion } from "@/editor/link-completion"
+import { koreanLines } from "@/editor/korean-lines"
 import { livePreview } from "@/editor/live-preview"
+import { leadingMark } from "@/editor/leading-mark"
+import { writtenMarkdown } from "@/editor/markdown-language"
 import { multipleCarets } from "@/editor/multiple-carets"
 import { liveTables } from "@/editor/live-preview-tables"
+import { drawingScroll } from "@/editor/drawings"
+import { heldPlace } from "@/editor/held-place"
 import { indentListItem, outdentListItem } from "@/editor/list-indent"
-import { nextTableCell, previousTableCell } from "@/editor/table-cells"
+import { nextTableCell, previousTableCell, tableEnter } from "@/editor/table-cells"
+import { listMoveKeymap } from "@/editor/list-move"
+import { listContinuation } from "@/editor/list-continue"
 import { listHangingIndent } from "@/editor/list-hanging-indent"
+import { listIndentation } from "@/editor/list-indentation"
 import { pasteAddressAsLink } from "@/editor/paste-link"
 import { pasteImages } from "@/editor/paste-image"
 import { pasteFormattedText } from "@/editor/paste-html"
+import { searchPanel } from "@/editor/search-panel"
 import { searchPhrases } from "@/editor/search-phrases"
 import { inkHighlightStyle, sourceTheme } from "@/editor/source-theme"
 import { wrapSelection } from "@/editor/wrap-selection"
@@ -47,31 +56,36 @@ export function markdownWriting(
   documents: () => readonly WorkspaceEntry[] = () => [],
 ): Extension[] {
   return [
-    // A fenced block names its language and is highlighted in it; each
-    // language loads the first time a block asks for it.
-    // CodeMirror's own paste-an-address-as-a-link wrote into a read-only
-    // document; pasteAddressAsLink below does it instead.
-    markdown({ extensions: [GFM], pasteURLAsLink: false, codeLanguages: languages }),
+    writtenMarkdown,
+    leadingMark,
+    // Before the list's Enter, which would go on with the item a table is in.
+    // Both stay behind a completion's Enter, which is of the highest precedence.
+    tableEnter,
+    listContinuation,
     // Markdown drawn as what it means, in the surface that still holds the
     // text: every byte stays as typed, and the caret's own line always
     // shows its syntax so what is being written can be read.
     livePreview(),
     liveTables(),
+    listIndentation,
     listHangingIndent,
     headingFolding,
     linkCompletion(documents),
     followLinks(linkRefused),
     liveFootnotes,
     liveInlineHtml,
+    liveHtmlBlocks,
+    liveComments,
     liveTags,
     liveMath,
     liveMathBlocks,
     liveDiagrams,
     syntaxHighlighting(inkHighlightStyle),
+    drawnBlockArrows,
     // leaveEditor is last, so the search panel still takes Escape while it
     // is open: closeSearchPanel declines when there is no panel, and the
     // next binding runs.
-    keymap.of([{ key: "Tab", run: nextTableCell, shift: previousTableCell }, { key: "Tab", run: indentListItem, shift: outdentListItem }, ...formattingKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab, { key: "Escape", run: leaveEditor }]),
+    keymap.of([{ key: "Tab", run: nextTableCell, shift: previousTableCell }, { key: "Tab", run: indentListItem, shift: outdentListItem }, ...formattingKeymap, ...listMoveKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab, { key: "Escape", run: leaveEditor }]),
     // A file written on two platforms holds both endings: the dominant one
     // is the separator and the other stays a character inside a line, which
     // keeps the bytes the reader's. The browser draws that newline as an
@@ -83,8 +97,12 @@ export function markdownWriting(
     spellcheck,
     multipleCarets,
     searchPhrases(),
+    searchPanel,
     EditorState.tabSize.of(2),
     EditorView.lineWrapping,
+    koreanLines,
+    heldPlace,
+    drawingScroll,
     pasteAddressAsLink,
     pasteImages(linkRefused),
     // After pictures: an image copied from a page carries markup for it too.

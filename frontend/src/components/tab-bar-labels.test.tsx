@@ -10,7 +10,7 @@ const document = (name: string, path: string) => ({
 }) as DocumentSession
 
 function show(documents: DocumentSession[], activePath = documents[0]?.path ?? null) {
-  return render(<TabBar documents={documents} activePath={activePath} onActivate={() => {}} onClose={() => {}} />)
+  return render(<TabBar onMove={() => {}} documents={documents} activePath={activePath} onActivate={() => {}} onClose={() => {}} />)
 }
 
 afterEach(cleanup)

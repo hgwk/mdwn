@@ -46,6 +46,27 @@ describe("the shortcut table", () => {
     expect(commandForKey(press("w", { meta: true, shift: true }), true)).toBeNull()
   })
 
+  it("reopens a closed tab on the chord browsers give it", () => {
+    expect(commandForKey(press("t", { meta: true, shift: true }), true)).toBe("reopen-closed-tab")
+  })
+
+  /** Option+O types "\u00f8" on a Mac, and AltGr+O a letter on some others. */
+  it("opens recent folders on Option+Command+O by where the key is", () => {
+    expect(commandForKey({ ...press("\u00f8", { meta: true, alt: true }), code: "KeyO" }, true)).toBe("open-recent")
+    expect(commandForKey({ ...press("\u00ab", { meta: true, alt: true }), code: "Backslash" }, true)).toBe("toggle-outline")
+    expect(commandForKey({ ...press("\u00f3", { ctrl: true, alt: true }), code: "KeyO" }, false)).toBeNull()
+  })
+
+  /** The native menu takes its keys before the page is given them, dimmed or
+      not: with Copy Reference on Option+Command+C, that key did nothing at all in
+      the search window, whose Match Case it is. */
+  it("leaves the search window its own keys", () => {
+    for (const code of ["KeyC", "KeyW"]) {
+      expect(commandForKey({ ...press("x", { meta: true, alt: true }), code }, true)).toBeNull()
+    }
+    expect(commandForKey({ ...press("\u00c7", { meta: true, alt: true, shift: true }), code: "KeyC" }, true)).toBe("copy-reference")
+  })
+
   it("ignores a key with no modifier at all", () => {
     expect(commandForKey(press("n"), true)).toBeNull()
     expect(commandForKey(press("s"), false)).toBeNull()
@@ -61,10 +82,10 @@ describe("the shortcut table", () => {
   /** The guide used to be a second hardcoded list beside the matcher, so a key
       could be changed in one and not the other. Both now read this table. */
   it("labels every command it can match, and matches every command it labels", () => {
-    for (const entry of shortcuts) {
+    for (const entry of shortcuts.filter((shortcut) => shortcut.key)) {
       // The key as the browser names it: the manifest says "left" where the
       // event says "ArrowLeft".
-      const key = { left: "ArrowLeft", right: "ArrowRight" }[entry.key] ?? entry.key
+      const key = { left: "ArrowLeft", right: "ArrowRight", up: "ArrowUp", down: "ArrowDown" }[entry.key] ?? entry.key
       const event = press(key, { meta: true, shift: entry.shift, alt: entry.alt, ctrl: false })
       expect(commandForKey(event, true)).toBe(entry.command)
       expect(shortcutKeys(entry, true)).toContain("⌘")

@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { XIcon } from "lucide-react"
 
 import { PaneResizeHandle } from "@/components/pane-resize-handle"
+import { SettingsCommandLine } from "@/components/settings-command-line"
 import { SettingsChoice } from "@/components/settings-choice"
 import { Button } from "@/components/ui/button"
-import { usePaneWidth, type PaneWidth } from "@/hooks/use-pane-width"
+import type { PaneWidth } from "@/hooks/use-pane-width"
+import { settingsWidthRange } from "@/hooks/use-settings-width"
+import { readPicturePlace, storePicturePlace } from "@/editor/picture-place"
 import { readSpellcheck, storeSpellcheck } from "@/editor/spellcheck"
 import { useLineWidth } from "@/lib/line-width"
 import { isMac } from "@/lib/platform"
-import type { Comfort, ThemeMode } from "@/lib/theme"
+import { type Comfort, prefersMoreContrast, type ThemeMode } from "@/lib/theme"
 
 interface SettingsPanelProps {
   /** The widest the panel can be drawn right now, which the room decides. */
@@ -31,9 +34,19 @@ interface SettingsPanelProps {
   drawnWidth: number
 }
 
-// Named for lib/fit-panes, which has to know how narrow this panel may get
-// before the document has to give up room instead.
-export const settingsWidthRange = { minimum: 232, maximum: 420 } as const
+/** What the two contrasts measure with the system's Increase Contrast on. */
+const contrastRaised = {
+  normal: "19.1:1 light · 16.4:1 dark",
+  soft: "17.9:1 light · 14.9:1 dark",
+}
+
+function onContrastChange(changed: () => void) {
+  const query = window.matchMedia?.("(prefers-contrast: more)")
+  query?.addEventListener("change", changed)
+  return () => query?.removeEventListener("change", changed)
+}
+
+const findShortcut = isMac ? "\u2318F" : "Ctrl+F"
 
 /**
  * The three things MDWN remembers about how it looks, and the three it will not
@@ -60,22 +73,13 @@ export const settingsWidthRange = { minimum: 232, maximum: 420 } as const
  * brightness of the room, which following the system already does. One list would
  * make the reader choose between softer and matching the room.
  */
-export function useSettingsPaneWidth(): PaneWidth {
-  return usePaneWidth({
-    storageKey: "mdwn.settings-width",
-    range: settingsWidthRange,
-    defaultWidth: 288,
-    edge: "end",
-  })
-}
-
-const findShortcut = isMac ? "\u2318F" : "Ctrl+F"
-
 export function SettingsPanel(props: SettingsPanelProps) {
   const { pane, drawnWidth } = props
   const panel = useRef<HTMLElement>(null)
   const [lineWidth, setLineWidth] = useLineWidth()
+  const moreContrast = useSyncExternalStore(onContrastChange, prefersMoreContrast)
   const [spelling, setSpelling] = useState(readSpellcheck)
+  const [picturePlace, setPicturePlace] = useState(readPicturePlace)
 
   // Handed back on the way out, because a panel that closes and leaves the focus
   // nowhere puts the reader at the top of the window. Remembered once, on the way
@@ -120,12 +124,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
         </Button>
       </header>
 
-      <div className="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto px-3 py-4">
-        {/* It said every shortcut MDWN answers is on the menu bar. Two are not,
-            and neither is in the manifest the menus are built from: the editor
-            answers the find shortcut below, and Delete on a focused tab closes
-            it. A reader who looked on the menu bar for search would have found
-            no Find anywhere and concluded there was none. */}
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-6 overflow-y-auto px-3 py-4">
+        {/* Not every key is on the menu bar - the editor's usual editing ones
+            are not - so this claims it only for the commands. */}
         <p className="text-[11px] leading-5 text-muted-foreground">
           What MDWN remembers between sessions. The commands MDWN adds are on the menu bar, beside the shortcut that runs them.
           The editor answers the usual editing keys as well, and {findShortcut} for find and replace.
@@ -148,8 +149,8 @@ export function SettingsPanel(props: SettingsPanelProps) {
           value={props.comfort}
           onChange={props.onComfort}
           options={[
-            { value: "normal", label: "Normal", detail: "16.4:1 light · 14.2:1 dark" },
-            { value: "soft", label: "Softer", detail: "12.6:1 light · 10.6:1 dark" },
+            { value: "normal", label: "Normal", detail: moreContrast ? contrastRaised.normal : "16.4:1 light · 14.2:1 dark" },
+            { value: "soft", label: "Softer", detail: moreContrast ? contrastRaised.soft : "12.6:1 light · 10.6:1 dark" },
           ]}
         />
 
@@ -174,6 +175,19 @@ export function SettingsPanel(props: SettingsPanelProps) {
             { value: "check", label: "Check spelling" },
           ]}
         />
+
+        <SettingsChoice
+          label="Pasted pictures"
+          hint="Where a picture pasted or dropped into a document is saved. The folder is made beside the document the first time it is needed."
+          value={picturePlace}
+          onChange={(place) => { setPicturePlace(place); storePicturePlace(place) }}
+          options={[
+            { value: "beside", label: "Beside the document" },
+            { value: "assets", label: "In an assets folder" },
+          ]}
+        />
+
+        <SettingsCommandLine />
 
         {/* Said once, here, rather than only when a reader runs into it. */}
         <section className="grid gap-2">

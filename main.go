@@ -2,8 +2,13 @@ package main
 
 import (
 	"embed"
+	"encoding/json"
 	"log"
 	"os"
+	"strings"
+
+	"MDWN/internal/cli"
+	"MDWN/internal/macshell"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -14,12 +19,42 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+//go:embed wails.json
+var project []byte
+
+// version is the one the app is built and shown with.
+func version() string {
+	var described struct {
+		Info struct {
+			ProductVersion string `json:"productVersion"`
+		} `json:"info"`
+	}
+	_ = json.Unmarshal(project, &described)
+	return described.Info.ProductVersion
+}
+
+// commandArguments are the arguments given by a person or a program. Finder
+// used to add one of its own, a process number.
+func commandArguments(arguments []string) []string {
+	var given []string
+	for _, argument := range arguments {
+		if !strings.HasPrefix(argument, "-psn_") {
+			given = append(given, argument)
+		}
+	}
+	return given
+}
+
 func main() {
-	app := NewApp()
-	if len(os.Args) > 1 {
-		app.handleFileOpen(os.Args[1])
+	// With arguments this is the mdwn command, and draws no window. A path is
+	// opened by the app that is running, or one started for it.
+	if arguments := commandArguments(os.Args[1:]); len(arguments) > 0 {
+		os.Exit(cli.Run(arguments, cli.System(version())))
 	}
 
+	app := NewApp()
+
+	macshell.Install()
 	err := wails.Run(&options.App{
 		Title:     "MDWN",
 		Width:     1280,

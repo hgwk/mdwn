@@ -5,8 +5,12 @@ import (
 	"fmt"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 
+	"MDWN/internal/control"
 	"MDWN/internal/diskwatch"
+	"MDWN/internal/printing"
+	"MDWN/internal/recovery"
 	"MDWN/internal/workspace"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -16,64 +20,35 @@ type App struct {
 	ctx         context.Context
 	workspace   *workspace.Service
 	workspaceMu sync.Mutex
+	changes     changesMade
 	watcher     *diskwatch.Watcher
 	launchMu    sync.Mutex
-	launchPath  string
+	launchPaths []string
+	recovery    *recovery.Store
 	quitMu      sync.Mutex
 	allowQuit   bool
-}
-
-func (a *App) beforeClose(ctx context.Context) bool {
-	a.quitMu.Lock()
-	allowed := a.allowQuit
-	a.quitMu.Unlock()
-	if allowed {
-		return false
-	}
-	runtime.EventsEmit(ctx, "mdwn:before-close")
-	return true
-}
-
-// QuitApplication is called only after the frontend has saved or explicitly
-// discarded every dirty buffer. The native close callback then lets this one
-// quit request through.
-func (a *App) QuitApplication() {
-	a.quitMu.Lock()
-	a.allowQuit = true
-	a.quitMu.Unlock()
-	runtime.Quit(a.ctx)
+	commands    *control.Desk
+	// compared holds what the last diff named, by the path the window was given.
+	compared map[string]string
+	// searches counts the searches asked for: only the latest goes on.
+	searches atomic.Int64
 }
 
 func NewApp() *App {
-	return &App{workspace: workspace.NewService()}
+	app := &App{workspace: workspace.NewService(), recovery: recovery.NewStore(recovery.DefaultFolder())}
+	app.commands = control.NewDesk(app.emitCommand)
+	return app
 }
 
 func (a *App) startup(ctx context.Context) {
 	a.launchMu.Lock()
 	a.ctx = ctx
-	hasLaunchPath := a.launchPath != ""
+	hasLaunchPath := len(a.launchPaths) > 0
 	a.launchMu.Unlock()
+	a.listenForCommands()
 	if hasLaunchPath {
 		runtime.EventsEmit(ctx, "mdwn:file-open")
 	}
-}
-
-func (a *App) handleFileOpen(path string) {
-	a.launchMu.Lock()
-	a.launchPath = path
-	ctx := a.ctx
-	a.launchMu.Unlock()
-	if ctx != nil {
-		runtime.EventsEmit(ctx, "mdwn:file-open")
-	}
-}
-
-func (a *App) ConsumeLaunchPath() string {
-	a.launchMu.Lock()
-	defer a.launchMu.Unlock()
-	path := a.launchPath
-	a.launchPath = ""
-	return path
 }
 
 func (a *App) OpenWorkspace() (workspace.OpenedWorkspace, error) {
@@ -98,6 +73,7 @@ func (a *App) OpenWorkspace() (workspace.OpenedWorkspace, error) {
 func (a *App) ReopenWorkspace(path string) (workspace.Snapshot, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
+	defer a.changes.entry()
 	snapshot, err := a.workspace.Open(path)
 	if err == nil {
 		a.watchWorkspace(snapshot.Path)
@@ -117,7 +93,9 @@ func (a *App) ActivateOpenedWorkspace(
 	if err != nil {
 		return workspace.OpenedWorkspace{}, err
 	}
+	candidate.ContinueFrom(a.workspace, &opened.Workspace)
 	a.workspace = candidate
+	a.changes.entry()
 	a.watchWorkspace(opened.Workspace.Path)
 	return opened, nil
 }
@@ -134,15 +112,6 @@ func (a *App) OpenFile(path string) (workspace.OpenedFile, error) {
 	// Finder can request a file while dirty documents are open. Inspect it with
 	// a temporary service; the frontend activates its workspace after consent.
 	return workspace.NewService().OpenFile(path)
-}
-
-// ReadExternalFile maps a Finder path through the already-active workspace,
-// including a real path for a workspace opened through an alias. The captured
-// identity prevents a same-name replacement from being opened by mistake.
-func (a *App) ReadExternalFile(path, expectedDocumentIdentity string) (workspace.Document, error) {
-	a.workspaceMu.Lock()
-	defer a.workspaceMu.Unlock()
-	return a.workspace.ReadExternalFile(path, "", expectedDocumentIdentity)
 }
 
 // ActivateOpenedFile validates a previously inspected Finder file against a
@@ -164,15 +133,11 @@ func (a *App) ActivateOpenedFile(
 		opened.DocumentIdentity != expectedDocumentIdentity {
 		return workspace.OpenedFile{}, fmt.Errorf("%q %w", filepath.Base(path), workspace.ErrOpenedFileChanged)
 	}
+	candidate.ContinueFrom(a.workspace, &opened.Workspace)
 	a.workspace = candidate
+	a.changes.entry()
 	a.watchWorkspace(opened.Workspace.Path)
 	return opened, nil
-}
-
-func (a *App) ReadDocument(path string) (workspace.Document, error) {
-	a.workspaceMu.Lock()
-	defer a.workspaceMu.Unlock()
-	return a.workspace.Read(path)
 }
 
 func (a *App) SaveDocument(
@@ -180,16 +145,26 @@ func (a *App) SaveDocument(
 ) (workspace.Document, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
+	defer a.changes.save(path)
 	if a.watcher != nil {
 		// Said before writing, so the event cannot arrive ahead of it.
-		a.watcher.ExpectWrite(path)
+		written := a.watcher.ExpectWrite(path)
+		defer func() { written(a.workspace.LastSaved()) }()
 	}
 	return a.workspace.Save(path, content, expectedVersion, expectedIdentity)
+}
+
+// PrintDocument opens the system's print dialog over the window, for the copy of
+// the document the frontend has drawn for paper. It returns once the dialog has
+// closed, printed or not, which is when that copy can go.
+func (a *App) PrintDocument(title string) error {
+	return printing.Print(title)
 }
 
 func (a *App) CreateDocument(parent, name string) (workspace.DocumentMutationResult, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
+	defer a.changes.entry()
 	return a.workspace.Create(parent, name)
 }
 
@@ -202,6 +177,7 @@ func (a *App) DuplicateDocument(path, expectedIdentity string) (workspace.Docume
 func (a *App) RenameEntry(path, name, expectedIdentity string) (workspace.RenameResult, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
+	defer a.changes.entry()
 	return a.workspace.Rename(path, name, expectedIdentity)
 }
 
@@ -216,6 +192,7 @@ func (a *App) MoveEntry(
 ) (workspace.RenameResult, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
+	defer a.changes.entry()
 	return a.workspace.Move(path, targetFolder, expectedIdentity, expectedTargetIdentity)
 }
 
@@ -228,6 +205,7 @@ func (a *App) InspectEntry(path, expectedIdentity string) (string, error) {
 func (a *App) TrashEntry(path, expectedIdentity string) (workspace.TrashResult, error) {
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
+	defer a.changes.entry()
 	return a.workspace.Trash(path, expectedIdentity)
 }
 
@@ -263,12 +241,4 @@ func (a *App) ResetFinderIcon(path, expectedIdentity string) (workspace.EntryMut
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
 	return a.workspace.ResetFinderIcon(path, expectedIdentity)
-}
-
-// SearchWorkspace holds the workspace lock for as long as the search runs, which
-// the search bounds by time and by results so a save waits at most that long.
-func (a *App) SearchWorkspace(query string) (workspace.SearchResult, error) {
-	a.workspaceMu.Lock()
-	defer a.workspaceMu.Unlock()
-	return a.workspace.Search(query)
 }

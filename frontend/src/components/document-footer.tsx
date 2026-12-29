@@ -1,4 +1,4 @@
-import { Columns2 } from "lucide-react"
+import { Columns2, X } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { DocumentPath } from "@/components/document-path"
@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useSelectionCount } from "@/lib/selection-count"
-import { countText } from "@/lib/word-count"
+import { countInPieces, countText } from "@/lib/word-count"
 
 interface DocumentFooterProps {
   workspacePath: string
@@ -15,11 +15,18 @@ interface DocumentFooterProps {
   content: string
   saveState: string
   comparable: boolean
+  /** Places marked as changed by another program. */
+  outsideChangeCount: number
+  onCompareChanges: () => void
+  onClearChanges: () => void
   onCompare: () => void
 }
 
 export function DocumentFooter(
-  { workspacePath, documentPath, content, saveState, comparable, onCompare }: DocumentFooterProps,
+  {
+    workspacePath, documentPath, content, saveState, comparable, onCompare,
+    outsideChangeCount, onCompareChanges, onClearChanges,
+  }: DocumentFooterProps,
 ) {
   const count = useSettledCount(content, documentPath)
   const selected = useSelectionCount()
@@ -27,14 +34,15 @@ export function DocumentFooter(
   return (
     <>
       <Separator />
-      <footer className="flex h-10 shrink-0 items-center gap-1 pe-2 ps-4">
+      <footer className="@container flex h-10 shrink-0 items-center gap-1 pe-2 ps-4">
         <DocumentPath workspacePath={workspacePath} documentPath={documentPath} />
         <div className="ms-auto flex shrink-0 items-center gap-1">
-          <span className="me-2 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground max-sm:hidden" aria-live="off">
+          <span className="me-2 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground @max-lg:hidden" aria-live="off">
             {selected
               ? `${plural(selected.words, "word")} · ${plural(selected.characters, "character")} selected`
-              : `${plural(count.words, "word")} · ${plural(count.characters, "character")}`}
+              : count && `${plural(count.words, "word")} · ${plural(count.characters, "character")}`}
           </span>
+          <OutsideChanges count={outsideChangeCount} onCompare={onCompareChanges} onClear={onClearChanges} />
           {/* Hidden rather than disabled when there is nothing to compare with,
               so it never invites a press that refuses. */}
           {comparable && (
@@ -62,26 +70,71 @@ export function DocumentFooter(
   )
 }
 
+/** Says that another program changed the document, which the margin says only
+    where it is in view: what was there, and a way to be done with the marks. */
+function OutsideChanges({ count, onCompare, onClear }: { count: number; onCompare: () => void; onClear: () => void }) {
+  return (
+    <>
+      {/* There before it has anything to say, or it would not be announced. */}
+      <span role="status" className="sr-only">{count ? `${plural(count, "change")} made outside MDWN` : ""}</span>
+      {count > 0 && (
+        <span className="flex items-center">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost" size="sm" className="px-2 text-[11px] tabular-nums"
+                  aria-label="Compare with the text before the outside changes" onClick={onCompare}
+                />
+              }
+            >
+              {plural(count, "outside change")}
+            </TooltipTrigger>
+            <TooltipContent side="top">Compare with the text before</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger render={<Button variant="ghost" size="sm" className="px-1" aria-label="Clear change marks" onClick={onClear} />}>
+              <X className="text-muted-foreground" />
+            </TooltipTrigger>
+            <TooltipContent side="top">Clear change marks</TooltipContent>
+          </Tooltip>
+        </span>
+      )}
+    </>
+  )
+}
+
 function plural(count: number, noun: string): string {
   return `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`
 }
 
+/** Characters counted in one go: a millisecond or two. */
+const PIECE = 60_000
+
 /** The count, worked out once typing pauses rather than on every keystroke. It
-    costs about 20ms a megabyte and runs in one piece, so a deferred render did
-    not help: on a large file each keystroke still paid for a count it then threw
-    away. A document that has just been opened is counted at once. */
+    costs about 20ms a megabyte, more than a frame, so a long document is counted
+    a piece at a time. A document that has just been opened is counted at once,
+    or, when it is long, has no count until there is one. */
 function useSettledCount(content: string, document: string) {
-  const [counted, setCounted] = useState(() => ({ document, count: countText(content) }))
+  const atOnce = () => ({ document, count: content.length > PIECE ? null : countText(content) })
+  const [counted, setCounted] = useState(atOnce)
   // The footer outlives a change of tab, and the last document's count under the
   // next one's name would be wrong for as long as the pause lasts.
   let current = counted
   if (counted.document !== document) {
-    current = { document, count: countText(content) }
+    current = atOnce()
     setCounted(current)
   }
+  const waiting = current.count === null
   useEffect(() => {
-    const timer = setTimeout(() => setCounted({ document, count: countText(content) }), 300)
+    const counting = countInPieces(content, PIECE)
+    const step = () => {
+      const { done, value } = counting.next()
+      if (done) setCounted({ document, count: value })
+      else timer = setTimeout(step)
+    }
+    let timer = setTimeout(step, waiting ? 0 : 300)
     return () => clearTimeout(timer)
-  }, [content, document])
+  }, [content, document, waiting])
   return current.count
 }

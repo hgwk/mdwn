@@ -1,75 +1,30 @@
-import { EditorSelection, type EditorState, type StateCommand } from "@codemirror/state"
-import { type KeyBinding } from "@codemirror/view"
+import { syntaxTree } from "@codemirror/language"
+import { EditorSelection, type EditorState, type SelectionRange, type StateCommand } from "@codemirror/state"
+import type { EditorView, KeyBinding } from "@codemirror/view"
 
-import { withoutTrailingBreak } from "@/editor/selected-lines"
+import { toggleBold, toggleItalic } from "@/editor/emphasis"
+import { codeSpanAt, insideCodeBlock } from "@/editor/in-code"
+import { toggleHighlight, toggleInlineCode, toggleStrikethrough } from "@/editor/text-marks"
+import { setHeading } from "@/editor/headings"
+import { onceRead } from "@/editor/read-through"
 import { toggleTask } from "@/editor/task-list"
 import { copyFormatted } from "@/editor/copy-formatted"
 import { pastePlain } from "@/editor/paste-plain"
-
-/** The formatting a writer reaches for by hand: bold, italic and a link, each a
- *  plain edit of the text they asked for. Nothing here touches a byte outside the
- *  selection and the markers either side of it.
- *
- *  Bold and italic share one asterisk run: two are bold, one is italic, three are
- *  both. Toggling counts the run on each side, so italicising bold text adds one
- *  asterisk rather than taking one of bold's away. */
-export const toggleBold: StateCommand = (target) => toggleEmphasis(target, 2)
-export const toggleItalic: StateCommand = (target) => toggleEmphasis(target, 1)
-
-function toggleEmphasis({ state, dispatch }: Parameters<StateCommand>[0], weight: 1 | 2): boolean {
-  if (state.readOnly) return false
-  const marker = "*".repeat(weight)
-  const has = (run: number) => (weight === 2 ? run >= 2 : run % 2 === 1)
-  dispatch(state.update(state.changeByRange((selected) => {
-    const range = withoutTrailingBreak(state, selected)
-    if (range.from === range.to) {
-      return {
-        changes: { from: range.from, insert: marker + marker },
-        range: EditorSelection.cursor(range.from + weight),
-      }
-    }
-    // The selection may hold its own markers, or sit just inside them.
-    const inside = Math.min(runAt(state, range.from, 1, range.to), runAt(state, range.to, -1, range.from))
-    if (has(inside) && range.to - range.from > 2 * inside) {
-      return {
-        changes: [{ from: range.from, to: range.from + weight }, { from: range.to - weight, to: range.to }],
-        range: EditorSelection.range(range.from, range.to - 2 * weight),
-      }
-    }
-    const outside = Math.min(runAt(state, range.from, -1, 0), runAt(state, range.to, 1, state.doc.length))
-    if (has(outside)) {
-      return {
-        changes: [{ from: range.from - weight, to: range.from }, { from: range.to, to: range.to + weight }],
-        range: EditorSelection.range(range.from - weight, range.to - weight),
-      }
-    }
-    return {
-      changes: [{ from: range.from, insert: marker }, { from: range.to, insert: marker }],
-      range: EditorSelection.range(range.from + weight, range.to + weight),
-    }
-  }), { scrollIntoView: true, userEvent: "input.format" }))
-  return true
-}
-
-/** How many asterisks run from pos in the given direction, stopping at limit. */
-function runAt(state: EditorState, pos: number, step: 1 | -1, limit: number): number {
-  let count = 0
-  let at = step === 1 ? pos : pos - 1
-  while (count < 3 && (step === 1 ? at < limit : at >= limit) && state.sliceDoc(at, at + 1) === "*") {
-    count += 1
-    at += step
-  }
-  return count
-}
+import { formatShortcuts, type Shortcut } from "@/lib/shortcuts"
 
 const address = /^(https?:\/\/|mailto:|www\.)\S+$/i
 
 /** A link around the selection. Selected words become its text and the caret
  *  waits where the address goes; a selected address becomes its target and the
- *  caret waits on the text instead. */
+ *  caret waits on the text instead. With nothing selected it is the word or the
+ *  address the caret is in; inside a link that has an address, that is selected. */
 export const insertLink: StateCommand = ({ state, dispatch }) => {
   if (state.readOnly) return false
-  dispatch(state.update(state.changeByRange((range) => {
+  dispatch(state.update(state.changeByRange((given) => {
+    if (insideCodeBlock(state, given.from)) return { range: given }
+    const url = given.empty ? linkAddress(state, given.head) : null
+    if (url) return { range: url }
+    const range = given.empty ? wordOrAddress(state, given) : given
     const selected = state.sliceDoc(range.from, range.to)
     if (address.test(selected)) {
       return {
@@ -89,27 +44,50 @@ export const insertLink: StateCommand = ({ state, dispatch }) => {
   return true
 }
 
+/** The address of the link the caret is in. */
+function linkAddress(state: EditorState, pos: number): SelectionRange | null {
+  for (let node = syntaxTree(state).resolveInner(pos, -1); node.parent; node = node.parent) {
+    const url = node.name === "Link" && node.from < pos && pos < node.to && node.getChild("URL")
+    if (url) return EditorSelection.range(url.from, url.to)
+  }
+  return null
+}
+
+function wordOrAddress(state: EditorState, caret: SelectionRange): SelectionRange {
+  const code = codeSpanAt(state, caret.head)
+  if (code) return EditorSelection.range(code.from, code.to)
+  const node = syntaxTree(state).resolveInner(caret.head, -1)
+  const around = node.name === "URL" ? EditorSelection.range(node.from, node.to) : state.wordAt(caret.head)
+  return around && around.from < caret.head && caret.head < around.to ? around : caret
+}
+
+interface FormattingCommand extends Shortcut { run: (view: EditorView) => boolean }
+
+/** What each command on the Format menu does. */
+const runs: Record<string, FormattingCommand["run"]> = {
+  bold: toggleBold, italic: toggleItalic, strikethrough: toggleStrikethrough, highlight: toggleHighlight,
+  "inline-code": toggleInlineCode, link: insertLink, task: toggleTask, "body-text": setHeading(0),
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((level) => [`heading-${level}`, setHeading(level)])),
+}
+
+/** Every formatting command with its name. The last two belong to Edit, a menu
+ *  the system makes and nothing can be added to by name. */
+export const formattingCommands: readonly FormattingCommand[] = [
+  ...formatShortcuts.map((entry) => ({ ...entry, run: onceRead(runs[entry.command]) })),
+  { command: "copy-formatted", label: "Copy formatted", key: "c", shift: true, run: copyFormatted },
+  { command: "paste-plain", label: "Paste as plain text", key: "v", shift: true, run: pastePlain },
+]
+
+const withAKey = formattingCommands.filter((entry) => entry.key)
+
 /** Ahead of the default keymap, which gives Mod-i to selecting the parent
  *  syntax node and Mod-l to selecting the line - neither what a Markdown writer
  *  pressing them means. Mod-l toggles a task, as it does in Obsidian. */
-const formatting = [
-  { command: "bold", label: "Bold", key: "b", shift: false, run: toggleBold },
-  { command: "italic", label: "Italic", key: "i", shift: false, run: toggleItalic },
-  { command: "link", label: "Link", key: "k", shift: false, run: insertLink },
-  { command: "task", label: "Task", key: "l", shift: false, run: toggleTask },
-  { command: "copy-formatted", label: "Copy formatted", key: "c", shift: true, run: copyFormatted },
-  { command: "paste-plain", label: "Paste as plain text", key: "v", shift: true, run: pastePlain },
-] as const
-
-export const formattingKeymap: readonly KeyBinding[] = formatting.map(
-  ({ key, shift, run }) => ({ key: `Mod-${shift ? "Shift-" : ""}${key}`, run }),
+export const formattingKeymap: readonly KeyBinding[] = withAKey.map(
+  ({ key, shift, alt, run }) => ({ key: `Mod-${alt ? "Alt-" : ""}${shift ? "Shift-" : ""}${key}`, run }),
 )
 
-/** Every editor command with its name, for the command palette. */
-export const editorFormattingCommands = formatting.map(({ command, label, key, shift, run }) => ({ command, label, key, shift, run }))
-
-/** The same chords for the guide a held modifier raises, read from the table the
-    keymap is built from so the two cannot drift. */
-export const formattingShortcuts = formatting.map(
-  ({ command, label, key, shift }) => ({ command, label, key, shift }),
-)
+/** The same chords for the guide a held modifier raises, the six headings as one. */
+export const formattingShortcuts: readonly Shortcut[] = withAKey
+  .filter((entry) => !/^heading-[2-6]$/.test(entry.command))
+  .map((entry) => (entry.command === "heading-1" ? { ...entry, label: "Heading 1 to 6", key: "1–6" } : entry))

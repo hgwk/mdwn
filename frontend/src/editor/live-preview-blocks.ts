@@ -1,8 +1,11 @@
 import { type EditorState, type Range } from "@codemirror/state"
-import { Decoration, type EditorView, WidgetType } from "@codemirror/view"
-import type { SyntaxNodeRef } from "@lezer/common"
+import { Decoration, EditorView, WidgetType } from "@codemirror/view"
+import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common"
 
-import { documentLocation, imageSource } from "@/editor/document-location"
+import { codeLines } from "@/editor/code-lines"
+import { type DocumentLocation, documentLocation, imageSource } from "@/editor/document-location"
+import { linkTarget, referencesOf } from "@/editor/link-references"
+import { wordsOf } from "@/editor/plain-text"
 
 /** The blocks of a document drawn as what they are - a rule as a rule, a quote
     with its bar, a list with its bullets, code on its own ground, a picture as
@@ -54,6 +57,11 @@ class Picture extends WidgetType {
       if (sized[3]) image.style.height = `${sized[3]}px`
     }
     image.addEventListener("error", () => image.replaceWith(missingPicture(alt)), { once: true })
+    // It has no height until it arrives, and CodeMirror does not see it grow.
+    image.addEventListener("load", () => {
+      const content = frame.closest<HTMLElement>(".cm-content")
+      if (content) EditorView.findFromDOM(content)?.requestMeasure()
+    }, { once: true })
     frame.append(image)
     return frame
   }
@@ -70,6 +78,10 @@ function missingPicture(alt: string) {
   return missing
 }
 
+/** The same picture outside the text's own decorations, in a table's cell. */
+export const pictureElement = (href: string, alt: string, location: DocumentLocation | null) =>
+  new Picture(imageSource(href, location), alt).toDOM()
+
 /** The label a callout's "[!type]" is drawn as: the type, as a word. */
 class CalloutLabel extends WidgetType {
   constructor(readonly kind: string) { super() }
@@ -77,53 +89,92 @@ class CalloutLabel extends WidgetType {
   toDOM() {
     const label = document.createElement("span")
     label.className = "cm-md-callout-label"
+    if (warningKinds.has(this.kind)) label.className = "cm-md-callout-label cm-md-callout-label-warning"
     label.textContent = this.kind.charAt(0).toUpperCase() + this.kind.slice(1).toLowerCase()
     return label
   }
 }
 
-/** "> [!NOTE]" opening a quote, as GitHub and Obsidian both write a callout. */
-const calloutOpening = /^(\s*>\s?)(\[!([A-Za-z]+)\][+-]?)/
+/** "> [!NOTE]" opening a quote, as GitHub and Obsidian both write a callout,
+    from the quote's own mark. */
+const calloutOpening = /^(>\s?)(\[!([A-Za-z]+)\][+-]?)/
+
+function calloutOf(state: EditorState, quote: { from: number }) {
+  const opening = calloutOpening.exec(state.sliceDoc(quote.from, state.doc.lineAt(quote.from).to))
+  if (!opening) return null
+  const from = quote.from + opening[1].length
+  return { kind: opening[3].toLowerCase(), from, to: from + opening[2].length }
+}
+
 const warningKinds = new Set(["warning", "caution", "danger", "error", "bug", "failure", "attention"])
 
 const rule = Decoration.replace({ widget: new Rule() })
 const bullet = Decoration.replace({ widget: new Bullet() })
 const hidden = Decoration.replace({})
-const quoteLine = Decoration.line({ class: "cm-md-quote" })
-const codeLine = Decoration.line({ class: "cm-md-codeblock" })
-const calloutLine = Decoration.line({ class: "cm-md-quote cm-md-callout" })
-const warningLine = Decoration.line({ class: "cm-md-quote cm-md-callout cm-md-callout-warning" })
+/** Words in brackets, or a picture, that nothing defines the target of. */
+export const unlinked = Decoration.mark({ class: "cm-md-unlinked" })
+
+/** How a quote is drawn: with a bar for each quote it is in, each in its own
+    callout's ink. The outer one is the border its class gives it, and the ones
+    further in are drawn by the style. */
+export interface QuoteLook { className: string, style: string }
+
+const plainQuote = { className: "cm-md-quote" }
+const calloutQuote = { className: "cm-md-quote cm-md-callout" }
+const warningQuote = { className: "cm-md-quote cm-md-callout cm-md-callout-warning" }
+
+export function quoteLook(state: EditorState, quote: SyntaxNode): QuoteLook {
+  const kinds: (string | undefined)[] = []
+  for (let node: SyntaxNode | null = quote; node; node = node.parent) {
+    if (node.name === "Blockquote") kinds.unshift(calloutOf(state, node)?.kind)
+  }
+  const [outer, ...inner] = kinds
+  const { className } = !outer ? plainQuote : warningKinds.has(outer) ? warningQuote : calloutQuote
+  if (!inner.length) return { className, style: "" }
+  const bars = inner.map((kind) => (!kind ? "var(--border)" : warningKinds.has(kind) ? "var(--destructive)" : "var(--link)"))
+  const style = [
+    `--quote-depth: ${kinds.length}`,
+    `background-image: ${bars.map((ink) => `linear-gradient(${ink}, ${ink})`).join(", ")}`,
+    `background-position: ${bars.map((_, index) => `calc(${index + 1}rem + ${index * 2}px) 0`).join(", ")}`,
+  ]
+  // A callout's text is in full ink, whatever quote it stands in.
+  if (inner.some(Boolean)) style.push("color: var(--foreground)")
+  return { className, style: style.join("; ") }
+}
 
 /** Decorations for a block-level node, pushed onto found. Answers false when the
     node's children are not to be looked at. */
 export function blockDecorations(
-  view: EditorView, node: SyntaxNodeRef, revealed: Set<number>, found: Range<Decoration>[],
+  view: EditorView, visible: readonly { from: number, to: number }[], node: SyntaxNodeRef, revealed: Set<number>, found: Range<Decoration>[],
 ): boolean | void {
   const { state } = view
   const lineOf = (pos: number) => state.doc.lineAt(pos).number
   switch (node.name) {
     case "FencedCode":
     case "CodeBlock":
-      for (const line of linesOf(state, node.from, node.to)) found.push(codeLine.range(line))
+      codeLines(state, node, visible, found)
+      // In a quote, its marks stand among the code's lines and are not code.
+      for (const mark of node.node.getChildren("QuoteMark")) hideQuoteMark(state, mark, revealed, found)
       return false
     case "Blockquote": {
-      const first = state.doc.lineAt(node.from)
-      const callout = calloutOpening.exec(first.text)
-      const kind = callout?.[3].toLowerCase()
-      const line = !kind ? quoteLine : warningKinds.has(kind) ? warningLine : calloutLine
-      for (const start of linesOf(state, node.from, node.to)) found.push(line.range(start))
-      if (callout && kind && !revealed.has(first.number)) {
-        const from = first.from + callout[1].length
-        found.push(Decoration.replace({ widget: new CalloutLabel(kind) }).range(from, from + callout[2].length))
+      const { className, style } = quoteLook(state, node.node)
+      // A quote's lines are met again for each quote inside it, the outer one
+      // first, so the style that stays on a line is that of the innermost.
+      const lead = leadInList(state, node.node)
+      for (const start of linesOf(state, node.from, node.to)) {
+        const indent = lead && `--quote-lead: ${lead}; --quote-indent: ${blanks(state, start)}`
+        const styles = [style, indent].filter(Boolean).join("; ")
+        found.push(Decoration.line({ class: className, attributes: styles ? { style: styles } : {} }).range(start))
+      }
+      const callout = calloutOf(state, node)
+      if (callout && !revealed.has(lineOf(node.from))) {
+        found.push(Decoration.replace({ widget: new CalloutLabel(callout.kind) }).range(callout.from, callout.to))
       }
       return
     }
-    case "QuoteMark": {
-      if (revealed.has(lineOf(node.from))) return
-      const after = state.sliceDoc(node.to, node.to + 1) === " " ? 1 : 0
-      found.push(hidden.range(node.from, node.to + after))
+    case "QuoteMark":
+      hideQuoteMark(state, node, revealed, found)
       return
-    }
     case "HorizontalRule":
       if (!revealed.has(lineOf(node.from))) found.push(rule.range(node.from, node.to))
       return
@@ -135,15 +186,45 @@ export function blockDecorations(
       return
     }
     case "Image": {
-      if (revealed.has(lineOf(node.from))) return
-      const url = node.node.getChild("URL")
+      const shown = revealed.has(lineOf(node.from))
+      // A description may run over two lines, and a line break cannot be drawn
+      // over from here: such a picture stays as written.
+      if (state.doc.lineAt(node.from).to < node.to) {
+        found.push(unlinked.range(node.from, node.to))
+        return false
+      }
+      const target = linkTarget(node.node, (from, to) => state.sliceDoc(from, to), referencesOf(state))
       const marks = node.node.getChildren("LinkMark")
-      const alt = marks.length >= 2 ? state.sliceDoc(marks[0].to, marks[1].from) : ""
-      const src = url ? imageSource(state.sliceDoc(url.from, url.to), state.facet(documentLocation)) : null
+      // Through a reference nothing defines, it is the text it was typed as.
+      // One with its address beside it has the marks around that as well.
+      if (!target && marks.length < 3) {
+        found.push(unlinked.range(node.from, node.to))
+        return false
+      }
+      if (shown) return
+      const alt = marks.length >= 2 ? wordsOf(node.node, marks[0].to, marks[1].from, (from, to) => state.sliceDoc(from, to)) : ""
+      const src = target ? imageSource(target.href, state.facet(documentLocation)) : null
       found.push(Decoration.replace({ widget: new Picture(src, alt) }).range(node.from, node.to))
       return false
     }
   }
+}
+
+const blanks = (state: EditorState, start: number) => /^ */.exec(state.doc.lineAt(start).text)![0].length
+
+/** How many spaces a quote in a list is set in by, to stand under its item. */
+function leadInList(state: EditorState, quote: SyntaxNode): number {
+  let node: SyntaxNode | null = quote.parent
+  while (node && node.name !== "ListItem") node = node.parent
+  const line = state.doc.lineAt(quote.from)
+  return node && !line.text.slice(0, quote.from - line.from).trim() ? quote.from - line.from : 0
+}
+
+/** Hides a quote's mark, and the space that belongs to it. */
+function hideQuoteMark(state: EditorState, mark: { from: number, to: number }, revealed: Set<number>, found: Range<Decoration>[]) {
+  if (revealed.has(state.doc.lineAt(mark.from).number)) return
+  const after = state.sliceDoc(mark.to, mark.to + 1) === " " ? 1 : 0
+  found.push(hidden.range(mark.from, mark.to + after))
 }
 
 function linesOf(state: EditorState, from: number, to: number): number[] {

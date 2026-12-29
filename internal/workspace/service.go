@@ -57,6 +57,9 @@ type Service struct {
 	rootIdentity    string
 	lastSnapshot    Snapshot
 	identityLineage map[string]entryIdentityLineage
+	known           map[string]knownDocument // by path; see noteOutsideChanges
+	left            []leftFolder             // open before this one, latest last
+	saved           os.FileInfo              // see LastSaved
 	afterSaveCommit func()
 	trashRoot       string
 }
@@ -110,11 +113,14 @@ func (s *Service) Open(path string) (Snapshot, error) {
 	if scanErr != nil {
 		return Snapshot{}, workspaceScanRefusal(scanErr, root)
 	}
+	s.leave()
 	s.root = root
 	s.rootReal = realRoot
 	s.rootInfo = info
 	s.rootIdentity = rootIdentity
 	s.identityLineage = nil
+	s.comeBack()
+	s.noteOutsideChanges(tree)
 	snapshot := Snapshot{
 		Name: filepath.Base(root), Path: root, Tree: tree,
 		Identity: rootIdentity, SkippedLinks: skippedLinks, UnreadableFolders: unreadableFolders,
@@ -124,11 +130,11 @@ func (s *Service) Open(path string) (Snapshot, error) {
 	return snapshot, nil
 }
 
+// Create makes an empty document in parent. A name written as a path puts it in
+// that folder, made first where it is missing: the reader named the folder, so
+// whichever one has the name now is the one meant.
 func (s *Service) Create(parent, name string) (DocumentMutationResult, error) {
-	// The current UI creates only at the verified workspace root. A future
-	// nested-folder create surface must also pass that folder's Entry identity;
-	// a path alone cannot distinguish a stale same-name replacement.
-	name, err := validName(name)
+	parent, name, err := s.folderNamedIn(parent, name)
 	if err != nil {
 		return DocumentMutationResult{}, err
 	}
@@ -171,6 +177,7 @@ func (s *Service) Create(parent, name string) (DocumentMutationResult, error) {
 		created = inspectedEntry{}
 	}
 	document.Identity = created.identity
+	s.knowOwnWrite(path, directory, file)
 	if err = file.Close(); err != nil {
 		result := s.finishCreatedDocument(before, document,
 			func() (Snapshot, error) { return Snapshot{}, entryRefusal(err, base) }, created.identity)
@@ -260,6 +267,12 @@ func documentFrom(path string, content []byte) Document {
 func versionOf(content []byte) string {
 	return fmt.Sprintf("%x", sha256.Sum256(content))
 }
+
+// Root is the open folder, by the path it was opened with, or empty.
+func (s *Service) Root() string { return s.root }
+
+// IsMarkdownName says whether a file of this name is one MDWN opens.
+func IsMarkdownName(path string) bool { return isMarkdown(path) }
 
 func isMarkdown(path string) bool {
 	extension := strings.ToLower(filepath.Ext(path))

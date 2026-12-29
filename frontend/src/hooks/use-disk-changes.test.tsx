@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook } from "@testing-library/react"
+import { act, cleanup, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const bindings = vi.hoisted(() => ({ DiskWatchActive: vi.fn(), ReadDocument: vi.fn(), RefreshWorkspace: vi.fn() }))
@@ -15,21 +15,30 @@ vi.mock("../../wailsjs/runtime/runtime", () => ({
 import { DOCUMENT_CHECK_MS, LISTING_CHECK_MS, WATCHED_CHECK_MS, useDiskChanges } from "@/hooks/use-disk-changes"
 import type { DocumentSession, WorkspaceSnapshot } from "@/types"
 
-const note = { path: "/w/note.md", name: "note.md", content: "old", version: "v1", readOnly: false, dirty: false } as DocumentSession
+const note = { path: "/w/note.md", name: "note.md", content: "old\nend\n", version: "v1", readOnly: false, dirty: false } as DocumentSession
 const tree = { name: "w", path: "/w", tree: [] } as unknown as WorkspaceSnapshot
 
-function mount(start: DocumentSession[], options: { saving?: boolean, issue?: boolean } = {}) {
+/** The app's queue, which a listing waits its turn in. */
+type Queue = <T>(operation: () => Promise<T>) => Promise<T>
+
+function mount(start: DocumentSession[], options: { saving?: boolean, issue?: boolean, queue?: Queue } = {}) {
   const documentsRef = { current: start }
   const snapshotRef = { current: tree as WorkspaceSnapshot | null }
   const setSnapshot = vi.fn((next: WorkspaceSnapshot) => { snapshotRef.current = next })
   const sessions = {
     documentsRef,
-    replaceDocuments: (change: (current: DocumentSession[]) => DocumentSession[]) => (documentsRef.current = change(documentsRef.current)),
+    replaceText: (change: (current: DocumentSession[]) => DocumentSession[]) => (documentsRef.current = change(documentsRef.current)),
     hasSaveIssue: () => options.issue ?? false,
     saveStateForPath: () => options.saving ? "Saving…" : "Saved",
+    forgetSettled: () => {},
+    fromDisk: (now: DocumentSession, disk: object) => (disk as DocumentSession).version === now.version ? now : { ...now, ...disk, dirty: false },
+    isGone: () => false,
+    clearAbsence: vi.fn(),
+    settleWithListing: vi.fn(async () => {}),
+    settleWithoutListing: vi.fn(async () => {}),
   }
   const hook = renderHook(() => useDiskChanges(sessions, {
-    snapshotRef, setSnapshot, runWorkspaceOperation: (operation) => operation(), onIdentityChange: vi.fn(),
+    snapshotRef, setSnapshot, runWorkspaceOperation: options.queue ?? ((operation) => operation()), onIdentityChange: vi.fn(), onDocumentMoved: vi.fn(),
   }))
   return { documentsRef, setSnapshot, unmount: hook.unmount }
 }
@@ -50,19 +59,22 @@ describe("keeping the screen in step with the disk", () => {
     bindings.RefreshWorkspace.mockReset().mockResolvedValue(tree)
     bindings.DiskWatchActive.mockReset().mockResolvedValue(false)
   })
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
 
   it("shows a document's new text when another program changed its file", async () => {
-    bindings.ReadDocument.mockResolvedValue({ ...note, content: "new", version: "v2" })
+    bindings.ReadDocument.mockResolvedValue({ ...note, content: "new\nend\n", version: "v2" })
     const { documentsRef } = mount([note])
 
     await wait(DOCUMENT_CHECK_MS)
 
-    expect(documentsRef.current[0]).toMatchObject({ content: "new", version: "v2", dirty: false })
+    expect(documentsRef.current[0]).toMatchObject({ content: "new\nend\n", version: "v2", dirty: false })
   })
 
   it("leaves a document alone while it holds an unsaved edit", async () => {
-    bindings.ReadDocument.mockResolvedValue({ ...note, content: "new", version: "v2" })
+    bindings.ReadDocument.mockResolvedValue({ ...note, content: "new\nend\n", version: "v2" })
     const { documentsRef } = mount([{ ...note, content: "mine", dirty: true }])
 
     await wait(DOCUMENT_CHECK_MS)
@@ -73,12 +85,12 @@ describe("keeping the screen in step with the disk", () => {
 
   it.each([["saving", { saving: true }], ["showing a save problem", { issue: true }]])(
     "leaves a document alone while it is %s", async (_case, options) => {
-      bindings.ReadDocument.mockResolvedValue({ ...note, content: "new", version: "v2" })
+      bindings.ReadDocument.mockResolvedValue({ ...note, content: "new\nend\n", version: "v2" })
       const { documentsRef } = mount([note], options)
 
       await wait(DOCUMENT_CHECK_MS)
 
-      expect(documentsRef.current[0].content).toBe("old")
+      expect(documentsRef.current[0].content).toBe("old\nend\n")
     },
   )
 
@@ -90,7 +102,7 @@ describe("keeping the screen in step with the disk", () => {
     await wait(DOCUMENT_CHECK_MS)
 
     documentsRef.current = [{ ...note, content: "typed", dirty: true }]
-    await act(async () => { finish({ ...note, content: "new", version: "v2" }) })
+    await act(async () => { finish({ ...note, content: "new\nend\n", version: "v2" }) })
 
     expect(documentsRef.current[0].content).toBe("typed")
   })
@@ -128,26 +140,26 @@ describe("keeping the screen in step with the disk", () => {
     })
 
     it("compares with the disk as soon as the watch tells a change", async () => {
-      bindings.ReadDocument.mockResolvedValue({ ...note, content: "new", version: "v2" })
+      bindings.ReadDocument.mockResolvedValue({ ...note, content: "new\nend\n", version: "v2" })
       const grown = { ...tree, tree: [{ name: "new.md", path: "/w/new.md" }] } as unknown as WorkspaceSnapshot
       bindings.RefreshWorkspace.mockResolvedValue(grown)
       const { documentsRef, setSnapshot } = mount([note])
 
       await diskChanged()
 
-      expect(documentsRef.current[0]).toMatchObject({ content: "new", version: "v2" })
+      expect(documentsRef.current[0]).toMatchObject({ content: "new\nend\n", version: "v2" })
       expect(setSnapshot).toHaveBeenCalledWith(grown)
     })
 
     /** A watch can miss a change - another computer writing to a network
         volume tells this one nothing - so the disk is still compared, rarely. */
     it("still compares now and then, for a change the watch missed", async () => {
-      bindings.ReadDocument.mockResolvedValue({ ...note, content: "new", version: "v2" })
+      bindings.ReadDocument.mockResolvedValue({ ...note, content: "new\nend\n", version: "v2" })
       const { documentsRef } = mount([note])
 
       await wait(WATCHED_CHECK_MS + DOCUMENT_CHECK_MS)
 
-      expect(documentsRef.current[0].content).toBe("new")
+      expect(documentsRef.current[0].content).toBe("new\nend\n")
     })
 
     /** The first read may have happened before the second change landed. */
@@ -155,16 +167,78 @@ describe("keeping the screen in step with the disk", () => {
       let finish!: (value: unknown) => void
       bindings.ReadDocument
         .mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
-        .mockResolvedValue({ ...note, content: "newest", version: "v3" })
+        .mockResolvedValue({ ...note, content: "newest\nend\n", version: "v3" })
       const { documentsRef } = mount([note])
       await diskChanged()
 
       await diskChanged()
-      await act(async () => { finish({ ...note, content: "new", version: "v2" }) })
+      await act(async () => { finish({ ...note, content: "new\nend\n", version: "v2" }) })
       await wait(0)
 
       expect(bindings.ReadDocument).toHaveBeenCalledTimes(2)
-      expect(documentsRef.current[0].content).toBe("newest")
+      expect(documentsRef.current[0].content).toBe("newest\nend\n")
+    })
+
+    describe("when the folder is slow to list", () => {
+      const grown = { ...tree, tree: [{ name: "new.md", path: "/w/new.md" }] } as unknown as WorkspaceSnapshot
+      const listingTakes = (ms: number, next = tree) => bindings.RefreshWorkspace.mockImplementationOnce(
+        () => new Promise((resolve) => setTimeout(() => resolve(next), ms)))
+
+      /** One slow listing used to end them all until the window had the focus,
+          and it has none while an agent works in the terminal beside it. */
+      it("still shows a file made after a slow listing, without the focus", async () => {
+        listingTakes(500)
+        const { setSnapshot } = mount([])
+        await diskChanged()
+        await wait(500)
+        bindings.RefreshWorkspace.mockResolvedValue(grown)
+
+        await diskChanged()
+        await wait(10_000)
+
+        expect(setSnapshot).toHaveBeenCalledWith(grown)
+      })
+
+      it("rests longer the longer a listing took, however often it is told of changes", async () => {
+        bindings.RefreshWorkspace.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(tree), 1000)))
+        mount([])
+
+        for (let second = 0; second < 60; second += 1) {
+          await diskChanged()
+          await wait(1000)
+        }
+
+        expect(bindings.RefreshWorkspace.mock.calls.length).toBeGreaterThan(3)
+        expect(bindings.RefreshWorkspace.mock.calls.length).toBeLessThan(8)
+      })
+
+      it("does not count the wait behind the app's own work as a slow listing", async () => {
+        const { setSnapshot } = mount([], {
+          queue: async (operation) => {
+            await new Promise((resolve) => setTimeout(resolve, 5000))
+            return operation()
+          },
+        })
+        await diskChanged()
+        await wait(11_000)
+        bindings.RefreshWorkspace.mockResolvedValue(grown)
+
+        await diskChanged()
+        await wait(5000)
+
+        expect(setSnapshot).toHaveBeenCalledWith(grown)
+      })
+
+      it("lists at once when the window comes back into focus", async () => {
+        listingTakes(2000)
+        mount([])
+        await diskChanged()
+        await wait(2000)
+
+        await act(async () => { window.dispatchEvent(new Event("focus")) })
+
+        expect(bindings.RefreshWorkspace).toHaveBeenCalledTimes(2)
+      })
     })
 
     it("stops listening when it is unmounted", async () => {

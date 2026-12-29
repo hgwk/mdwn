@@ -1,7 +1,9 @@
-import { ensureSyntaxTree, syntaxTree } from "@codemirror/language"
-import { ChangeSet, type ChangeSpec, type EditorState } from "@codemirror/state"
+import { syntaxTree } from "@codemirror/language"
+import { ChangeSet, type ChangeSpec, type EditorState, type Line } from "@codemirror/state"
 import type { SyntaxNode } from "@lezer/common"
 import type { EditorView } from "@codemirror/view"
+
+import { onceRead, readThrough } from "@/editor/read-through"
 
 /**
  * Tab and Shift-Tab on a list item move the item and everything nested under
@@ -13,13 +15,15 @@ import type { EditorView } from "@codemirror/view"
  * fixed two spaces under a numbered item made no child at all. Numbered lists
  * the item leaves and joins are numbered again in order afterwards.
  *
+ * Inside a quote the columns are counted, and the spaces put, behind its marks.
+ *
  * Only when every caret is on a list item's own line; anything else falls
  * through to the ordinary indent.
  */
 
 function itemOnLine(state: EditorState, pos: number): SyntaxNode | null {
   const line = state.doc.lineAt(pos)
-  const start = line.from + (/^\s*/.exec(line.text)?.[0].length ?? 0)
+  const start = line.from + /^[\s>]*/.exec(line.text)![0].length
   for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(start, 1); node; node = node.parent) {
     if (node.name !== "ListItem") continue
     return state.doc.lineAt(node.from).number === line.number ? node : null
@@ -27,31 +31,44 @@ function itemOnLine(state: EditorState, pos: number): SyntaxNode | null {
   return null
 }
 
-/** The lines of the list item whose mark is on the line at pos, first to last. */
-export function listItemLines(state: EditorState, pos: number): { first: number, last: number } | null {
-  const item = itemOnLine(state, pos)
-  return item ? { first: state.doc.lineAt(item.from).number, last: state.doc.lineAt(item.to).number } : null
+/** How much of a line is the marks of the quotes the item is in. */
+function quoteLead(state: EditorState, item: SyntaxNode, line: Line): number {
+  let depth = 0
+  for (let node = item.parent; node; node = node.parent) {
+    if (node.name !== "Blockquote") continue
+    // The line a quote opens on may have a list's mark before it.
+    if (!depth && node.from > line.from && node.from <= line.to) {
+      return node.from - line.from + /^> ?/.exec(state.sliceDoc(node.from, line.to))![0].length
+    }
+    depth += 1
+  }
+  return new RegExp(`^(?:[ \\t]*> ?){0,${depth}}`).exec(line.text)![0].length
 }
 
-const column = (state: EditorState, pos: number) => pos - state.doc.lineAt(pos).from
+function column(state: EditorState, item: SyntaxNode, pos = item.from): number {
+  const line = state.doc.lineAt(pos)
+  return pos - line.from - quoteLead(state, item, line)
+}
 
 /** Where an item's text begins: after its mark and the spaces that follow. */
 function contentColumn(state: EditorState, item: SyntaxNode): number {
   const mark = item.getChild("ListMark")!
   const after = /^ */.exec(state.sliceDoc(mark.to, state.doc.lineAt(mark.to).to))![0].length
-  return column(state, mark.to) + Math.max(1, after)
+  return column(state, item, mark.to) + Math.max(1, after)
 }
 
 /** How far the item moves: in under the item above it, or out to its parent's
     column. Null when it cannot go that way. */
 function step(state: EditorState, item: SyntaxNode, inward: boolean): number | null {
-  const here = column(state, item.from)
+  const here = column(state, item)
   if (inward) {
-    const above = item.prevSibling
-    return above?.name === "ListItem" ? contentColumn(state, above) - here : null
+    let above = item.prevSibling
+    // Inside a quote its marks stand between the items.
+    while (above && above.name !== "ListItem") above = above.prevSibling
+    return above ? contentColumn(state, above) - here : null
   }
   const parent = item.parent?.parent
-  return parent?.name === "ListItem" ? here - column(state, parent.from) : null
+  return parent?.name === "ListItem" ? here - column(state, parent) : null
 }
 
 function shift(view: EditorView, inward: boolean): boolean {
@@ -70,9 +87,14 @@ function shift(view: EditorView, inward: boolean): boolean {
     if (!by || by < 0) continue
     for (let number = state.doc.lineAt(item.from).number; number <= state.doc.lineAt(item.to).number; number += 1) {
       const line = state.doc.line(number)
-      if (!line.text.trim()) continue
-      if (inward) changes.push({ from: line.from, insert: " ".repeat(by) })
-      else changes.push({ from: line.from, to: line.from + Math.min(by, /^ */.exec(line.text)![0].length) })
+      const lead = quoteLead(state, item, line)
+      const text = line.text.slice(lead)
+      const from = line.from + lead
+      if (!text.trim()) continue
+      // The first space after a quote's mark is the mark's own.
+      const own = line.text[lead - 1] === ">" ? 1 : 0
+      if (inward) changes.push({ from, insert: " ".repeat(by + own) })
+      else changes.push({ from, to: from + Math.min(by, /^ */.exec(text)![0].length) })
     }
   }
   if (!changes.length) return true
@@ -81,6 +103,7 @@ function shift(view: EditorView, inward: boolean): boolean {
   const moved = state.update({ changes })
   const starts = items.map((item) => moved.changes.mapPos(item.from, 1))
   const renumber = renumbered(moved.state, [...starts, ...items.map((item) => moved.changes.mapPos(item.from, -1) - 1)], starts, inward)
+  if (!renumber) return true
   view.dispatch({
     changes: moved.changes.compose(ChangeSet.of(renumber, moved.state.doc.length, moved.state.lineBreak)),
     userEvent: "input.indent",
@@ -90,9 +113,11 @@ function shift(view: EditorView, inward: boolean): boolean {
 }
 
 /** Numbers put back in order in the numbered lists around the given positions.
-    A list an item was just indented into starts again at 1. */
-export function renumbered(state: EditorState, around: number[], movedStarts: number[], inward: boolean): ChangeSpec[] {
-  const tree = ensureSyntaxTree(state, state.doc.length, 50) ?? syntaxTree(state)
+    A list an item was just indented into starts again at 1. Null when the lists
+    could not be read. */
+export function renumbered(state: EditorState, around: number[], movedStarts: number[], inward: boolean): ChangeSpec[] | null {
+  const tree = readThrough(state, Math.max(0, ...around))
+  if (!tree) return null
   const lists = new Map<number, SyntaxNode>()
   for (const pos of around) {
     if (pos < 0 || pos > state.doc.length) continue
@@ -117,5 +142,5 @@ export function renumbered(state: EditorState, around: number[], movedStarts: nu
   return changes
 }
 
-export const indentListItem = (view: EditorView) => shift(view, true)
-export const outdentListItem = (view: EditorView) => shift(view, false)
+export const indentListItem = onceRead((view) => shift(view, true))
+export const outdentListItem = onceRead((view) => shift(view, false))

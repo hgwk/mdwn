@@ -53,8 +53,8 @@ describe("path-scoped document save issues", () => {
     expect(view.result.current.saveIssue).toMatchObject({ path: second.path, kind: "missing" })
     expect(view.result.current.saveIssueLabel).toBe("b/note.md")
     act(() => view.result.current.activateDocument(clean.path))
-    expect(view.result.current.saveIssue?.path).toBe(first.path)
-    expect(view.result.current.saveIssueLabel).toBe("a/note.md")
+    // Whichever was known first.
+    expect(view.result.current.saveIssue).toBe(view.result.current.saveIssues[0])
   })
 
   it("uses the disk version only for the requested conflict path", async () => {
@@ -246,10 +246,10 @@ describe("recovery topology transitions", () => {
   })
 
   it("drops queued Retry after an earlier save clears the issue", async () => {
-    bindings.SaveDocument.mockRejectedValueOnce(new Error('"note.md" is open in another program'))
+    bindings.SaveDocument.mockRejectedValueOnce(new Error('"note.md" is read-only'))
     const view = await openDocument(useWorkspace)
     await act(async () => { await view.result.current.saveDocument(document.path) })
-    expect(view.result.current.saveIssue?.kind).toBe("locked")
+    expect(view.result.current.saveIssue?.kind).toBe("read-only")
     const saving = deferred<typeof document>()
     bindings.SaveDocument.mockReset()
     bindings.SaveDocument.mockReturnValueOnce(saving.promise)

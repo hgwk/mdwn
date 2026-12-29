@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { headingsIn } from "@/lib/headings"
+import { headingLineFor, headingsIn } from "@/lib/headings"
 
 describe("the headings of a document", () => {
   it("finds each level with its line, in order", () => {
@@ -29,4 +29,12 @@ describe("the headings of a document", () => {
   it("numbers lines the way the editor does in a file of mixed endings", () => {
     expect(headingsIn("a\r\nb\nc\r\n# H\r\n").map((h) => h.line)).toEqual([3])
   })
+})
+
+it("finds a Korean heading by its link however either is composed", () => {
+  const [whole, apart] = ["다음-할-일".normalize("NFC"), "다음-할-일".normalize("NFD")]
+  for (const heading of ["다음 할 일".normalize("NFC"), "다음 할 일".normalize("NFD")]) {
+    expect(headingLineFor(`x\n\n## ${heading}\n`, whole)).toBe(3)
+    expect(headingLineFor(`x\n\n## ${heading}\n`, apart)).toBe(3)
+  }
 })

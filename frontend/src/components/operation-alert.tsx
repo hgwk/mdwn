@@ -20,13 +20,13 @@ export function OperationAlert({
   if (!message) return null
   return (
     <>
-      <div aria-busy={busy || undefined} role="alert" className="flex shrink-0 items-center gap-3 border-b bg-muted px-4 py-2 text-[11px] leading-5">
+      <div aria-busy={busy || undefined} role="alert" className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b bg-muted px-4 py-2 text-[11px] leading-5">
         <span
           aria-hidden
           data-kind={retryable ? "warning" : "error"}
           className={`size-1.5 shrink-0 ${retryable ? "bg-spine" : "bg-destructive"}`}
         />
-        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <span className="min-w-0 flex-1 basis-72 [overflow-wrap:anywhere]">
           {message.replace(/^Error:\s*/, "").trim()}
         </span>
         {retryable && (

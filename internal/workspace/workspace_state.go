@@ -111,6 +111,7 @@ func (s *Service) snapshot() (Snapshot, error) {
 	if scanErr != nil {
 		return Snapshot{}, workspaceScanRefusal(scanErr, s.root)
 	}
+	s.noteOutsideChanges(tree)
 	snapshot := Snapshot{
 		Name: filepath.Base(s.root), Path: s.root, Tree: tree,
 		Identity: s.rootIdentity, SkippedLinks: skippedLinks, UnreadableFolders: unreadableFolders,

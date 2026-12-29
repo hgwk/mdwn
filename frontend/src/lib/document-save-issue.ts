@@ -1,3 +1,4 @@
+import { shortenName } from "@/lib/display-name"
 import { displayErrorMessage, rawErrorMessage, readGoQuotedName } from "@/lib/go-error-message"
 
 export type DocumentSaveIssueKind =
@@ -17,9 +18,13 @@ export interface DocumentSaveIssue {
   message: string
   detail?: string
   locationName?: string
+  /** Which one has the file open, when it could be told. */
+  program?: string
   diskContent?: string
   diskVersion?: string
   diskIdentity?: string
+  /** The text the unsaved edit began from, when it is known. */
+  baseContent?: string
 }
 
 const retryableByKind: Record<DocumentSaveIssueKind, boolean> = {
@@ -64,6 +69,8 @@ function pathBase(path: string): { name: string; caseInsensitive: boolean } {
 
 export function sameDocumentName(path: string, name: string): boolean {
   const base = pathBase(path)
+  // The backend cuts a long one short in some sentences and not in others.
+  if (shortenName(base.name) === name) return true
   return base.caseInsensitive ? base.name.toLowerCase() === name.toLowerCase() : base.name === name
 }
 
@@ -120,7 +127,11 @@ export function classifyDocumentSaveFailure(path: string, cause: unknown): Docum
     if (lowerContract.startsWith("cannot be written here") && lowerContract.includes("permission denied")) {
       return { ...base, kind: "read-only" }
     }
-    if (lowerContract === "is open in another program") return { ...base, kind: "locked" }
+    const lockedContract = "is open in another program"
+    if (lowerContract === lockedContract) return { ...base, kind: "locked" }
+    if (lowerContract.startsWith(`${lockedContract}: `)) {
+      return { ...base, kind: "locked", program: readGoQuotedName(contract.slice(lockedContract.length + 2))?.name }
+    }
     return { ...base, kind: "generic" }
   }
   if (lower === "document changed on disk") return { ...base, kind: "conflict" }

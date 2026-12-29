@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { EditorState } from "@codemirror/state"
 import { EditorView } from "@codemirror/view"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { markdownWriting } from "@/editor/markdown-writing"
+import { loadPasteConversion } from "@/editor/paste-html"
 
 function editor(doc: string, at = doc.length) {
   return new EditorView({ parent: document.body, state: EditorState.create({ doc, selection: { anchor: at }, extensions: markdownWriting() }) })
@@ -16,7 +17,19 @@ function paste(view: EditorView, html: string, plain = "plain words") {
   view.contentDOM.dispatchEvent(event)
 }
 
+/** Ahead of the rest, while the code that converts has not been loaded. */
+describe("a paste before the conversion has loaded", () => {
+  it("arrives when it has, in order, and what holds no formatting as its words", async () => {
+    const view = editor("Note: ")
+    paste(view, "<p><b>bold</b></p>")
+    paste(view, "<span>two</span>", " two\r\nlines")
+    expect(view.state.doc.toString()).toBe("Note: ")
+    await vi.waitFor(() => expect(view.state.doc.toString()).toBe("Note: **bold** two\nlines"))
+  })
+})
+
 describe("pasting formatted text", () => {
+  beforeAll(loadPasteConversion)
   afterEach(() => { document.body.innerHTML = "" })
 
   it("arrives as Markdown", () => {

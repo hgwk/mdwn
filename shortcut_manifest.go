@@ -41,7 +41,7 @@ func mustLoadShortcutDefinitions() []shortcutDefinition {
 // unreachable and the File menu shows the same shortcut twice.
 // The menus applicationMenu builds. Named here so the manifest is checked against
 // them when it loads rather than silently losing an entry at menu-build time.
-var nativeMenus = map[string]struct{}{"File": {}, "View": {}}
+var nativeMenus = map[string]struct{}{"File": {}, "Format": {}, "View": {}}
 
 func loadShortcutDefinitions(manifest []byte) ([]shortcutDefinition, error) {
 	var definitions []shortcutDefinition
@@ -51,7 +51,8 @@ func loadShortcutDefinitions(manifest []byte) ([]shortcutDefinition, error) {
 	commands := make(map[string]struct{}, len(definitions))
 	combinations := make(map[string]string, len(definitions))
 	for _, definition := range definitions {
-		if definition.Command == "" || definition.Label == "" || definition.Key == "" {
+		if definition.Command == "" || definition.Label == "" ||
+			(definition.Key == "" && definition.NativeMenuLabel == "") {
 			return nil, fmt.Errorf("shortcut manifest contains an incomplete command")
 		}
 		if _, duplicate := commands[definition.Command]; duplicate {
@@ -65,7 +66,7 @@ func loadShortcutDefinitions(manifest []byte) ([]shortcutDefinition, error) {
 		if definition.Alt {
 			combination = "alt+" + combination
 		}
-		if owner, taken := combinations[combination]; taken {
+		if owner, taken := combinations[combination]; taken && definition.Key != "" {
 			return nil, fmt.Errorf(
 				"shortcut manifest gives %q to both %q and %q", combination, owner, definition.Command,
 			)
@@ -97,6 +98,9 @@ func loadShortcutDefinitions(manifest []byte) ([]shortcutDefinition, error) {
 var shiftedBrackets = map[string]string{"]": "}", "[": "{"}
 
 func nativeShortcutAccelerator(definition shortcutDefinition) *keys.Accelerator {
+	if definition.Key == "" {
+		return nil
+	}
 	if shifted, ok := shiftedBrackets[definition.Key]; ok && definition.Shift && !definition.Alt {
 		return &keys.Accelerator{Key: shifted, Modifiers: []keys.Modifier{keys.CmdOrCtrlKey}}
 	}

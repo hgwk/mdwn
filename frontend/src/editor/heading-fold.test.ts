@@ -4,7 +4,7 @@ import { EditorState } from "@codemirror/state"
 import { EditorView } from "@codemirror/view"
 import { afterEach, describe, expect, it } from "vitest"
 
-import { foldCalloutsWrittenFolded } from "@/editor/callout-fold"
+import { foldWhatIsWrittenFolded } from "@/editor/written-folded"
 import { toggleSectionAt } from "@/editor/heading-fold"
 import { markdownWriting } from "@/editor/markdown-writing"
 
@@ -37,6 +37,19 @@ describe("folding a heading's section", () => {
     expect(view.state.doc.toString()).toBe(doc)
   })
 
+  it("keeps the line it folds and unfolds in view", () => {
+    const view = editor()
+    const shown: unknown[] = []
+    view.dispatch = new Proxy(view.dispatch, { apply: (dispatch, self, [spec]) => {
+      for (const { value } of spec.effects) if (value.range) shown.push(value.range.from)
+      return Reflect.apply(dispatch, self, [spec])
+    } })
+
+    toggleSectionAt(view, 2)
+    toggleSectionAt(view, 2)
+    expect(shown).toEqual([0, 0])
+  })
+
   it("does nothing on a line with no section under it", () => {
     const view = editor()
 
@@ -50,7 +63,7 @@ describe("folding a heading's section", () => {
     const view = new EditorView({ parent: document.body, state: EditorState.create({ doc, extensions: markdownWriting() }) })
     ensureSyntaxTree(view.state, doc.length)
 
-    foldCalloutsWrittenFolded(view)
+    foldWhatIsWrittenFolded(view)
     expect(folds(view)).toEqual([`${doc.indexOf("\n")}-${doc.indexOf("hidden body") + "hidden body".length}`])
     toggleSectionAt(view, doc.indexOf("Open"))
     expect(folds(view)).toHaveLength(2)
@@ -62,7 +75,7 @@ describe("folding a heading's section", () => {
     const view = new EditorView({ parent: document.body, state: EditorState.create({ doc, selection: { anchor: doc.indexOf("caret in") }, extensions: markdownWriting() }) })
     ensureSyntaxTree(view.state, doc.length)
 
-    foldCalloutsWrittenFolded(view)
+    foldWhatIsWrittenFolded(view)
 
     expect(folds(view)).toEqual([])
   })

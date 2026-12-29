@@ -14,6 +14,8 @@ import {
 import { isStaleWorkspaceListingError } from "@/lib/native-error-contract"
 import { findWorkspaceEntry, workspaceEntries } from "@/lib/workspace-snapshot"
 import type { EntryMutationResult, RenameResult, WorkspaceSnapshot } from "@/types"
+import { documentFileName, folderOfPath, refuseOpenName } from "@/lib/refuse-open-name"
+import type { Opening } from "@/hooks/use-opening-document"
 import { displayErrorMessage } from "@/lib/go-error-message"
 import { actionBlockedMessage } from "@/lib/guarded-save-message"
 
@@ -30,6 +32,7 @@ interface EntryActionOptions {
   snapshotRef: MutableRefObject<WorkspaceSnapshot | null>
   setSnapshot: (next: WorkspaceSnapshot | null) => void
   setActivePath: Dispatch<SetStateAction<string | null>>
+  beginOpening: (path: string, forReader: boolean) => Opening
   setOperationError: ReportOperationFailure
   runWorkspaceOperation: RunWorkspaceOperation
 }
@@ -60,7 +63,7 @@ function blockedBy(paths: string[], workspacePath: string | undefined, action: "
 
 export function useWorkspaceEntryActions(options: EntryActionOptions) {
   const {
-    sessions, snapshotRef, setSnapshot, setActivePath, setOperationError, runWorkspaceOperation,
+    sessions, snapshotRef, setSnapshot, setActivePath, beginOpening, setOperationError, runWorkspaceOperation,
   } = options
   const applyPathChange = useCallback((result: RenameResult) => {
     setSnapshot(result.workspace)
@@ -74,7 +77,8 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
   // cancelled. Move keeps its report: a move can start from a drag, and a drag has
   // no dialog to speak for it.
   const createDocument = useCallback(async (parent: string, name: string) => {
-    await runWorkspaceOperation(async () => {
+    return runWorkspaceOperation(async () => {
+      refuseOpenName(sessions.documentsRef.current, parent, documentFileName(name))
       const result = requireApplied(await CreateDocument(parent, name), "Document creation")
       setSnapshot(result.workspace)
       sessions.replaceDocuments((current) => [...current, { ...result.document, dirty: false }])
@@ -82,9 +86,12 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
       setOperationError(result.warning ?? null, [result.document.path], {
         retryWorkspace: Boolean(result.warning),
       })
+      return result.document.path
     })
-  }, [runWorkspaceOperation, sessions.replaceDocuments, setActivePath, setOperationError, setSnapshot])
+  }, [runWorkspaceOperation, sessions.documentsRef, sessions.replaceDocuments, setActivePath, setOperationError, setSnapshot])
   const duplicateDocument = useCallback(async (path: string) => {
+    // Typed on, once it has been asked for, is for the copy.
+    const opening = beginOpening(path, true)
     try {
       await runWorkspaceOperation(async () => {
         const snapshot = snapshotRef.current
@@ -100,8 +107,12 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
           await DuplicateDocument(path, identity), "Document duplication",
         )
         setSnapshot(result.workspace)
-        sessions.replaceDocuments((current) => [...current, { ...result.document, dirty: false }])
-        setActivePath(result.document.path)
+        // Open already when its file had gone and the copy was given its name: the
+        // file is back, as when another program makes it again.
+        sessions.replaceDocuments((current) => current.some(({ path }) => path === result.document.path)
+          ? current
+          : [...current, { ...result.document, dirty: false }])
+        opening.arrived(result.document.path)
         setOperationError(result.warning ?? null, [result.document.path], {
           retryWorkspace: Boolean(result.warning),
         })
@@ -113,14 +124,18 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
       setOperationError(displayErrorMessage(cause), [path], {
         retryWorkspace: isStaleWorkspaceListingError(cause),
       })
+    } finally {
+      opening.ended()
     }
-  }, [runWorkspaceOperation, sessions.replaceDocuments, sessions.settleMatching, setActivePath, setOperationError, setSnapshot])
+  }, [runWorkspaceOperation, sessions.replaceDocuments, sessions.settleMatching, beginOpening, setOperationError, setSnapshot])
   const renameEntry = useCallback(async (path: string, name: string, expectedIdentity: string) => runWorkspaceOperation(async () => {
     let resume = () => {}
     let relatedPaths: string[] = []
     let appliedWarning: string | undefined
     try {
       const identity = requireEntryIdentity(expectedIdentity, "Rename")
+      const isDir = Boolean(snapshotRef.current && findWorkspaceEntry(workspaceEntries(snapshotRef.current), path)?.isDir)
+      refuseOpenName(sessions.documentsRef.current, folderOfPath(path), isDir ? name : documentFileName(name, /\.[^.]*$/.exec(path)?.[0]), path)
       const matches = (document: { path: string }) => isSameOrDescendant(document.path, path)
       if (!(await sessions.settleMatching(matches))) {
         const blocking = sessions.documentsRef.current.filter(matches).filter((entry) => entry.dirty).map((entry) => entry.path)
@@ -184,6 +199,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
     try {
       const identity = requireEntryIdentity(expectedIdentity, "Move")
       const targetIdentity = requireEntryIdentity(expectedTargetIdentity, "Move target")
+      refuseOpenName(sessions.documentsRef.current, targetFolder, pathName(path), path)
       const matches = (document: { path: string }) => isSameOrDescendant(document.path, path)
       if (!(await sessions.settleMatching(matches))) {
         const blocking = sessions.documentsRef.current.filter(matches).filter((entry) => entry.dirty).map((entry) => entry.path)

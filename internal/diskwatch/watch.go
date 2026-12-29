@@ -26,19 +26,29 @@ const settle = 150 * time.Millisecond
 type Watcher struct {
 	root, real string
 	signals    chan struct{}
-	stopSource func()
 	done       chan struct{}
 	closing    sync.Once
 
-	mu       sync.Mutex
-	expected map[string]time.Time // relative path → until when its change is the app's own
+	mu         sync.Mutex
+	stopSource func()
+	expected   map[string]*ownWrite // by path relative to the root
 }
 
-// ownWindow is how long after the app says it is about to write a document a
-// change to that document is taken as the app's own. The write and its event
-// both land within a few hundred milliseconds; a second leaves room for a
-// loaded host and little for another program's write to be mistaken for ours,
-// which the frontend's slow check would still find.
+// ownWrite is a write of the app's own to one document.
+type ownWrite struct {
+	saving bool
+	// missed is set when the document changed during the save: by the save, or
+	// by another program.
+	missed bool
+	// What the save left on disk, and until when that is looked for.
+	modified time.Time
+	size     int64
+	until    time.Time
+}
+
+// ownWindow is how long after a save an event for its document can still be of
+// that save. The two land within a few hundred milliseconds; a second leaves
+// room for a loaded host.
 var ownWindow = time.Second
 
 // saveCandidatePrefix names the file a save writes before exchanging it with
@@ -50,6 +60,17 @@ const saveCandidatePrefix = ".mdwn-save-"
 // after each settled burst of changes inside it. onChange must not block on
 // anything that might be waiting for Close.
 func Watch(root string, onChange func()) (*Watcher, error) {
+	return watch(root, onChange, drive{stat: os.Stat, start: startSource})
+}
+
+// drive is what the watch asks of the disk a folder is on. Either can take for
+// ever on a share that has stopped answering.
+type drive struct {
+	stat  func(path string) (os.FileInfo, error)
+	start func(root string, changed func(path string)) (func(), error)
+}
+
+func watch(root string, onChange func(), disk drive) (*Watcher, error) {
 	real, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		return nil, err
@@ -61,14 +82,15 @@ func Watch(root string, onChange func()) (*Watcher, error) {
 	}
 	watcher := &Watcher{
 		root: root, real: real, signals: make(chan struct{}, 1),
-		done: make(chan struct{}), expected: map[string]time.Time{},
+		done: make(chan struct{}), expected: map[string]*ownWrite{},
 	}
-	stopSource, err := startSource(real, watcher.changed)
+	stopSource, err := disk.start(real, watcher.changed)
 	if err != nil {
 		return nil, err
 	}
 	watcher.stopSource = stopSource
 	go watcher.tell(watcher.signals, onChange)
+	go watcher.attend(disk)
 	return watcher, nil
 }
 
@@ -76,20 +98,33 @@ func Watch(root string, onChange func()) (*Watcher, error) {
 // under the root as it was given to Watch. Each save rescanned the whole tree
 // and sent all of it to the screen, once per autosave while the reader typed,
 // to learn what the app already knew.
-func (w *Watcher) ExpectWrite(path string) {
+//
+// What it returns is called when the save has ended, with the time and size of
+// the file it left, or a zero time when it left none. A document that is then
+// anything else on disk was written by another program, however soon after.
+func (w *Watcher) ExpectWrite(path string) func(modified time.Time, size int64) {
 	relative, err := filepath.Rel(w.root, path)
 	if err != nil || relative == "." || strings.HasPrefix(relative, "..") {
-		return
+		return func(time.Time, int64) {}
 	}
-	now := time.Now()
+	now, write := time.Now(), &ownWrite{saving: true}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	for other, until := range w.expected {
-		if now.After(until) {
+	for other, earlier := range w.expected {
+		if !earlier.saving && now.After(earlier.until) {
 			delete(w.expected, other)
 		}
 	}
-	w.expected[relative] = now.Add(ownWindow)
+	w.expected[relative] = write
+	return func(modified time.Time, size int64) {
+		w.mu.Lock()
+		write.saving, write.modified, write.size, write.until = false, modified, size, time.Now().Add(ownWindow)
+		missed := write.missed
+		w.mu.Unlock()
+		if missed {
+			w.changed(filepath.Join(w.real, relative))
+		}
+	}
 }
 
 // changed is called by the source for each event, with the path it names when
@@ -116,9 +151,21 @@ func (w *Watcher) own(path string) bool {
 		return true
 	}
 	w.mu.Lock()
-	defer w.mu.Unlock()
-	until, expected := w.expected[relative]
-	return expected && !time.Now().After(until)
+	write, expected := w.expected[relative]
+	if !expected || !write.saving && time.Now().After(write.until) {
+		w.mu.Unlock()
+		return false
+	}
+	if write.saving {
+		write.missed = true
+		w.mu.Unlock()
+		return true
+	}
+	modified, size := write.modified, write.size
+	w.mu.Unlock()
+	// Not under the lock: a drive can take for ever to answer.
+	info, err := os.Lstat(path)
+	return err == nil && info.ModTime().Equal(modified) && info.Size() == size
 }
 
 // Close stops the watch. Nothing is told once it returns, and closing again
@@ -126,8 +173,56 @@ func (w *Watcher) own(path string) bool {
 func (w *Watcher) Close() {
 	w.closing.Do(func() {
 		close(w.done)
-		w.stopSource()
+		w.mu.Lock()
+		stopSource := w.stopSource
+		w.mu.Unlock()
+		stopSource()
 	})
+}
+
+// attendance is how often the folder itself is looked for.
+const attendance = time.Second
+
+// attend tells when the folder goes with the drive it is on, or comes back.
+// No source says so, and the one on a drive that went is watching nothing.
+func (w *Watcher) attend(disk drive) {
+	ticker := time.NewTicker(attendance)
+	defer ticker.Stop()
+	here := true
+	for {
+		select {
+		case <-w.done:
+			return
+		case <-ticker.C:
+		}
+		_, err := disk.stat(w.real)
+		if here == (err == nil) {
+			continue
+		}
+		if here = err == nil; here && !w.watchAgain(disk) {
+			here = false
+			continue
+		}
+		w.changed("")
+	}
+}
+
+func (w *Watcher) watchAgain(disk drive) bool {
+	// Not under the lock, which Close needs.
+	stopSource, err := disk.start(w.real, w.changed)
+	if err != nil {
+		return false
+	}
+	w.mu.Lock()
+	select {
+	case <-w.done:
+	default:
+		stopSource, w.stopSource = w.stopSource, stopSource
+	}
+	w.mu.Unlock()
+	// The one before or, when the watch was closed meanwhile, the new one.
+	stopSource()
+	return true
 }
 
 func (w *Watcher) tell(signals chan struct{}, onChange func()) {

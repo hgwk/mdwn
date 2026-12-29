@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import {
   formatAbsolutePath, isSameOrDescendant, parseAbsolutePath, relativePathSegments, remapPath,
 } from "@/lib/remap-path"
-import type { RenameResult, TrashResult } from "@/types"
+import { movedEntries } from "@/lib/moved-entries"
+import type { RenameResult, TrashResult, WorkspaceEntry } from "@/types"
 
 /** Stars are the reader's own curation, and nothing else records them.
  *
@@ -60,7 +61,7 @@ function adoptLegacy(workspacePath: string, key: string): string[] {
   return relative
 }
 
-export function useFavorites(workspacePath: string | null, workspaceIdentity: string) {
+export function useFavorites(workspacePath: string | null, workspaceIdentity: string, tree?: WorkspaceEntry[]) {
   const [paths, setPaths] = useState<string[]>([])
 
   useEffect(() => {
@@ -80,6 +81,23 @@ export function useFavorites(workspacePath: string | null, workspaceIdentity: st
     return next
   }, [workspaceIdentity, workspacePath])
 
+  // A star goes with what it was put on when another program renames or moves
+  // that, by comparing each listing of the folder with the one before.
+  const listed = useRef<{ workspacePath: string | null; tree?: WorkspaceEntry[] }>({ workspacePath: null })
+  useEffect(() => {
+    const before = listed.current
+    listed.current = { workspacePath, tree }
+    if (!workspacePath || before.workspacePath !== workspacePath || before.tree === tree) return
+    setPaths((current) => {
+      const moved = movedEntries(before.tree, tree, current.map((path) => absoluteIn(workspacePath, path)))
+      if (!moved.size) return current
+      return write([...new Set(current.map((path) => {
+        const to = moved.get(absoluteIn(workspacePath, path))
+        return (to && relativeTo(workspacePath, to)) ?? path
+      }))])
+    })
+  }, [tree, workspacePath, write])
+
   const toggle = useCallback((path: string) => {
     if (!workspacePath) return
     const relative = relativeTo(workspacePath, path)
@@ -89,7 +107,7 @@ export function useFavorites(workspacePath: string | null, workspaceIdentity: st
     ))
   }, [workspacePath, write])
 
-  const remap = useCallback((result: RenameResult) => {
+  const remap = useCallback((result: Pick<RenameResult, "oldPath" | "newPath" | "isDir">) => {
     if (!workspacePath) return
     const from = relativeTo(workspacePath, result.oldPath)
     const to = relativeTo(workspacePath, result.newPath)

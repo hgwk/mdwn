@@ -19,8 +19,20 @@ const leaveWorkspaceImagesToGo: Plugin = {
   },
 }
 
+/* See src/editor/languages-in-html.ts. Only for the package that nests them: a
+   fenced block of JavaScript still loads the real one. */
+const languagesInHtmlWhenNeeded: Plugin = {
+  name: "mdwn-languages-in-html-when-needed",
+  enforce: "pre",
+  resolveId(source, importer) {
+    if (!importer?.includes("/@codemirror/lang-html/")) return null
+    return source === "@codemirror/lang-javascript" || source === "@codemirror/lang-css"
+      ? path.resolve(__dirname, "./src/editor/languages-in-html.ts") : null
+  },
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), leaveWorkspaceImagesToGo],
+  plugins: [languagesInHtmlWhenNeeded, react(), tailwindcss(), leaveWorkspaceImagesToGo],
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
   },
@@ -28,6 +40,8 @@ export default defineConfig({
     /* One file, for what jsdom is missing rather than for anything the app needs.
        See src/test-setup.ts. */
     setupFiles: ["./src/test-setup.ts"],
+    /* Through the plugin above, so the tests read documents as the app does. */
+    server: { deps: { inline: [/@codemirror\/lang-(markdown|html)/] } },
   },
   build: {
     /* The default warns at 500 kB, which is a download budget, and nothing here
@@ -42,7 +56,8 @@ export default defineConfig({
        when the editor grew link completion (@codemirror/autocomplete) and the
        index of fenced-code languages (@codemirror/language-data, whose
        grammars load on their own when a block names one): 1,120 kB to
-       1,206 kB. */
+       1,206 kB. It had grown to 1,296 kB when the languages inside HTML were
+       left to load when met, above: 1,184 kB. */
     chunkSizeWarningLimit: 1300,
   },
 })

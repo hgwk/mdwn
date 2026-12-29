@@ -97,6 +97,20 @@ func TestManifestRefusesAMenuCommandWithoutALabel(t *testing.T) {
 	}
 }
 
+// A command may be on a menu with no key, and two such do not share one.
+func TestManifestAllowsMenuCommandsWithoutAKey(t *testing.T) {
+	_, err := loadShortcutDefinitions([]byte(`[
+		{"command":"highlight","label":"Highlight","key":"","nativeMenu":"Format","nativeMenuLabel":"Highlight","nativeMenuGroup":1},
+		{"command":"strike","label":"Strike","key":"","nativeMenu":"Format","nativeMenuLabel":"Strike","nativeMenuGroup":1}
+	]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadShortcutDefinitions([]byte(`[{"command":"save","label":"Save","key":""}]`)); err == nil {
+		t.Fatal("expected a command with neither a key nor a menu to be refused")
+	}
+}
+
 // And the manifest this app actually ships has to satisfy all of it.
 func TestShippedManifestIsWellFormed(t *testing.T) {
 	definitions, err := loadShortcutDefinitions(shortcutManifestJSON)
@@ -119,6 +133,17 @@ func TestShippedManifestIsWellFormed(t *testing.T) {
 	for _, definition := range definitions {
 		if definition.NativeMenu == "" {
 			t.Errorf("shortcut %q is on no menu, so the settings panel's promise is false", definition.Command)
+		}
+	}
+}
+
+// A reader who found a command on a menu looks for it by that name in the
+// palette and the guide, which show the label.
+func TestTheMenuAndThePaletteNameACommandAlike(t *testing.T) {
+	for _, shortcut := range shortcutDefinitions {
+		onMenu := strings.TrimSuffix(shortcut.NativeMenuLabel, "…")
+		if onMenu != "" && !strings.EqualFold(onMenu, shortcut.Label) {
+			t.Errorf("%s is %q on the menu and %q in the palette", shortcut.Command, onMenu, shortcut.Label)
 		}
 	}
 }

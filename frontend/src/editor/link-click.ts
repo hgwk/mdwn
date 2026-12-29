@@ -2,20 +2,29 @@ import { syntaxTree } from "@codemirror/language"
 import { type EditorState } from "@codemirror/state"
 import { EditorView } from "@codemirror/view"
 
+import { bareAddress, linkTarget, referencesOf } from "@/editor/link-references"
+import { isAddress } from "@/editor/plain-text"
 import { followMarkdownHref } from "@/lib/follow-link"
 
 /** The address a link at this position points to, or null where there is none.
     A link's target, an autolink's address, or a bare address GFM recognises. */
 export function linkTargetAt(state: EditorState, pos: number): string | null {
   for (let node: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent) {
-    if (node.name === "Link" || node.name === "Autolink") {
+    if (node.name === "Link") return linkTarget(node, (from, to) => state.sliceDoc(from, to), referencesOf(state))?.href ?? null
+    if (node.name === "Autolink") {
       const url = node.getChild("URL")
-      return url ? state.sliceDoc(url.from, url.to) : null
+      return url ? bareAddress(state.sliceDoc(url.from, url.to)) : null
     }
     if (node.name === "URL") {
       const parent = node.parent?.name
+      // Among the words of a link it points where the link does; in brackets
+      // that make no link it is one itself.
+      if (parent === "Link" && !isAddress(node) && !linkTarget(node.parent!, (from, to) => state.sliceDoc(from, to), referencesOf(state))) {
+        return bareAddress(state.sliceDoc(node.from, node.to))
+      }
       if (parent === "Link" || parent === "Autolink" || parent === "Image") continue
-      return state.sliceDoc(node.from, node.to)
+      const written = state.sliceDoc(node.from, node.to)
+      return parent === "LinkReference" ? written.replace(/^<(.*)>$/, "$1") : bareAddress(written)
     }
     if (node.name === "Image") return null
   }
@@ -50,7 +59,9 @@ export function followLinks(refused: () => ((message: string) => void) | undefin
       const drawn = event.target instanceof Element ? event.target.closest(".cm-md-link") : null
       if (!drawn) return false
       const pos = view.posAtDOM(drawn)
-      const href = linkTargetAt(view.state, pos)
+      // A drawn table's links stand for no position in the text, so they
+      // carry their own address.
+      const href = drawn.getAttribute("data-href") ?? linkTargetAt(view.state, pos)
       if (!href || (!modified && lineIsRevealed(view.state, pos))) return false
       event.preventDefault()
       followMarkdownHref(href.trim(), refused())

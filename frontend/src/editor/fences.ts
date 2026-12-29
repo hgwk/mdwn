@@ -17,10 +17,14 @@ export type FenceStep = "open" | "inside" | "close" | null
 
 export class FenceTracker {
   private fence: string | null = null
+  private first = true
 
   /** What this line is: a fence opening or closing, a line inside one, or
       (null) a line of the document outside any. */
   step(text: string): FenceStep {
+    // A file can begin with a byte order mark, which is no part of its first line.
+    if (this.first) text = text.replace(/^\ufeff/, "")
+    this.first = false
     const found = marker.exec(text)?.[1]
     if (!this.fence) {
       if (!found) return null

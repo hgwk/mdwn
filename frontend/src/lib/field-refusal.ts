@@ -119,9 +119,10 @@ export function useReturnToTheDocument<T extends HTMLElement>() {
   const region = useRef<T>(null)
   // Whichever pane is in front: the source editor's text is contenteditable,
   // and the formatted preview is a scroller made focusable so the arrow keys
-  // reach it. Neither matches a plain button, which has no tabindex of its own.
+  // reach it. Not a button: this app's carry a tabindex, and the one above the
+  // text, on a program's note, is the one being dismissed.
   const returnFocus = useCallback(() => {
-    region.current?.querySelector<HTMLElement>('[contenteditable="true"], [tabindex="0"]')?.focus()
+    region.current?.querySelector<HTMLElement>('[contenteditable="true"], [tabindex="0"]:not(button)')?.focus()
   }, [])
   return [region, returnFocus] as const
 }

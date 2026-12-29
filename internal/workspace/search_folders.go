@@ -9,6 +9,9 @@ import "path/filepath"
 // over every worker rather than read by one.
 const searchBatchSize = 32
 
+// notDownloaded is replaced in tests, which cannot make such a document.
+var notDownloaded = onlyInTheCloud
+
 // searchBatch is documents of one folder, by their place in the tree's order.
 type searchBatch struct {
 	folder  string // relative to the workspace root
@@ -38,12 +41,29 @@ func (s *Service) searchBatches(entries []Entry) []searchBatch {
 	return batches
 }
 
+// unsearched is what is left of the batches once a slice has ended.
+func unsearched(batches []searchBatch, found []*[]SearchMatch) []searchBatch {
+	var left []searchBatch
+	for _, batch := range batches {
+		var indexes []int
+		for _, index := range batch.indexes {
+			if found[index] == nil {
+				indexes = append(indexes, index)
+			}
+		}
+		if len(indexes) > 0 {
+			left = append(left, searchBatch{folder: batch.folder, indexes: indexes})
+		}
+	}
+	return left
+}
+
 // searchBatchDocuments opens the batch's folder once and searches each of its
 // documents, calling done with each result in turn; it stops when done says
 // to. A folder that cannot be opened leaves its documents unsearched, as one
 // document that cannot be read is passed over.
 func (s *Service) searchBatchDocuments(
-	batch searchBatch, entries []Entry, wanted string, done func(index int, matches []SearchMatch) bool,
+	search *Search, batch searchBatch, done func(index int, matches []SearchMatch) bool,
 ) {
 	directory, err := openStableDirectoryAtIdentity(s.rootReal, batch.folder, s.rootInfo)
 	if err != nil {
@@ -56,11 +76,18 @@ func (s *Service) searchBatchDocuments(
 	}
 	defer directory.Close()
 	for _, index := range batch.indexes {
-		entry := entries[index]
+		entry := search.entries[index]
+		if notDownloaded(directory, filepath.Base(entry.Path)) {
+			search.notDownloaded.Add(1)
+			if !done(index, nil) {
+				return
+			}
+			continue
+		}
 		document, _, err := readDocumentIn(directory, filepath.Base(entry.Path), entry.Path, openRefusal, false)
 		var matches []SearchMatch
 		if err == nil {
-			matches = matchLines(entry, document.Content, wanted)
+			matches = matchLines(entry, document.Content, search.wanted)
 		}
 		if !done(index, matches) {
 			return

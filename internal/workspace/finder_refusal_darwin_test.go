@@ -38,7 +38,7 @@ func TestColouringARefusingDocumentNamesItAndTheColour(t *testing.T) {
 	if strings.Contains(err.Error(), root) {
 		t.Fatalf("leaks an absolute path: %v", err)
 	}
-	if err.Error() != `"plain.md" cannot be given a color` {
+	if err.Error() != `"plain.md" cannot be given a color with the current permissions. Allow changing it, then try again` {
 		t.Fatalf("got %q", err.Error())
 	}
 }

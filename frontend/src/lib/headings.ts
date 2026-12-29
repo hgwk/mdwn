@@ -26,7 +26,7 @@ export function headingsIn(text: string): Heading[] {
   // Split the way the editor splits, on the one separator it chose: in a mixed
   // file a stray ending is a character inside a line, not a line of its own,
   // and counting it as one sent every later heading too far down.
-  const lines = text.split(lineSeparatorOf(text))
+  const lines = text.replace(/^\ufeff/, "").split(lineSeparatorOf(text))
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]
     const marker = fence.exec(line)?.[1]
@@ -54,10 +54,11 @@ export function headingAnchors(text: string): (Heading & { anchor: string })[] {
   })
 }
 
-/** The line of the heading a link's fragment names. */
+/** The line of the heading a link's fragment names. A Korean one may be written
+    whole in one of them and as its letters in the other. */
 export function headingLineFor(text: string, fragment: string): number | null {
-  const wanted = fragment.toLowerCase()
-  return headingAnchors(text).find((heading) => heading.anchor === wanted)?.line ?? null
+  const wanted = fragment.toLowerCase().normalize("NFC")
+  return headingAnchors(text).find((heading) => heading.anchor.normalize("NFC") === wanted)?.line ?? null
 }
 
 export function headingSlug(value: string): string {

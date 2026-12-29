@@ -1,11 +1,12 @@
 import { foldAll, unfoldAll } from "@codemirror/language"
-import { EditorView } from "@codemirror/view"
+import type { EditorView } from "@codemirror/view"
 import { useMemo } from "react"
 
 import { PickerDialog } from "@/components/picker-dialog"
-import { DOCUMENT_PANEL_ID } from "@/components/tab-bar"
-import { editorFormattingCommands } from "@/editor/formatting"
+import { formattingCommands } from "@/editor/formatting"
 import { insertCallout, insertCodeBlock, insertMathBlock, insertRule, insertTable } from "@/editor/insert-blocks"
+import { frontEditor } from "@/lib/front-editor"
+import { insideTable, tableCommands } from "@/editor/table-edit"
 import { isMac } from "@/lib/platform"
 import { rankDocuments } from "@/lib/quick-open"
 import { shortcutKeys, shortcuts } from "@/lib/shortcuts"
@@ -15,6 +16,8 @@ interface CommandPaletteProps {
   onOpenChange: (open: boolean) => void
   /** Runs one of the window's commands by name. */
   onRunCommand: (command: string) => void
+  /** Whether one of the window's commands has something to act on now. */
+  listed: (command: string) => boolean
 }
 
 interface Item {
@@ -26,14 +29,8 @@ interface Item {
   run: () => void
 }
 
-/** The editor in front of the reader, for the commands that act on its text. */
-const theEditor = () => {
-  const element = document.querySelector<HTMLElement>(`#${DOCUMENT_PANEL_ID} .cm-editor`)
-  return element ? EditorView.findFromDOM(element) : null
-}
-
 const inEditor = (run: (view: EditorView) => boolean) => () => {
-  const view = theEditor()
+  const view = frontEditor()
   if (!view) return
   view.focus()
   run(view)
@@ -42,26 +39,34 @@ const inEditor = (run: (view: EditorView) => boolean) => () => {
 /**
  * Every command by its name, as Obsidian's command palette lists them: the
  * window's own, and the editor's for the document in front. Each shows its
- * shortcut, which is how a reader comes to know it.
+ * shortcut, which is how a reader comes to know it. One that would do nothing is
+ * left out, as the menus dim it: the editor's without a document, and the ones
+ * for a table unless the caret is in one.
  */
-export function CommandPaletteDialog({ open, onOpenChange, onRunCommand }: CommandPaletteProps) {
+export function CommandPaletteDialog({ open, onOpenChange, onRunCommand, listed }: CommandPaletteProps) {
   const items = useMemo<Item[]>(() => {
-    const listed = (id: string, label: string, run: () => void, keys?: string): Item =>
+    const item = (id: string, label: string, run: () => void, keys?: string): Item =>
       ({ id, label, detail: keys, name: label, relative: label, run })
+    // Asked again as the palette opens and closes, which is what open is here for.
+    const editor = frontEditor()
+    const inText = editor ? [
+      ...formattingCommands.map((entry) =>
+        item(entry.command, entry.label, inEditor(entry.run), entry.key ? shortcutKeys(entry, isMac) : undefined)),
+      item("fold-all", "Fold all sections", inEditor(foldAll)),
+      item("unfold-all", "Unfold all sections", inEditor(unfoldAll)),
+      item("insert-table", "Insert table", inEditor(insertTable)),
+      item("insert-callout", "Insert callout", inEditor(insertCallout)),
+      item("insert-code-block", "Insert code block", inEditor(insertCodeBlock)),
+      item("insert-math-block", "Insert math block", inEditor(insertMathBlock)),
+      item("insert-rule", "Insert horizontal rule", inEditor(insertRule)),
+      ...(insideTable(editor.state) ? tableCommands : []).map((entry) => item(entry.command, entry.label, inEditor(entry.run))),
+    ] : []
     return [
-      ...shortcuts.filter((entry) => entry.command !== "command-palette").map((entry) =>
-        listed(entry.command, entry.label, () => onRunCommand(entry.command), shortcutKeys(entry, isMac))),
-      ...editorFormattingCommands.map((entry) =>
-        listed(entry.command, entry.label, inEditor(entry.run), shortcutKeys(entry, isMac))),
-      listed("fold-all", "Fold all sections", inEditor(foldAll)),
-      listed("unfold-all", "Unfold all sections", inEditor(unfoldAll)),
-      listed("insert-table", "Insert table", inEditor(insertTable)),
-      listed("insert-callout", "Insert callout", inEditor(insertCallout)),
-      listed("insert-code-block", "Insert code block", inEditor(insertCodeBlock)),
-      listed("insert-math-block", "Insert math block", inEditor(insertMathBlock)),
-      listed("insert-rule", "Insert horizontal rule", inEditor(insertRule)),
+      ...shortcuts.filter((entry) => entry.command !== "command-palette" && listed(entry.command)).map((entry) =>
+        item(entry.command, entry.label, () => onRunCommand(entry.command), entry.key ? shortcutKeys(entry, isMac) : undefined)),
+      ...inText,
     ]
-  }, [onRunCommand])
+  }, [listed, onRunCommand, open])
 
   return (
     <PickerDialog
@@ -73,7 +78,8 @@ export function CommandPaletteDialog({ open, onOpenChange, onRunCommand }: Comma
       listLabel="Commands"
       emptyText="No command matches."
       items={items}
-      rank={(list, query) => rankDocuments(list, query)}
+      // All of them: the list is short, and a command cut from it is not found.
+      rank={(list, query) => rankDocuments(list, query, list.length)}
       onOpenChange={onOpenChange}
       // After the dialog has gone: a command refuses to run while one is up.
       onChoose={(item) => setTimeout(item.run)}

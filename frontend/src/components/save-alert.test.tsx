@@ -15,6 +15,24 @@ const saveIssue = (kind: DocumentSaveIssue["kind"], extra: Partial<DocumentSaveI
 
 afterEach(cleanup)
 
+describe("SaveAlert with both changes", () => {
+  const conflict = saveIssue("conflict", { diskContent: "disk", diskVersion: "v2", diskIdentity: "id" })
+
+  it("offers to keep both, opening the look at them first", () => {
+    const onPreviewBoth = vi.fn(), onResolve = vi.fn()
+    render(<SaveAlert {...noOpProps} issue={conflict} both="ready" onPreviewBoth={onPreviewBoth} onResolve={onResolve} />)
+    fireEvent.click(screen.getByRole("button", { name: "Keep both…" }))
+    expect(onPreviewBoth).toHaveBeenCalledOnce()
+    expect(onResolve).not.toHaveBeenCalled()
+  })
+
+  it("names the line where they meet instead", () => {
+    render(<SaveAlert {...noOpProps} issue={conflict} both={{ overlapLine: 12 }} />)
+    expect(screen.queryByRole("button", { name: "Keep both…" })).toBeNull()
+    expect(screen.getByRole("alert").textContent).toContain("Both changes touch line 12")
+  })
+})
+
 describe("SaveAlert recovery targets", () => {
   it("resolves only the conflict whose path is displayed", () => {
     const onResolve = vi.fn()

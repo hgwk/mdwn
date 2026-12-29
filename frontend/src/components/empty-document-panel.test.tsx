@@ -37,6 +37,12 @@ describe("the empty document panel", () => {
     expect(screen.getByRole("note").textContent).toMatch(/show the sidebar/i)
   })
 
+  it("does not send the reader to choose from a folder with nothing in it", () => {
+    render(<EmptyDocumentPanel sidebarOpen noDocuments />)
+
+    expect(screen.getByRole("note").textContent).toMatch(/no Markdown documents yet · .*N makes one/)
+  })
+
   it("points at the sidebar when it is on screen", () => {
     render(<EmptyDocumentPanel sidebarOpen />)
 

@@ -24,6 +24,11 @@ export function isOutsideActiveWorkspaceError(cause: unknown): boolean {
     && message.slice(quoted.end).trim().toLowerCase() === "is outside the active workspace")
 }
 
+/** The folder that is open is not there, or is another one by now. */
+export function isLostWorkspaceError(cause: unknown): boolean {
+  return /^workspace folder (is unavailable|was replaced)\b/i.test(rawErrorMessage(cause))
+}
+
 /** The listing the reader is looking at is older than the folder. MDWN has no
  *  watcher, so a row can name a document that has since gone: clicking it
  *  refuses with this, correctly, and leaves the row where it was. Telling that

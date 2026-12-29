@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -42,7 +41,12 @@ func (s *Service) ReadImage(relative string) ([]byte, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	file, err := os.Open(resolved)
+	directory, name, err := s.openPathDirectory(resolved)
+	if err != nil {
+		return nil, "", err
+	}
+	defer directory.Close()
+	file, err := directory.openFile(name, false)
 	if err != nil {
 		return nil, "", err
 	}
@@ -50,9 +54,6 @@ func (s *Service) ReadImage(relative string) ([]byte, string, error) {
 	info, err := file.Stat()
 	if err != nil {
 		return nil, "", err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, "", errNotAnImage
 	}
 	if info.Size() > maxImageBytes {
 		return nil, "", fmt.Errorf("image is larger than %s", megabytes(maxImageBytes))

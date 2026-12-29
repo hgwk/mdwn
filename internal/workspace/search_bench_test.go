@@ -37,7 +37,7 @@ func BenchmarkSearchScansEveryDocument(b *testing.B) {
 	b.Cleanup(func() { searchBudget = saved })
 	b.ResetTimer()
 	for range b.N {
-		result, err := service.Search("absent-everywhere")
+		result, err := service.Search("absent-everywhere", SearchOptions{})
 		if err != nil || !result.Complete {
 			b.Fatal(err, result.Complete)
 		}

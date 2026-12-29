@@ -83,4 +83,39 @@ describe("the quick open dialog", () => {
 
     expect(onOpen).not.toHaveBeenCalled()
   })
+
+  /** Twenty presses into the command palette the choice was below the list's
+      edge and Enter ran something the reader could not see. */
+  it("keeps the choice in view as the arrow keys move it, and leaves the list still under the mouse", () => {
+    const scrolled: string[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.id) }
+    try {
+      const { field } = show()
+      const options = screen.getAllByRole("option")
+      scrolled.length = 0
+
+      fireEvent.keyDown(field, { key: "ArrowDown" })
+      expect(scrolled).toEqual([options[1].id])
+
+      fireEvent.mouseMove(options[2], { movementY: 3 })
+      expect(field.getAttribute("aria-activedescendant")).toBe(options[2].id)
+      expect(scrolled).toEqual([options[1].id])
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
+  /** Scrolling the list under a resting pointer sends a move that went nowhere,
+      which would take the choice back from the keyboard. */
+  it("does not take the choice from a pointer that did not move", () => {
+    const { field } = show()
+    const options = screen.getAllByRole("option")
+    const still = new MouseEvent("mousemove", { bubbles: true })
+    Object.defineProperties(still, { movementX: { value: 0 }, movementY: { value: 0 } })
+
+    fireEvent(options[2], still)
+
+    expect(field.getAttribute("aria-activedescendant")).toBe(options[0].id)
+  })
 })

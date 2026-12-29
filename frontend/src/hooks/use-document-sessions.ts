@@ -1,16 +1,23 @@
 import { useCallback, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import { SaveDocument } from "../../wailsjs/go/main/App"
+import { useDiscardRollback } from "@/hooks/use-discard-rollback"
+import { useConflictOnDisk } from "@/hooks/use-conflict-on-disk"
 import { useDocumentRecovery } from "@/hooks/use-document-recovery"
-import { captureDiscardBaselines, remapDiscardBaselines, type DiscardBaseline, type PathRemap, type PersistedDocument } from "@/lib/document-discard-baseline"
+import { useFileHeldElsewhere } from "@/hooks/use-file-held-elsewhere"
+import { useGoneDocuments } from "@/hooks/use-gone-documents"
+import { type Taken, useOutsideBesideEdit } from "@/hooks/use-outside-beside-edit"
+import { useUnfinishedFiles } from "@/hooks/use-unfinished-files"
+import { useReaderLines } from "@/hooks/use-reader-lines"
+import { useSaveQueue } from "@/hooks/use-save-queue"
+import { type LocalWrites, noteLocalWrite, type PathRemap, type PersistedDocument } from "@/lib/document-discard-baseline"
 import type { DocumentSaveIssue } from "@/lib/document-save-issue"
 import { remapDismissedSaveIssues, remapDocumentSaveIssues, visibleDocumentSaveIssues } from "@/lib/document-save-issue-state"
 import { pathName, remapPath, remapPathMap } from "@/lib/remap-path"
 import type { DocumentSession } from "@/types"
-import { discardRefusedMessage } from "@/lib/guarded-save-message"
 export type { Conflict } from "@/hooks/use-document-recovery"
 export type { PersistedDocument } from "@/lib/document-discard-baseline"
-interface SaveSuspension { paths: Set<string>; pendingPaths: Set<string> }
-type PathSaveState = "Save failed" | "Saving…" | "Edited" | "Saved"
+type PathSaveState = "Not on disk" | "Save failed" | "Saving…" | "Edited" | "Saved"
 const ignoreIdentityChange = () => {}
 export function useDocumentSessions(onIdentityChange: (path: string, identity?: string) => void = ignoreIdentityChange) {
   const [documents, setDocumentState] = useState<DocumentSession[]>([])
@@ -18,20 +25,13 @@ export function useDocumentSessions(onIdentityChange: (path: string, identity?: 
   const [saveIssues, setSaveIssues] = useState<DocumentSaveIssue[]>([])
   const documentsRef = useRef<DocumentSession[]>([])
   const savingPaths = useRef(new Set<string>())
-  const suspensions = useRef(new Set<SaveSuspension>())
-  const pathEpochs = useRef(new Map<string, number>())
   const persisted = useRef(new Map<string, PersistedDocument>())
-  const localWrites = useRef(new Map<string, number>())
+  const localWrites = useRef(new Map<string, LocalWrites>())
   const issues = useRef(new Map<string, DocumentSaveIssue>())
   const dismissedIssues = useRef(new Set<string>())
-  const saves = useRef(new Map<string, Promise<boolean>>())
   const pathRemaps = useRef<PathRemap[]>([])
   const sessionIds = useRef(new Map<string, number>())
   const nextSessionId = useRef(0)
-  const isSuspended = useCallback((path: string) => {
-    for (const suspension of suspensions.current) if (suspension.paths.has(path)) return true
-    return false
-  }, [])
   const replaceDocuments = useCallback((change: (current: DocumentSession[]) => DocumentSession[]) => {
     const next = change(documentsRef.current)
     for (const document of next) {
@@ -42,6 +42,12 @@ export function useDocumentSessions(onIdentityChange: (path: string, identity?: 
     setDocumentState(next)
     return next
   }, [])
+  /** The same for text that did not come from the editor, which has it before
+      this returns. A key landing in between would send the text from before with
+      the new version on it, and its save would write over what had just come. */
+  const replaceText = useCallback((change: (current: DocumentSession[]) => DocumentSession[]) => {
+    flushSync(() => { replaceDocuments(change) })
+  }, [replaceDocuments])
   const refreshSaveState = useCallback(() => {
     const visibleIssues = visibleDocumentSaveIssues(issues.current, dismissedIssues.current)
     if (visibleIssues.length) setSaveState("Save failed")
@@ -50,49 +56,28 @@ export function useDocumentSessions(onIdentityChange: (path: string, identity?: 
     else setSaveState("Saved")
     setSaveIssues(visibleIssues)
   }, [])
-  const invalidatePaths = useCallback((paths: Iterable<string>) => {
-    for (const path of paths) pathEpochs.current.set(path, (pathEpochs.current.get(path) ?? 0) + 1)
-  }, [])
-  const enqueueSave = useCallback((path: string, task: (isCurrent: () => boolean) => Promise<boolean>) => {
-    const previous = saves.current.get(path)
-    const epoch = pathEpochs.current.get(path) ?? 0
-    savingPaths.current.add(path)
-    refreshSaveState()
-    let request!: Promise<boolean>
-    request = (async () => {
-      if (previous) await previous
-      const isCurrent = () => (pathEpochs.current.get(path) ?? 0) === epoch
-      if (isSuspended(path) || !isCurrent()) return false
-      return task(isCurrent)
-    })().finally(() => {
-      if (saves.current.get(path) === request) {
-        saves.current.delete(path)
-        savingPaths.current.delete(path)
-      }
-      refreshSaveState()
-    })
-    saves.current.set(path, request)
-    return request
-  }, [isSuspended, refreshSaveState])
-  const suspendAndWaitForSaves = useCallback(async (paths: string[]) => {
-    const suspension = { paths: new Set(paths), pendingPaths: new Set(paths) }
-    suspensions.current.add(suspension)
-    while (true) {
-      const pending = [...suspension.pendingPaths]
-        .map((path) => saves.current.get(path))
-        .filter(Boolean) as Promise<boolean>[]
-      if (!pending.length) break
-      await Promise.allSettled(pending)
-    }
-    invalidatePaths(suspension.pendingPaths)
-    return () => { suspensions.current.delete(suspension) }
-  }, [invalidatePaths])
+  const {
+    saves, suspensions, isSuspended, invalidatePaths, enqueueSave, suspendAndWaitForSaves,
+  } = useSaveQueue(savingPaths, refreshSaveState)
+  /** Stable, because callers hold it: the comparison keys its pair on this and
+      watches it in an effect, and a new function every render would run that
+      effect on every keystroke. The ids live in a ref, so there is nothing to
+      depend on. */
+  const sessionIdForPath = useCallback((path: string) => sessionIds.current.get(path), [])
+  const { noteReaderSave, reachesReader, noteOutside, forgetReaderLines } = useReaderLines(persisted, sessionIdForPath)
+  const { wholeOf, versionHeld, fromDisk, forgetSettled } = useUnfinishedFiles(sessionIdForPath, { reachesReader, noteOutside })
   const recovery = useDocumentRecovery({
     documentsRef, persisted, localWrites, issues, dismissedIssues,
-    replaceDocuments, enqueueSave, suspendAndWaitForSaves, refreshSaveState,
-    sessionIdForPath: (path) => sessionIds.current.get(path), onIdentityChange,
+    replaceDocuments, replaceText, enqueueSave, suspendAndWaitForSaves, refreshSaveState,
+    sessionIdForPath, onIdentityChange, noteReaderSave, forgetReaderLines,
   })
+  useConflictOnDisk({ issues, busyIssuePaths: recovery.busyIssuePaths, publishConflict: recovery.publishConflict })
+  const { takeBesideEdit, forgetTakes, askNextTime } = useOutsideBesideEdit({
+    documentsRef, persisted, issues, replaceDocuments, replaceText, onIdentityChange, noteReaderSave, reachesReader, noteOutside, wholeOf, versionHeld,
+  })
+  const { waitsForProgram, heldBack, isHeldBack, saveLanded, useSavingOnceReleased } = useFileHeldElsewhere({ documents, documentsRef, issues, forgetTakes })
   const setDocuments = useCallback((next: DocumentSession[]) => {
+    for (const { path } of documentsRef.current) forgetReaderLines(path)
     invalidatePaths(documentsRef.current.map((document) => document.path))
     pathRemaps.current = []
     persisted.current.clear()
@@ -111,13 +96,14 @@ export function useDocumentSessions(onIdentityChange: (path: string, identity?: 
     setDocumentState(next)
     recovery.resetRecoveryState()
     refreshSaveState()
-  }, [invalidatePaths, recovery.resetRecoveryState, refreshSaveState])
+  }, [forgetReaderLines, invalidatePaths, recovery.resetRecoveryState, refreshSaveState])
   const removeDocuments = useCallback((matches: (document: DocumentSession) => boolean) => {
     const removed = documentsRef.current.filter(matches)
     if (!removed.length) return documentsRef.current
     invalidatePaths(removed.map((document) => document.path))
     const next = documentsRef.current.filter((document) => !matches(document))
     for (const document of removed) {
+      forgetReaderLines(document.path)
       persisted.current.delete(document.path)
       localWrites.current.delete(document.path)
       issues.current.delete(document.path)
@@ -135,13 +121,12 @@ export function useDocumentSessions(onIdentityChange: (path: string, identity?: 
     recovery.retainRecoveryPaths(new Set(next.map((document) => document.path)))
     refreshSaveState()
     return next
-  }, [invalidatePaths, recovery.retainRecoveryPaths, refreshSaveState])
-  /** Stable, because callers hold it: the comparison keys its pair on this and
-      watches it in an effect, and a new function every render would run that
-      effect on every keystroke. The ids live in a ref, so there is nothing to
-      depend on. */
-  const sessionIdForPath = useCallback((path: string) => sessionIds.current.get(path), [])
-  const updateDocument = useCallback((path: string, content: string) => {
+  }, [forgetReaderLines, invalidatePaths, recovery.retainRecoveryPaths, refreshSaveState])
+  const updateDocument = useCallback((drawnAt: string, content: string) => {
+    // The editor names the path it was last drawn with. A file that has moved
+    // since, before the window was drawn again, takes the key along.
+    const path = documentsRef.current.some((document) => document.path === drawnAt) ? drawnAt
+      : pathRemaps.current.reduce((at, { oldPath, newPath, isDir }) => remapPath(at, oldPath, newPath, isDir), drawnAt)
     let changed = false
     replaceDocuments((current) => {
       const next = current.map((document) => {
@@ -166,28 +151,36 @@ export function useDocumentSessions(onIdentityChange: (path: string, identity?: 
       try {
         const saved = await SaveDocument(path, pending.content, pending.version, pending.identity ?? "")
         if (!isCurrent()) return false
+        noteReaderSave(path)
         persisted.current.set(path, { path, content: pending.content, version: saved.version, identity: saved.identity })
-        localWrites.current.set(path, (localWrites.current.get(path) ?? 0) + 1)
+        noteLocalWrite(localWrites.current, path, saved.version)
         replaceDocuments((current) => current.map((document) => document.path === path
           ? { ...document, version: saved.version, identity: saved.identity,
               dirty: document.content !== pending.content, readOnly: false }
           : document))
         issues.current.delete(path)
         dismissedIssues.current.delete(path)
+        saveLanded(path)
         return true
       } catch (cause) {
-        if (!isCurrent()) return false
-        await recovery.recordSaveFailure(path, cause, isCurrent)
+        if (!isCurrent() || waitsForProgram(path, cause)) return false
+        const { outcome, disk } = await takeBesideEdit(pending, cause, isCurrent).catch((): Taken => ({ outcome: "ask" }))
+        if (outcome !== "ask" || !isCurrent()) return outcome === "taken" || outcome === "saved"
+        await recovery.recordSaveFailure(path, cause, isCurrent, disk)
         return false
       }
     })
-  }, [enqueueSave, isSuspended, recovery.recordSaveFailure, replaceDocuments])
+  }, [enqueueSave, isSuspended, noteReaderSave, recovery.recordSaveFailure, replaceDocuments, saveLanded, takeBesideEdit, waitsForProgram])
+  useSavingOnceReleased(saveOnce)
   const saveDocument = useCallback(async (path: string) => {
-    while (documentsRef.current.some((document) => document.path === path && document.dirty)) {
-      if (!(await saveOnce(path))) return false
+    while (documentsRef.current.find((document) => document.path === path)?.dirty) {
+      if (await saveOnce(path)) continue
+      const cause = heldBack(path)
+      if (cause) await recovery.recordSaveFailure(path, cause, () => true)
+      return false
     }
     return true
-  }, [saveOnce])
+  }, [heldBack, recovery.recordSaveFailure, saveOnce])
   const saveDocuments = useCallback(async (paths: string[]) =>
     (await Promise.all([...new Set(paths)].map(saveDocument))).every(Boolean), [saveDocument])
   const saveMatching = useCallback((matches: (document: DocumentSession) => boolean) =>
@@ -232,78 +225,40 @@ export function useDocumentSessions(onIdentityChange: (path: string, identity?: 
     recovery.remapRecoveryPaths(oldPath, newPath, isDir)
     refreshSaveState()
   }, [invalidatePaths, recovery.remapRecoveryPaths, refreshSaveState, replaceDocuments])
-  const capturePersisted = useCallback((paths: string[]) => captureDiscardBaselines(
-    paths, persisted.current, localWrites.current, sessionIds.current, pathRemaps.current.length,
-  ), [])
-  const suspendAndRollbackSaves = useCallback(async (baseline: (DiscardBaseline | undefined)[]) => {
-    const currentBaseline = remapDiscardBaselines(baseline, pathRemaps.current)
-    const paths = currentBaseline.flatMap((document) => document ? [document.path] : [])
-    // These three refusals are the reader's sentences, not notes to whoever
-    // maintains this: both surfaces that show a discard failure render
-    // displayErrorMessage(cause). See lib/guarded-save-message.
-    if (paths.length !== baseline.length) throw new Error(discardRefusedMessage("no-baseline"))
-    const sessionsMatch = () => (currentBaseline as DiscardBaseline[]).every(
-      (document) => sessionIds.current.get(document.path) === document.sessionId,
-    )
-    const replaced = () => new Error(discardRefusedMessage("replaced", pathName(paths[0] ?? "")))
-    if (!sessionsMatch()) throw replaced()
-    const resume = await suspendAndWaitForSaves(paths)
-    // Checked again after the await: the session can be replaced while the saves
-    // are settling.
-    if (!sessionsMatch()) {
-      resume()
-      throw replaced()
-    }
-    let rollbackPath = paths[0] ?? "discard"
-    try {
-      for (const original of currentBaseline as DiscardBaseline[]) {
-        rollbackPath = original.path
-        const current = persisted.current.get(original.path)
-        if (!current || (localWrites.current.get(original.path) ?? 0) === original.localWrites) continue
-        if (current.content === original.content) continue
-        const restored = await SaveDocument(original.path, original.content, current.version, current.identity ?? "")
-        persisted.current.set(original.path, { ...original, version: restored.version, identity: restored.identity })
-        localWrites.current.set(original.path, (localWrites.current.get(original.path) ?? 0) + 1)
-        replaceDocuments((documents) => documents.map((document) => document.path === original.path
-          ? { ...document, version: restored.version, identity: restored.identity,
-              dirty: document.content !== original.content }
-          : document))
-      }
-      invalidatePaths(paths)
-      return resume
-    } catch (cause) {
-      await recovery.recordSaveFailure(
-        rollbackPath,
-        cause,
-        () => documentsRef.current.some((document) => document.path === rollbackPath),
-      )
-      resume()
-      throw cause
-    }
-  }, [invalidatePaths, recovery.recordSaveFailure, replaceDocuments, suspendAndWaitForSaves])
+  const gone = useGoneDocuments({
+    documentsRef, issues, dismissedIssues, replaceDocuments, suspendAndWaitForSaves, remapSessionPaths, refreshSaveState,
+    onReturn: askNextTime,
+  })
+  const { capturePersisted, suspendAndRollbackSaves } = useDiscardRollback({
+    documentsRef, persisted, localWrites, sessionIds, pathRemaps, replaceDocuments,
+    invalidatePaths, suspendAndWaitForSaves, recordSaveFailure: recovery.recordSaveFailure,
+  })
   const saveStateForPath = useCallback((path: string): PathSaveState => {
+    if (gone.isGone(path)) return "Not on disk"
     if (issues.current.has(path) && !dismissedIssues.current.has(path)) return "Save failed"
     if (savingPaths.current.has(path)) return "Saving…"
     if (documentsRef.current.some((document) => document.path === path && document.dirty)) return "Edited"
     return "Saved"
-  }, [])
+  }, [gone.isGone])
   const dismissSaveIssue = useCallback((path: string) => {
     if (issues.current.has(path)) dismissedIssues.current.add(path)
     refreshSaveState()
   }, [refreshSaveState])
   const saveFailures = Object.fromEntries(saveIssues.map((issue) => [issue.path, issue.message]))
   const hasSaveIssue = useCallback((path: string) => issues.current.has(path), [])
+  const saveProblemForPath = useCallback((path: string) => issues.current.get(path)?.kind, [])
 
   return {
-    documents, documentsRef, setDocuments, removeDocuments, replaceDocuments, updateDocument,
+    documents, documentsRef, setDocuments, removeDocuments, replaceDocuments, replaceText, updateDocument,
     /** Which open document this is, as opposed to which path it currently has.
         The editor is keyed on it, so it must survive a rename - remapSessionPaths
         moves it - and must never be handed to a different document. */
     sessionIdForPath,
     saveDocument, saveDocuments, saveMatching, settleMatching, saveOnce, suspendAndWaitForSaves,
     remapSessionPaths, capturePersisted, suspendAndRollbackSaves, saveState, saveStateForPath,
-    saveFailures, saveIssues, dismissSaveIssue, hasSaveIssue,
+    saveFailures, saveIssues, dismissSaveIssue, hasSaveIssue, isHeldBack, saveProblemForPath, fromDisk, forgetSettled, ...gone,
     conflict: recovery.conflict, missingPath: recovery.missingPath, resolveConflict: recovery.resolveConflict,
+    keepBoth: recovery.keepBoth, editBase: recovery.editBase, rememberEditBase: recovery.rememberEditBase,
     restoreDocument: recovery.restoreDocument,
     retryDocument: recovery.retryDocument, busyIssuePaths: recovery.busyIssuePaths,
   }

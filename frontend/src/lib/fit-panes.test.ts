@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { documentFloor, fitPanes, fittedPaneMaximums } from "@/lib/fit-panes"
 import { sidebarWidthRange } from "@/hooks/use-sidebar-width"
-import { settingsWidthRange } from "@/components/settings-panel"
+import { settingsWidthRange } from "@/hooks/use-settings-width"
 
 /** Both panes remember their width, and neither knew anything about the window
     or about the other one. Measured in the running app at 760x520 - the smallest

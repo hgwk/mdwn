@@ -32,15 +32,21 @@ func waitOut(changes chan struct{}) {
 
 // A save as the app makes one: the new text written to a hidden candidate
 // beside the document, then put in the document's place.
-func saveAsTheAppDoes(t *testing.T, document, text string) {
+func saveAsTheAppDoes(t *testing.T, watcher *Watcher, document, text string) {
 	t.Helper()
+	written := watcher.ExpectWrite(document)
 	candidate := filepath.Join(filepath.Dir(document), saveCandidatePrefix+"0123abcd")
 	if err := os.WriteFile(candidate, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(candidate)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(candidate, document); err != nil {
 		t.Fatal(err)
 	}
+	written(info.ModTime(), info.Size())
 }
 
 func TestTheAppsOwnSaveIsNotTold(t *testing.T) {
@@ -52,8 +58,7 @@ func TestTheAppsOwnSaveIsNotTold(t *testing.T) {
 	expectChange(t, changes, "a document made by another program")
 	waitOut(changes)
 
-	watcher.ExpectWrite(document)
-	saveAsTheAppDoes(t, document, "new")
+	saveAsTheAppDoes(t, watcher, document, "new")
 
 	expectNoChange(t, changes, "the app's own save")
 }
@@ -62,8 +67,7 @@ func TestAnotherProgramsWriteBesideTheAppsSaveIsTold(t *testing.T) {
 	root, changes, watcher := watched(t)
 	document := filepath.Join(root, "a.md")
 
-	watcher.ExpectWrite(document)
-	saveAsTheAppDoes(t, document, "ours")
+	saveAsTheAppDoes(t, watcher, document, "ours")
 	if err := os.WriteFile(filepath.Join(root, "b.md"), []byte("theirs"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -71,20 +75,34 @@ func TestAnotherProgramsWriteBesideTheAppsSaveIsTold(t *testing.T) {
 	expectChange(t, changes, "a write to another document")
 }
 
-func TestAWriteAfterTheAppsWindowIsTold(t *testing.T) {
-	saved := ownWindow
-	ownWindow = 100 * time.Millisecond
-	t.Cleanup(func() { ownWindow = saved })
+// An agent answers a document the reader has just typed in. It was taken for the
+// app's own save, and showed half a minute later.
+func TestAWriteRightAfterTheAppsSaveIsTold(t *testing.T) {
+	root, changes, watcher := watched(t)
+	document := filepath.Join(root, "a.md")
+	for _, pause := range []time.Duration{0, 20 * time.Millisecond, 300 * time.Millisecond} {
+		saveAsTheAppDoes(t, watcher, document, "ours")
+		time.Sleep(pause)
+		if err := os.WriteFile(document, []byte("theirs"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		expectChange(t, changes, "a write "+pause.String()+" after the app's own")
+		waitOut(changes)
+	}
+}
+
+func TestAWriteDuringASaveThatWasStoppedIsTold(t *testing.T) {
 	root, changes, watcher := watched(t)
 	document := filepath.Join(root, "a.md")
 
-	watcher.ExpectWrite(document)
-	time.Sleep(300 * time.Millisecond)
+	written := watcher.ExpectWrite(document)
 	if err := os.WriteFile(document, []byte("theirs"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	time.Sleep(quiet)
+	written(time.Time{}, 0)
 
-	expectChange(t, changes, "a write to the document long after the app's")
+	expectChange(t, changes, "what another program wrote while the save went on")
 }
 
 func TestExpectingAPathOutsideTheRootChangesNothing(t *testing.T) {

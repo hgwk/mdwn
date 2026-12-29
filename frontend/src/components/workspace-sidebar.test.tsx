@@ -1,64 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { WorkspaceSidebar } from "@/components/workspace-sidebar"
+import { show, snapshot, tree } from "@/components/workspace-sidebar.test-support"
 import { sidebarWidthRange } from "@/hooks/use-sidebar-width"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
-
-const tree: WorkspaceEntry[] = [
-  { name: "readme.md", path: "/w/readme.md", isDir: false, label: 0, identity: "readme-id" } as WorkspaceEntry,
-  {
-    name: "notes",
-    path: "/w/notes",
-    isDir: true,
-    label: 0,
-    identity: "notes-id",
-    children: [{ name: "daily.md", path: "/w/notes/daily.md", isDir: false, label: 0, identity: "daily-id" } as WorkspaceEntry],
-  } as WorkspaceEntry,
-]
-
-const snapshot = { name: "ws", path: "/w", tree, identity: "workspace-id" } as WorkspaceSnapshot
-
-/** The sidebar's footer sits inside the sidebar's own <aside>, and a <footer>
-    with a sectioning ancestor has no contentinfo role in a browser - only
-    testing-library resolves it as one, so getByRole("contentinfo") passed here
-    for a reason the app does not share. Read in the running app: the element is
-    there and the role is not. These tests read the element. */
-function summary(container: HTMLElement) {
-  return container.querySelector("footer")?.textContent ?? ""
-}
-
-function show(handlers: Partial<Parameters<typeof WorkspaceSidebar>[0]> = {}) {
-  const props = {
-    snapshot,
-    activePath: null,
-    themeMode: "system" as const,
-    favoritePaths: new Set<string>(),
-    width: 256,
-    onOpenDocument: async () => {},
-    onCycleTheme: () => {},
-    onToggleFavorite: () => {},
-    onRename: () => {},
-    onRenameTo: async () => {},
-    onTrash: () => {},
-    onMoveRequest: () => {},
-    onMove: async () => {},
-    onSetLabel: () => {},
-    onSetIcon: async () => {},
-    onResetIcon: () => {},
-    onNewDocument: () => {},
-    onNewFolder: () => {},
-    onOpenWorkspace: () => {},
-    trashSupported: true,
-    trashDisplayName: "Trash",
-    onResizeStart: () => {},
-    onResizeBy: () => {},
-    widthMaximum: 420,
-    ...handlers,
-  }
-  return render(<WorkspaceSidebar {...props} />)
-}
 
 /** Every control now sits beside the thing it acts on. Creating belongs to the
     tree, so it lives on the tree's own heading rather than in the window bar,
@@ -111,17 +57,6 @@ describe("the workspace sidebar", () => {
     expect(onNewFolder).toHaveBeenCalledTimes(1)
   })
 
-  it("names the workspace beside the count and opens another from there", () => {
-    const onOpenWorkspace = vi.fn()
-    const view = show({ onOpenWorkspace })
-
-    expect(summary(view.container)).toContain("ws")
-    expect(summary(view.container)).toContain("2 documents")
-
-    fireEvent.click(screen.getByRole("button", { name: "Open a different folder" }))
-    expect(onOpenWorkspace).toHaveBeenCalledTimes(1)
-  })
-
   it("passes source and workspace identities when dropping on the root", () => {
     const onMove = vi.fn(async () => {})
     show({ onMove })
@@ -153,84 +88,6 @@ describe("the workspace sidebar", () => {
     show({ snapshot: { ...snapshot, tree: [] } as unknown as WorkspaceSnapshot })
 
     expect(screen.getByText(/no \.md or \.markdown documents here/i)).toBeTruthy()
-  })
-
-  /** The scan passes symbolic links over on purpose and now says how many, so the
-      footer that already counts documents accounts for them in the same breath.
-      A sentence that mentioned links unconditionally told that to everyone,
-      including the readers who have none. */
-  it.each([
-    [2, "2 symbolic links skipped"],
-    [1, "1 symbolic link skipped"],
-  ])("accounts for %i links the scan passed over", (skippedLinks, expected) => {
-    const view = show({ snapshot: { ...snapshot, skippedLinks } as unknown as WorkspaceSnapshot })
-
-    expect(summary(view.container)).toContain(expected)
-  })
-
-  it("says nothing about links when the scan passed none over", () => {
-    const view = show()
-
-    expect(summary(view.container)).not.toMatch(/skipped/i)
-  })
-
-  /** A folder the account cannot read is deliberately not allowed to fail the
-      whole scan, and the row it leaves behind expands to nothing - measured in
-      the running app at mode 000 with a document inside it, indistinguishable
-      from an empty folder. Counted apart from the links: one is on purpose and
-      the other is not, and calling an unreadable folder a skipped link would say
-      the wrong one. */
-  it.each([
-    [2, "2 folders could not be read"],
-    [1, "1 folder could not be read"],
-  ])("accounts for %i folders the scan could not read", (unreadableFolders, expected) => {
-    const view = show({ snapshot: { ...snapshot, unreadableFolders } as unknown as WorkspaceSnapshot })
-
-    expect(summary(view.container)).toContain(expected)
-  })
-
-  /** A named pipe called pipe.md is a Markdown document by its name and nothing
-      like one underneath, so the scan passes it over - it has to, because opening
-      one waits for a writer and a workspace holding one never finished opening.
-      A reader who can see it in Finder is owed the same account as for a link,
-      and it is not a link, so it is counted and said separately. */
-  it.each([
-    [2, "2 entries are not files or folders"],
-    [1, "1 entry is not a file or folder"],
-  ])("accounts for %i entries that are neither", (skippedEntries, expected) => {
-    const view = show({ snapshot: { ...snapshot, skippedEntries } as unknown as WorkspaceSnapshot })
-
-    expect(summary(view.container)).toContain(expected)
-  })
-
-  it("says nothing about them when every entry was a file or a folder", () => {
-    const view = show()
-
-    expect(summary(view.container)).not.toMatch(/not (a )?files? or/i)
-  })
-
-  it("keeps the three accounts apart when all of them happened", () => {
-    const view = show({ snapshot: {
-      ...snapshot, skippedLinks: 1, unreadableFolders: 1, skippedEntries: 1,
-    } as unknown as WorkspaceSnapshot })
-
-    const text = summary(view.container)
-    expect(text).toContain("1 symbolic link skipped")
-    expect(text).toContain("1 folder could not be read")
-    expect(text).toContain("1 entry is not a file or folder")
-  })
-
-  it("says nothing about unreadable folders when it could read them all", () => {
-    const view = show()
-
-    expect(summary(view.container)).not.toMatch(/could not be read/i)
-  })
-
-  it("reports links and unreadable folders separately when both happened", () => {
-    const view = show({ snapshot: { ...snapshot, skippedLinks: 1, unreadableFolders: 1 } as unknown as WorkspaceSnapshot })
-
-    expect(summary(view.container)).toContain("1 symbolic link skipped")
-    expect(summary(view.container)).toContain("1 folder could not be read")
   })
 
   // The empty tree is still where a drop lands, so the message goes beside it
@@ -288,20 +145,27 @@ describe("the workspace sidebar", () => {
     expect(screen.getByRole("complementary", { name: "Workspace" })).toBeTruthy()
   })
 
-  /** Measured in the running app with the sidebar dragged to its narrowest, 196px:
-      the counts refused to shrink or wrap, so they ran to 212px - sixteen past the
-      sidebar's edge and straight across the theme toggle sitting at 159 to 187 -
-      and were cut off with no ellipsis to say so, while the folder name beside
-      them was squeezed to nothing. Neither may leave the footer. */
-  it("keeps the counts inside the footer when the sidebar is at its narrowest", () => {
-    show()
+  /** Cmd+\\ with the focus on a row takes the row out of the page. Measured in the
+      running app: the focus was on the body, hidden and shown again alike. */
+  it("hands the focus to the document when it is hidden from under the reader", () => {
+    const panel = document.createElement("section")
+    panel.id = "document-editor-panel"
+    panel.innerHTML = '<div contenteditable="true" tabindex="0"></div>'
+    document.body.append(panel)
+    try {
+      const { unmount } = show()
+      screen.getByRole("treeitem", { name: "readme" }).focus()
+      unmount()
+      expect(document.activeElement).toBe(panel.firstElementChild)
 
-    const counts = screen.getByText(/documents/, { selector: "span" })
-    expect(counts.className).toContain("truncate")
-    expect(counts.className).toContain("min-w-0")
-    expect(counts.className).not.toContain("shrink-0")
-    expect(counts.className).not.toContain("whitespace-nowrap")
-    // Faster than the folder name beside it, so the name is what survives.
-    expect(counts.className).toContain("shrink-[4]")
+      const outside = document.createElement("button")
+      panel.append(outside)
+      const again = show()
+      outside.focus()
+      again.unmount()
+      expect(document.activeElement).toBe(outside)
+    } finally {
+      panel.remove()
+    }
   })
 })

@@ -102,6 +102,9 @@ func (s *folderScan) folder(relative string, directory *saveDirectory) ([]Entry,
 	var subfolders []childScan
 	for _, item := range items {
 		if strings.HasPrefix(item.Name(), ".") {
+			if item.Type().IsRegular() {
+				clearLeftSave(directory, item.Name())
+			}
 			continue
 		}
 		if unsupportedScanType(item.Type()) {
@@ -148,6 +151,7 @@ func (s *folderScan) folder(relative string, directory *saveDirectory) ([]Entry,
 			entry := Entry{Name: item.Name(), Path: path, Relative: entryRelative, IsDir: true}
 			if identityKnown {
 				entry.Identity = inspected.identity
+				entry.Created = inspected.created
 			}
 			subfolders = append(subfolders, childScan{
 				at: len(entries), name: item.Name(), relative: entryRelative,
@@ -159,6 +163,9 @@ func (s *folderScan) folder(relative string, directory *saveDirectory) ([]Entry,
 			entry := Entry{Name: item.Name(), Path: path, Relative: entryRelative}
 			if identityKnown {
 				entry.Identity = inspected.identity
+				entry.Created = inspected.created
+				entry.stamp = inspected.stamp
+				entry.Modified = inspected.stamp.modified / 1e6
 			}
 			if looked {
 				// Identity and label came from one look at this entry.

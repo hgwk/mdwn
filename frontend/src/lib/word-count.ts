@@ -33,3 +33,21 @@ export function countText(text: string): TextCount {
   }
   return { words, characters }
 }
+
+/** The same count, stopping after every piece of about this many characters, so
+    a long document can be counted between the reader's keys. */
+export function* countInPieces(text: string, size: number): Generator<void, TextCount> {
+  const total = { words: 0, characters: 0 }
+  const space = /\s/g
+  for (let from = 0; from < text.length;) {
+    // Between words, which a cut elsewhere would count twice.
+    space.lastIndex = from + size
+    const to = space.exec(text)?.index ?? text.length
+    const { words, characters } = countText(text.slice(from, to))
+    total.words += words
+    total.characters += characters
+    from = to
+    yield
+  }
+  return total
+}

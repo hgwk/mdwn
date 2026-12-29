@@ -35,6 +35,9 @@ export function focusEditorAfterOpeningFromRow() {
   openingFromRow = true
 }
 
+/** The same, left for the editor that is still to come. */
+export const readerIsAskingToBeInTheDocument = () => openingFromRow
+
 export function readerAskedToBeInTheDocument() {
   const asked = openingFromRow
   openingFromRow = false

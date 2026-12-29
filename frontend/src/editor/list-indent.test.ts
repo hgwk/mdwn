@@ -6,6 +6,7 @@ import { EditorView } from "@codemirror/view"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { indentListItem, outdentListItem } from "@/editor/list-indent"
+import { pressing } from "@/editor/key-press.test-support"
 import { markdownWriting } from "@/editor/markdown-writing"
 
 function editor(doc: string, at: number) {
@@ -62,5 +63,23 @@ describe("Tab on a list item", () => {
 
     expect(outdentListItem(view)).toBe(true)
     expect(view.state.doc.toString()).toBe(doc)
+  })
+
+  /** The quote's own marks came first on the line, so Tab put two spaces at
+      the caret and the item stayed where it was. */
+  it("moves an item inside a quote, behind the quote's marks", () => {
+    expect(pressing("> - one\n> - two|\n>   - child\n>\n>     text", "Tab")).toBe("> - one\n>   - two|\n>     - child\n>\n>       text")
+    expect(pressing("> - one\n>   - two|", "Shift-Tab")).toBe("> - one\n> - two|")
+    expect(pressing("> 1. one\n> 2. two|\n> 3. three", "Tab")).toBe("> 1. one\n>    1. two|\n> 2. three")
+    expect(pressing("> > - one\n> > - two|", "Tab")).toBe("> > - one\n> >   - two|")
+  })
+
+  it("does so when the quote opens in a list or has no space after its marks", () => {
+    expect(pressing("- > - one\n  > - two|", "Tab")).toBe("- > - one\n  >   - two|")
+    expect(pressing(">- one\n>- two|", "Tab")).toBe(">- one\n>   - two|")
+  })
+
+  it("moves an item with a quote inside it, marks and all", () => {
+    expect(pressing("- one\n- two|\n  > said", "Tab")).toBe("- one\n  - two|\n    > said")
   })
 })

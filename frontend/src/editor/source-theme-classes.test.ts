@@ -4,7 +4,7 @@ import { expect, it } from "vitest"
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8")
 // The checkbox a task is drawn as is a widget of its own, beside the decorations.
-const decorations = read("./live-preview.ts") + read("./task-checkbox.ts") + read("./live-preview-blocks.ts") + read("./live-preview-tables.ts") + read("./heading-fold.ts") + read("./footnotes.ts") + read("./inline-html.ts") + read("./tags.ts") + read("./math.ts") + read("./mermaid-blocks.ts") + read("./front-matter.ts")
+const decorations = read("./live-preview.ts") + read("./task-checkbox.ts") + read("./live-preview-blocks.ts") + read("./live-preview-tables.ts") + read("./heading-fold.ts") + read("./footnotes.ts") + read("./inline-html.ts") + read("./html-comments.ts") + read("./tags.ts") + read("./math.ts") + read("./mermaid-blocks.ts") + read("./front-matter.ts") + read("./html-blocks.ts") + read("./list-indentation.ts") + read("./korean-lines.ts") + read("./code-lines.ts")
 const theme = read("./source-theme.ts")
 
 /**

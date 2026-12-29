@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import { foldEffect } from "@codemirror/language"
 import { EditorView } from "@codemirror/view"
 import { cleanup, render } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
-import { forgetEditorPositions } from "@/lib/editor-position"
+import { editorPositionOf, forgetEditorPositions, rememberEditorPosition } from "@/lib/editor-position"
 
 const text = Array.from({ length: 60 }, (_, index) => `Line ${index + 1} of the document.`).join("\n")
 
@@ -59,6 +60,15 @@ describe("returning to a document that was left open", () => {
     expect(again.view.state.selection.main.head).toBe(0)
   })
 
+  it("takes the place again when what is folded changes, which scrolls nothing", () => {
+    const { view } = show(1)
+    const taken = vi.spyOn(view, "scrollSnapshot")
+
+    view.dispatch({ effects: foldEffect.of({ from: 30, to: 90 }) })
+
+    expect(taken).toHaveBeenCalled()
+  })
+
   it("opens a document it has not seen at the top", () => {
     const first = show(1)
     first.view.dispatch({ selection: { anchor: 120, head: 160 } })
@@ -81,5 +91,32 @@ describe("returning to a document that was left open", () => {
 
     expect(again.view.state.doc.toString()).toBe("tiny")
     expect(again.view.state.selection.main.head).toBe(4)
+  })
+
+  /** The app can end without this editor ever being taken down - quit, or
+      killed - so the place is recorded while it is open, not only on leaving. */
+  it("records the place shortly after the caret moves, with the document still open", () => {
+    vi.useFakeTimers()
+    try {
+      const { view } = show(1)
+      view.dispatch({ selection: { anchor: 120, head: 160 } })
+      vi.advanceTimersByTime(1000)
+      expect(editorPositionOf(1)).toMatchObject({ anchor: 120, head: 160 })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  /** Aligning the first line with the top of the pane scrolls the space above
+      it away, 89 pixels in the app, on a document that was never scrolled. */
+  it("does not scroll a document that was left at its top", () => {
+    const scroll = vi.spyOn(EditorView, "scrollIntoView")
+    try {
+      rememberEditorPosition(1, { anchor: 4, head: 4, topOffset: 0, scroll: null, documentLength: 0 })
+      expect(show(1).view.state.selection.main.head).toBe(4)
+      expect(scroll).not.toHaveBeenCalled()
+    } finally {
+      scroll.mockRestore()
+    }
   })
 })

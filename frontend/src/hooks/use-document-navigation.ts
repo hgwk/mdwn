@@ -35,5 +35,6 @@ export function useDocumentNavigation(workspace: NavigationSource) {
     onPreviousTab: () => showTab(-1),
     onBack: trail.back,
     onForward: trail.forward,
+    nothingFor: [...(trail.canGoBack ? [] : ["go-back"]), ...(trail.canGoForward ? [] : ["go-forward"])],
   }
 }

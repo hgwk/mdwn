@@ -1,0 +1,13 @@
+/* Increase Contrast, in the system's accessibility settings. What is quiet in
+   the palettes of theme.css - secondary text, and the lines around things - is what is
+   lost first, so those move and the surfaces stay. It outranks Softer. */
+@media (prefers-contrast: more) {
+  :root:not(.dark), :root:not(.dark).comfort-soft {
+    --foreground: oklch(0.16 0.017 258); --muted-foreground: oklch(0.36 0.014 256);
+    --border: oklch(0.55 0.01 256); --input: oklch(0.55 0.01 256); --sidebar-border: oklch(0.55 0.01 256); --ring: oklch(0.2 0.014 258);
+  }
+  .dark, .dark.comfort-soft {
+    --foreground: oklch(0.97 0.004 250); --muted-foreground: oklch(0.83 0.01 254);
+    --border: oklch(0.62 0.01 256); --input: oklch(0.62 0.01 256); --sidebar-border: oklch(0.62 0.01 256); --ring: oklch(0.95 0.008 250);
+  }
+}

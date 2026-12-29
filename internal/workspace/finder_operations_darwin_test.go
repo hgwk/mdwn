@@ -122,4 +122,3 @@ func TestResetFinderIconRefusesSamePathReplacementIdentity(t *testing.T) {
 		t.Fatal("the replacement folder lost its own icon to a reset meant for another")
 	}
 }
-

@@ -110,16 +110,19 @@ func TestOpenCanonicalizesASymlinkedWorkspace(t *testing.T) {
 	}
 }
 
-func TestCreateAcceptsOnlyOneVisibleFilename(t *testing.T) {
+func TestCreateAcceptsOnlyVisibleNamesInsideTheWorkspace(t *testing.T) {
 	root := t.TempDir()
 	service := NewService()
 	if _, err := service.Open(root); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"", "   ", ".hidden", "nested/note", "../note"} {
+	for _, name := range []string{"", "   ", ".hidden", "../note", "nested/../../note", "nested/.hidden/note", "/note", "nested//note"} {
 		if _, err := service.Create(root, name); err == nil {
 			t.Fatalf("invalid filename %q was accepted", name)
 		}
+	}
+	if left, err := os.ReadDir(root); err != nil || len(left) != 0 {
+		t.Fatalf("a refused name left %v behind (%v)", left, err)
 	}
 	document, err := service.Create(root, "  release.notes  ")
 	if err != nil {

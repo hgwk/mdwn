@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const ComparedFiles = vi.hoisted(() => vi.fn())
+vi.mock("../../wailsjs/go/main/App", () => ({ ComparedFiles }))
 
 import { useDocumentComparison } from "@/hooks/use-document-comparison"
 import type { DocumentSession } from "@/types"
@@ -40,14 +43,41 @@ describe("which two documents are being compared", () => {
     expect(view.result.current.comparison).toBeNull()
   })
 
+  it("compares a document with its text before it changed outside, until it is left", () => {
+    const view = renderHook(
+      ({ active }: { active: string }) => useDocumentComparison(three, active, threeIds),
+      { initialProps: { active: "/w/alpha.md" } },
+    )
+
+    act(() => view.result.current.compareWithBefore("was\n"))
+
+    expect(view.result.current.comparison).toEqual({
+      left: { label: "alpha, before it changed", content: "was\n", path: "/w/alpha.md", otherVersion: true },
+      right: { label: "alpha", content: "a\n", path: "/w/alpha.md" },
+    })
+    view.rerender({ active: "/w/beta.md" })
+    expect(view.result.current.comparison).toBeNull()
+    view.rerender({ active: "/w/alpha.md" })
+    expect(view.result.current.comparison).toBeNull()
+  })
+
+  it("takes the last comparison asked for", () => {
+    const view = renderHook(() => useDocumentComparison(three, "/w/alpha.md", threeIds))
+    act(() => view.result.current.compareWithBefore("was\n"))
+    act(() => view.result.current.compareWith("/w/beta.md"))
+    expect(view.result.current.comparison?.right.path).toBe("/w/beta.md")
+    act(() => view.result.current.compareWithBefore("was\n"))
+    expect(view.result.current.comparison?.right.path).toBe("/w/alpha.md")
+  })
+
   it("puts the active document on the left and the chosen one on the right", () => {
     const view = renderHook(() => useDocumentComparison(three, "/w/alpha.md", threeIds))
 
     act(() => view.result.current.compareWith("/w/notes/beta.md"))
 
     expect(view.result.current.comparison).toEqual({
-      left: { label: "alpha", content: "a\n" },
-      right: { label: "notes/beta", content: "c\n" },
+      left: { label: "alpha", content: "a\n", path: "/w/alpha.md" },
+      right: { label: "notes/beta", content: "c\n", path: "/w/notes/beta.md" },
     })
   })
 
@@ -150,8 +180,8 @@ describe("a rename underneath a comparison", () => {
     })
 
     expect(view.result.current.comparison).toEqual({
-      left: { label: "alpha", content: "a\n" },
-      right: { label: "renamed", content: "c\n" },
+      left: { label: "alpha", content: "a\n", path: "/w/alpha.md" },
+      right: { label: "renamed", content: "c\n", path: "/w/notes/renamed.md" },
     })
   })
 
@@ -185,5 +215,86 @@ describe("a rename underneath a comparison", () => {
     })
 
     expect(view.result.current.comparison).toBeNull()
+  })
+
+  describe("two files named from outside", () => {
+    const files = [{ path: "/w/alpha.md", content: "on disk\n" }, { path: "/x/alpha.md", content: "x\n" }] as const
+    const start = (active: string | null, folder?: string) => {
+      const view = renderHook((now: { active: string | null; folder?: string; returning: boolean }) =>
+        useDocumentComparison(now.active ? three : [], now.active, threeIds, now.folder, now.returning),
+      { initialProps: { active, folder, returning: false } })
+      act(() => view.result.current.compareFiles(...files))
+      return view
+    }
+
+    it("shows what is typed where one is open, and tells the names apart", () => {
+      expect(start("/w/beta.md", "/w").result.current.comparison).toEqual({
+        left: { label: "w/alpha", content: "a\n", path: "/w/alpha.md" }, right: { label: "x/alpha", content: "x\n", path: "/x/alpha.md" },
+      })
+    })
+
+    describe("on disk", () => {
+      beforeEach(() => { vi.useFakeTimers(); ComparedFiles.mockReset().mockResolvedValue([]) })
+      afterEach(() => vi.useRealTimers())
+      const aMoment = () => act(() => vi.advanceTimersByTimeAsync(2000))
+      const texts = (view: ReturnType<typeof start>) =>
+        [view.result.current.comparison?.left.content, view.result.current.comparison?.right.content]
+
+      it("are followed, except where one is open, and one that is gone stays", async () => {
+        const view = start("/w/beta.md", "/w")
+        ComparedFiles.mockResolvedValue([{ path: "/w/alpha.md", content: "new on disk\n" }, { path: "/x/alpha.md", content: "x2\n" }])
+        await aMoment()
+        expect(texts(view)).toEqual(["a\n", "x2\n"])
+        ComparedFiles.mockResolvedValue([{ path: "/x/alpha.md", content: "", gone: true }])
+        await aMoment()
+        expect(texts(view)).toEqual(["a\n", "x2\n"])
+        expect(view.result.current.comparison?.right).toMatchObject({ gone: true, otherVersion: true })
+        ComparedFiles.mockResolvedValue([])
+        await aMoment()
+        expect(view.result.current.comparison?.right.gone).toBe(true)
+        ComparedFiles.mockRejectedValueOnce(new Error("no")).mockResolvedValue([{ path: "/x/alpha.md", content: "x3\n" }])
+        await aMoment()
+        await aMoment()
+        expect(texts(view)).toEqual(["a\n", "x3\n"])
+        expect(view.result.current.comparison?.right.gone).toBeUndefined()
+      })
+
+      it("are not read once the comparison is over, nor for two open documents", async () => {
+        const view = start("/w/beta.md", "/w")
+        act(() => view.result.current.stopComparing())
+        act(() => view.result.current.compareWith("/w/alpha.md"))
+        await aMoment()
+        expect(ComparedFiles).not.toHaveBeenCalled()
+      })
+
+      it("an answer for the two before is not put on the two after", async () => {
+        const view = start("/w/beta.md", "/w")
+        let answer = (_: unknown) => {}
+        ComparedFiles.mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+        await aMoment()
+        act(() => view.result.current.compareFiles({ path: "/x/alpha.md", content: "later\n" }, { path: "/x/c.md", content: "c\n" }))
+        await act(async () => answer([{ path: "/x/alpha.md", content: "earlier\n" }]))
+        expect(texts(view)).toEqual(["later\n", "c\n"])
+      })
+    })
+
+    it("ends when another document or folder is brought up", () => {
+      const view = start("/w/beta.md", "/w")
+      view.rerender({ active: "/w/alpha.md", folder: "/w", returning: false })
+      expect(view.result.current.comparison).toBeNull()
+      const other = start(null, "/w")
+      other.rerender({ active: null, folder: "/x", returning: true })
+      expect(other.result.current.comparison).toBeNull()
+    })
+
+    it("stays while the last folder and its tabs come back at launch", () => {
+      const view = start(null)
+      view.rerender({ active: null, folder: "/w", returning: true })
+      view.rerender({ active: "/w/beta.md", folder: "/w", returning: true })
+      view.rerender({ active: "/w/beta.md", folder: "/w", returning: false })
+      expect(view.result.current.comparison).not.toBeNull()
+      act(() => view.result.current.stopComparing())
+      expect(view.result.current.comparison).toBeNull()
+    })
   })
 })

@@ -8,6 +8,7 @@ import { cancelledByTheReader } from "@/hooks/use-unsaved-guard"
 import type { TrashTarget, WorkspaceEntry } from "@/types"
 import { displayErrorMessage } from "@/lib/go-error-message"
 import { countDocuments } from "@/lib/count-documents"
+import { useLastShown } from "@/lib/last-shown"
 
 interface TrashEntryDialogProps {
   target: TrashTarget | null
@@ -40,7 +41,7 @@ function subject(entry: WorkspaceEntry) {
 }
 
 export function TrashEntryDialog({ target, onOpenChange, onTrash, displayName, recoverable }: TrashEntryDialogProps) {
-  const entry = target?.entry ?? null
+  const entry = useLastShown(target)?.entry
   const [refusal, setRefusal] = useState<string | null>(null)
   // Both buttons are disabled while the trash call runs, and disabling the one
   // the reader pressed drops the focus to the body. A refusal leaves them on
@@ -52,9 +53,9 @@ export function TrashEntryDialog({ target, onOpenChange, onTrash, displayName, r
 
   useLayoutEffect(() => {
     requestGeneration.current += 1
-    setRefusal(null)
     submittingRef.current = false
     setSubmitting(false)
+    if (target) setRefusal(null)
   }, [target])
 
   const changeOpen = (open: boolean) => {
@@ -90,7 +91,7 @@ export function TrashEntryDialog({ target, onOpenChange, onTrash, displayName, r
   }
 
   return (
-    <AlertDialog open={Boolean(entry)} onOpenChange={changeOpen}>
+    <AlertDialog open={Boolean(target)} onOpenChange={changeOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
           {/* A 240 character name ran this title 1515px past the dialog and off the

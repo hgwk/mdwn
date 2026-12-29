@@ -2,8 +2,6 @@ package workspace
 
 import (
 	"path/filepath"
-	"sort"
-	"strings"
 )
 
 func addFolderSnapshot(snapshot Snapshot, parent string, entry Entry) (Snapshot, bool) {
@@ -117,17 +115,4 @@ func cloneEntries(entries []Entry) []Entry {
 func cloneSnapshot(snapshot Snapshot) Snapshot {
 	snapshot.Tree = cloneEntries(snapshot.Tree)
 	return snapshot
-}
-
-func sortWorkspaceEntries(entries []Entry) {
-	sort.Slice(entries, func(i, j int) bool {
-		if entries[i].IsDir != entries[j].IsDir {
-			return entries[i].IsDir
-		}
-		left, right := strings.ToLower(entries[i].Name), strings.ToLower(entries[j].Name)
-		if left == right {
-			return entries[i].Name < entries[j].Name
-		}
-		return left < right
-	})
 }

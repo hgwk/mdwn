@@ -12,3 +12,9 @@ export const finderLabels = [
 export function finderLabelColor(label: number) {
   return finderLabels.find((item) => item.value === label)?.color ?? "transparent"
 }
+
+/** What a row's star, colour bar and mark show, for a reader who hears the row. */
+export function rowMarks(favorite: boolean, label: number, changed = "") {
+  const name = label > 0 && finderLabels.find((item) => item.value === label)?.name
+  return `${favorite ? ", Favorite" : ""}${name ? `, ${name} label` : ""}${changed && `, ${changed}`}`
+}

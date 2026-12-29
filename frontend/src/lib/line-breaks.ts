@@ -47,3 +47,8 @@ export function lineSeparatorOf(content: string): string {
   if (cr >= lf) return "\r"
   return "\n"
 }
+
+/** What stands for a line break where an editor's documents are compared by
+    character. Nothing a line can hold: in a file of mixed line breaks a "\n" may
+    stand within what the editor takes for one line, and is not the same bytes. */
+export const COMPARED_BREAK = "\ud800"

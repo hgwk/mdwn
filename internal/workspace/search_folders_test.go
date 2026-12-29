@@ -20,7 +20,7 @@ func TestSearchKeepsTheTreeOrderAcrossFoldersReadInBatches(t *testing.T) {
 		want = append(want, entry.Relative)
 	}
 
-	result, err := service.Search("hit")
+	result, err := service.Search("hit", SearchOptions{})
 	if err != nil || !result.Complete {
 		t.Fatalf("search = %+v, %v", result, err)
 	}
@@ -68,7 +68,7 @@ func TestSearchReportsAWorkspaceThatIsGone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := service.Search("hit"); err == nil {
+	if _, err := service.Search("hit", SearchOptions{}); err == nil {
 		t.Fatal("a search of a removed workspace succeeded")
 	}
 }
@@ -89,7 +89,7 @@ func TestSearchDoesNotReadAFolderSwappedForALink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result, err := service.Search("hit")
+	result, err := service.Search("hit", SearchOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

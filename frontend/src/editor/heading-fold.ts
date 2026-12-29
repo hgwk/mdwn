@@ -3,6 +3,9 @@ import { type EditorState, type Range } from "@codemirror/state"
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view"
 
 import { calloutFolding, isCalloutOpening } from "@/editor/callout-fold"
+import { detailsFolding, detailsRange, disclosures, isFolded } from "@/editor/details-fold"
+import { selectionUnfolds } from "@/editor/match-unfolds"
+import { textRedraws } from "@/editor/redraw"
 
 /**
  * A heading's section folds away under it, as in Obsidian: a chevron shows in
@@ -23,30 +26,43 @@ function foldedOn(state: EditorState, lineFrom: number, lineTo: number) {
 class Chevron extends WidgetType {
   constructor(readonly folded: boolean) { super() }
   eq(other: Chevron) { return other.folded === this.folded }
-  toDOM(view: EditorView) {
-    const chevron = document.createElement("span")
-    chevron.className = "cm-md-fold"
-    if (this.folded) chevron.className = "cm-md-fold cm-md-fold-closed"
-    chevron.setAttribute("aria-hidden", "true")
-    chevron.addEventListener("mousedown", (event) => {
-      if (event.button !== 0) return
-      event.preventDefault()
-      toggleSectionAt(view, view.posAtDOM(chevron))
-    })
-    return chevron
-  }
+  toDOM(view: EditorView) { return foldChevron(view, this.folded, (chevron) => view.posAtDOM(chevron)) }
   ignoreEvent() { return true }
+}
+
+/** A chevron that folds and unfolds what begins on the line at `place`. */
+export function foldChevron(view: EditorView, folded: boolean, place: (chevron: HTMLElement) => number): HTMLElement {
+  const chevron = document.createElement("span")
+  chevron.className = "cm-md-fold"
+  if (folded) chevron.className = "cm-md-fold cm-md-fold-closed"
+  chevron.setAttribute("aria-hidden", "true")
+  chevron.addEventListener("mousedown", (event) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    toggleSectionAt(view, place(chevron))
+  })
+  return chevron
 }
 
 export function toggleSectionAt(view: EditorView, pos: number) {
   const line = view.state.doc.lineAt(pos)
-  const folded = foldedOn(view.state, line.from, line.to)
+  // The editor holds still the first line that is whole on screen. With this
+  // one partly over the top, that is the line after what opens, and what opened
+  // was out of sight above.
+  const staysInView = EditorView.scrollIntoView(line.from)
+  const details = detailsRange(view.state, line.from)
+  const folded = details ? isFolded(view.state, details) && details : foldedOn(view.state, line.from, line.to)
   if (folded) {
-    view.dispatch({ effects: unfoldEffect.of(folded) })
+    view.dispatch({ effects: [unfoldEffect.of(folded), staysInView] })
     return
   }
   const range = foldable(view.state, line.from, line.to)
-  if (range) view.dispatch({ effects: foldEffect.of(range) })
+  if (!range) return
+  // A caret in what closes goes to the line it closes under, or it would be
+  // typing where nothing shows.
+  const { head } = view.state.selection.main
+  const selection = head > range.from && head <= range.to ? { anchor: range.from } : undefined
+  view.dispatch({ selection, effects: [foldEffect.of({ from: range.from, to: range.to }), staysInView] })
 }
 
 const open = Decoration.widget({ widget: new Chevron(false), side: -1 })
@@ -62,14 +78,24 @@ function chevrons(view: EditorView): DecorationSet {
     syntaxTree(state).iterate({
       from, to,
       enter: (node) => {
+        if (node.name === "HTMLBlock") {
+          for (const each of disclosures(state)) {
+            if (each.at < state.doc.lineAt(node.from).from || each.at > node.to || seen.has(each.at)) continue
+            seen.add(each.at)
+            found.push((isFolded(state, each) ? closed : open).range(each.at))
+          }
+          return false
+        }
         const callout = node.name === "Blockquote" && isCalloutOpening(state.doc.lineAt(node.from).text)
-        if (!callout && !/^ATXHeading\d$/.test(node.name)) return node.name === "Document"
+        // A callout may stand in a quote, or in another callout.
+        const within = node.name === "Document" || node.name === "Blockquote"
+        if (!callout && !/^ATXHeading\d$/.test(node.name)) return within
         const line = state.doc.lineAt(node.from)
-        if (seen.has(line.from)) return false
+        if (seen.has(line.from)) return within
         seen.add(line.from)
         if (foldedOn(state, line.from, line.to)) found.push(closed.range(line.from))
         else if (foldable(state, line.from, line.to)) found.push(open.range(line.from))
-        return false
+        return within
       },
     })
   }
@@ -83,13 +109,15 @@ const headingChevrons = ViewPlugin.fromClass(class {
   decorations: DecorationSet
   constructor(view: EditorView) { this.decorations = chevrons(view) }
   update(update: ViewUpdate) {
-    if (update.docChanged || update.viewportChanged || foldChanged(update)) this.decorations = chevrons(update.view)
+    if (textRedraws(update) || foldChanged(update)) this.decorations = chevrons(update.view)
   }
 }, { decorations: (plugin) => plugin.decorations })
 
 export const headingFolding = [
   codeFolding({ placeholderText: "…" }),
   calloutFolding,
+  detailsFolding,
+  selectionUnfolds,
   headingChevrons,
   keymap.of(foldKeymap),
 ]

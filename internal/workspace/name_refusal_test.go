@@ -18,7 +18,7 @@ func TestNameRefusalsSayWhichRuleWasBroken(t *testing.T) {
 		{"nothing typed", "   ", "choose a name"},
 		{"a dot name", ".env", "a name cannot begin with a dot"},
 		{"the parent directory", "..", "a name cannot begin with a dot"},
-		{"a path, not a name", "notes/todo.md", "a name cannot contain a path separator"},
+		{"a path, not a name", "notes/todo.md", "a name cannot contain a slash"},
 	} {
 		t.Run(testCase.label, func(t *testing.T) {
 			_, err := validName(testCase.requested)

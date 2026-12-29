@@ -2,6 +2,7 @@ import { type EditorState, type Range, StateEffect } from "@codemirror/state"
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view"
 
 import { insideCode } from "@/editor/in-code"
+import { textRedraws } from "@/editor/redraw"
 
 /**
  * Mathematics written in TeX - "$x^2$" in a sentence, "$$...$$" on a line of
@@ -37,6 +38,9 @@ export function load(view: EditorView) {
     .catch(() => { loading = null })
 }
 
+/** Settles once KaTeX has come, or failed to, for what has asked for it. */
+export const mathDrawn = () => loading ?? Promise.resolve()
+
 export class Formula extends WidgetType {
   /** Whether KaTeX was there to draw it: the same TeX drawn before it loaded
       is not the same widget, or the text would stay in place of the drawing. */
@@ -57,7 +61,7 @@ export class Formula extends WidgetType {
 /** "$$...$$" filling a line, or "$...$" inside one: no space just inside the
     dollars, not a dollar escaped or doubled, and not "$5 and $6". */
 const display = /^\s*\$\$(.+?)\$\$\s*$/
-const inline = /(?<![\\$])\$(?=\S)([^$\n]*?[^\s\\])\$(?![\d$])/g
+export const inlineMath = /(?<![\\$])\$(?=\S)([^$\n]*?[^\s\\])\$(?![\d$])/g
 
 function revealedLines(state: EditorState): Set<number> {
   const lines = new Set<number>()
@@ -80,7 +84,7 @@ function formulas(view: EditorView): { set: DecorationSet, any: boolean } {
       const block = display.exec(line.text)
       const matches = block
         ? [{ index: line.text.indexOf("$$"), length: line.text.lastIndexOf("$$") + 2 - line.text.indexOf("$$"), tex: block[1], isDisplay: true }]
-        : [...line.text.matchAll(inline)].map((m) => ({ index: m.index, length: m[0].length, tex: m[1], isDisplay: false }))
+        : [...line.text.matchAll(inlineMath)].map((m) => ({ index: m.index, length: m[0].length, tex: m[1], isDisplay: false }))
       for (const match of matches) {
         const start = line.from + match.index
         // Both ends outside code: a dollar in "`$x$`" must not close one before it.
@@ -99,7 +103,7 @@ export const liveMath = ViewPlugin.fromClass(class {
   constructor(view: EditorView) { this.decorations = this.draw(view) }
   update(update: ViewUpdate) {
     const arrived = update.transactions.some((tr) => tr.effects.some((effect) => effect.is(loaded)))
-    if (update.docChanged || update.selectionSet || update.viewportChanged || arrived) this.decorations = this.draw(update.view)
+    if (update.selectionSet || arrived || textRedraws(update)) this.decorations = this.draw(update.view)
   }
   draw(view: EditorView) {
     const { set, any } = formulas(view)

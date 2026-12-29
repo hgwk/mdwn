@@ -2,6 +2,7 @@ import { EditorView } from "@codemirror/view"
 
 import { SaveImage } from "../../wailsjs/go/main/App"
 import { documentLocation } from "@/editor/document-location"
+import { readPicturePlace } from "@/editor/picture-place"
 
 /** The picture types the workspace draws, by the type the clipboard names. */
 const extensions: Record<string, string> = {
@@ -9,18 +10,21 @@ const extensions: Record<string, string> = {
   "image/jpeg": ".jpg", "image/png": ".png", "image/svg+xml": ".svg", "image/webp": ".webp",
 }
 
+/** The files among these that go into a document as pictures. */
+export const picturesIn = (files: FileList | undefined) => [...(files ?? [])].filter((file) => extensions[file.type])
+
 type Refusal = () => ((message: string) => void) | undefined
 
 /**
- * A picture pasted or dropped into a document is written beside it as a file of
- * its own, and the document gets the line that embeds it, as Obsidian does. The
- * document holds only that line: the picture is an ordinary file in the folder,
- * where any other editor finds it too.
+ * A picture pasted or dropped into a document is written beside it, or in the
+ * assets folder there, as a file of its own, and the document gets the line that
+ * embeds it, as Obsidian does. The document holds only that line: the picture is
+ * an ordinary file in the folder, where any other editor finds it too.
  */
 export function pasteImages(refused: Refusal) {
   const take = (view: EditorView, files: FileList | undefined, at: number, event: Event) => {
     const location = view.state.facet(documentLocation)
-    const pictures = [...(files ?? [])].filter((file) => extensions[file.type])
+    const pictures = picturesIn(files)
     if (!location || view.state.readOnly || !pictures.length) return false
     event.preventDefault()
     void embed(view, location.documentPath, pictures, at, refused)
@@ -38,10 +42,10 @@ async function embed(view: EditorView, documentPath: string, pictures: File[], a
   const lines: string[] = []
   for (const picture of pictures) {
     try {
-      const name = await SaveImage(documentPath, extensions[picture.type], await base64Of(picture))
-      lines.push(`![](${name})`)
+      const path = await SaveImage(documentPath, extensions[picture.type], await base64Of(picture), readPicturePlace() === "assets")
+      lines.push(`![](${path})`)
     } catch (error) {
-      refused()?.(`The picture could not be saved beside the document: ${error instanceof Error ? error.message : String(error)}`)
+      refused()?.(`The picture could not be saved: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
   if (!lines.length) return
@@ -49,7 +53,7 @@ async function embed(view: EditorView, documentPath: string, pictures: File[], a
   // The pictures are in the folder all the same, and the reader is told where,
   // rather than left with files nothing links to and no word of them.
   if (!view.dom.isConnected || view.state.readOnly) {
-    refused()?.(`The picture was saved beside the document but not linked, because the document changed first: ${lines.join(" ")}`)
+    refused()?.(`The picture was saved but not linked, because the document changed first: ${lines.join(" ")}`)
     return
   }
   // Typing while the files were written moved what "at" pointed to; the caret

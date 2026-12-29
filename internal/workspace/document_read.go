@@ -101,7 +101,7 @@ func readDocumentIn(
 		return Document{}, "", refuse(err, base)
 	}
 	if !utf8.Valid(data) {
-		return Document{}, "", fmt.Errorf("%q %w", filepath.Base(resolved), ErrNotUTF8)
+		return Document{}, "", notTextRefusal(filepath.Base(resolved), data)
 	}
 	document := documentFrom(resolved, data)
 	document.Identity = inspected.identity
@@ -127,7 +127,7 @@ func refuseIfTooLarge(file *os.File, name string) error {
 	if info.Size() <= MaxDocumentBytes {
 		return nil
 	}
-	return fmt.Errorf("%q %w: it is %s and the limit is %s",
+	return fmt.Errorf("%q %w: it is %s and the limit is %s. Split it into smaller files, or use another editor",
 		name, ErrTooLarge, megabytes(info.Size()), megabytes(MaxDocumentBytes))
 }
 

@@ -213,7 +213,7 @@ describe("workspace lifecycle serialization", () => {
       workspaceIdentity: "file-id", documentIdentity: "note-id",
     })
     const view = renderHook(() => useWorkspace())
-    let fileOpen!: Promise<void>
+    let fileOpen!: Promise<unknown>
     let folderOpen!: Promise<void>
     act(() => {
       fileOpen = view.result.current.openFile("/file/note.md")
@@ -228,6 +228,8 @@ describe("workspace lifecycle serialization", () => {
     }) })
     await waitFor(() => expect(bindings.OpenWorkspace).toHaveBeenCalledOnce())
     await act(async () => { await Promise.all([fileOpen, folderOpen]) })
+    // What whoever asked from outside the window is told.
+    expect(await fileOpen).toEqual({ path: "/file/note.md" })
     expect(view.result.current.snapshot?.path).toBe(other.path)
     expect(view.result.current.documents).toEqual([])
   })
@@ -249,10 +251,8 @@ describe("guard completion", () => {
     const secondSave = deferred<typeof second>()
     bindings.SaveDocument.mockReturnValueOnce(firstSave.promise).mockReturnValueOnce(secondSave.promise)
     bindings.QuitApplication.mockResolvedValue(undefined)
-    act(() => { void view.result.current.quitApplication() })
-    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
-    let resolving!: Promise<void>
-    act(() => { resolving = view.result.current.resolveUnsavedAction("save") })
+    let quitting!: Promise<unknown>
+    act(() => { quitting = view.result.current.quitApplication() })
     await waitFor(() => expect(bindings.SaveDocument).toHaveBeenCalledOnce())
     act(() => view.result.current.updateDocument(second.path, "two changed"))
 
@@ -261,7 +261,7 @@ describe("guard completion", () => {
     expect(bindings.QuitApplication).not.toHaveBeenCalled()
     await act(async () => {
       secondSave.resolve({ ...second, content: "two changed", version: "v2" })
-      await resolving
+      await quitting
     })
     expect(bindings.QuitApplication).toHaveBeenCalledOnce()
   })
@@ -271,7 +271,8 @@ describe("guard completion", () => {
     bindings.ReadDocument.mockResolvedValue(document)
     await act(async () => { await view.result.current.openDocument(document.path) })
     act(() => view.result.current.updateDocument(document.path, "changed"))
-    bindings.SaveDocument.mockResolvedValue({ ...document, content: "changed", version: "v2" })
+    bindings.SaveDocument.mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ ...document, content: "changed", version: "v2" })
     const reopening = deferred<typeof workspace>()
     const other = { path: "/other", name: "other", identity: "other-id", tree: [] }
     bindings.OpenWorkspace.mockResolvedValue(openedWorkspace(other))
@@ -285,6 +286,8 @@ describe("guard completion", () => {
 
     await act(async () => { await view.result.current.quitApplication() })
     expect(bindings.QuitApplication).not.toHaveBeenCalled()
+    // A log out may be waiting on it.
+    expect(bindings.QuitCancelled).toHaveBeenCalledOnce()
     expect(view.result.current.actionError).toBe(actionBusyMessage(true))
     await act(async () => {
       reopening.resolve(other)

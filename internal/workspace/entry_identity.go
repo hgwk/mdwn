@@ -6,11 +6,23 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 )
 
 type inspectedEntry struct {
 	identity string
 	isDir    bool
+	created  string // see Entry.Created
+	stamp    documentStamp
+}
+
+// createdAt is a time as Entry.Created has it: empty for none, and text because
+// nanoseconds do not fit the numbers of the interface.
+func createdAt(nanoseconds int64) string {
+	if nanoseconds <= 0 {
+		return ""
+	}
+	return strconv.FormatInt(nanoseconds, 10)
 }
 
 var errStableEntryIdentityUnavailable = errors.New("stable entry identity is unavailable")

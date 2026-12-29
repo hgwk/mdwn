@@ -1,13 +1,24 @@
 package workspace
 
 type Entry struct {
-	Name     string  `json:"name"`
-	Path     string  `json:"path"`
-	Relative string  `json:"relative"`
-	IsDir    bool    `json:"isDir"`
-	Label    int     `json:"label"`
-	Identity string  `json:"identity,omitempty"`
+	Name     string `json:"name"`
+	Path     string `json:"path"`
+	Relative string `json:"relative"`
+	IsDir    bool   `json:"isDir"`
+	Label    int    `json:"label"`
+	Identity string `json:"identity,omitempty"`
+	// Created is when the entry was made, in nanoseconds, where the system says.
+	// With the identity it tells an entry moved from a new one that was given a
+	// deleted entry's identity.
+	Created string `json:"created,omitempty"`
+	// Modified is when a document's text last changed, in milliseconds. A folder
+	// has none: its own time says only that an entry came or went.
+	Modified int64 `json:"modified,omitempty"`
+	// Outside is set on a document another program changed or made since the
+	// folder was opened, and is different for each such change.
+	Outside  string  `json:"outside,omitempty"`
 	Children []Entry `json:"children,omitempty"`
+	stamp    documentStamp
 }
 
 type Snapshot struct {

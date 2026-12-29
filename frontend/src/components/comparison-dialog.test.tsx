@@ -4,6 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { ComparisonDialog } from "@/components/comparison-dialog"
 
+// The dialog asks for the comparison's code ahead of time, and a test here can be
+// over before it has arrived.
+vi.mock("@/components/comparison-pane", () => ({ loadComparison: async () => {} }))
+
 const candidates = [
   { path: "/w/beta.md", label: "beta" },
   { path: "/w/notes/beta.md", label: "notes/beta" },

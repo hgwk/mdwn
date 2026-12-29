@@ -55,6 +55,16 @@ export interface EditorPosition {
 export const positionLimit = 64
 
 const positions = new Map<number, EditorPosition>()
+const listeners = new Set<() => void>()
+
+/** Called whenever a place is recorded, for whoever keeps it past this run. */
+export function onEditorPosition(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+
+/** The place as it was recorded, not yet checked against any text. */
+export const editorPositionOf = (session: number) => positions.get(session)
 
 function isOffset(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0
@@ -67,9 +77,10 @@ export function rememberEditorPosition(session: number, position: EditorPosition
   positions.set(session, position)
   while (positions.size > positionLimit) {
     const oldest = positions.keys().next()
-    if (oldest.done) return
+    if (oldest.done) break
     positions.delete(oldest.value)
   }
+  for (const listener of listeners) listener()
 }
 
 /** The file on disk is the only copy, and anything may have rewritten it while

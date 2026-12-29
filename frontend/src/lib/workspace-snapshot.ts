@@ -23,7 +23,8 @@ export function patchWorkspaceEntryIdentity(
       if (entry.path === path) {
         if (entry.identity === identity) return [entries, false]
         const next = [...entries]
-        next[index] = { ...entry, identity } as WorkspaceEntry
+        // Saved here, or just read: a change marked before is not this text.
+        next[index] = { ...entry, identity, outside: undefined } as WorkspaceEntry
         return [next, true]
       }
       const [children, changed] = patch(entry.children ?? [])
@@ -37,4 +38,10 @@ export function patchWorkspaceEntryIdentity(
   }
   const [tree, changed] = patch(workspaceEntries(snapshot) ?? [])
   return changed ? { ...snapshot, tree } as WorkspaceSnapshot : snapshot
+}
+
+/** Which file is meant by a path, as the folder's list has it now. */
+export function typedForIn(snapshot: WorkspaceSnapshot | null, path: string) {
+  const listed = snapshot && findWorkspaceEntry(workspaceEntries(snapshot), path)
+  return { identity: listed?.identity ?? "", workspace: snapshot?.path ?? "" }
 }

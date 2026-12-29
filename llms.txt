@@ -1,0 +1,29 @@
+# MDWN
+
+> MDWN is a local-first Markdown editor for macOS 13.3 or later on Apple Silicon. It opens an ordinary folder and edits its Markdown files in place, drawn as what they mean while the user types. There is no vault, database, account or sync. Built with Wails 2 (Go) and React.
+
+## Install
+
+Ask the user before replacing an existing `/Applications/MDWN.app`. Never quit or kill a running MDWN: it may hold unsaved edits. Ask the user to quit it.
+
+1. Check the Mac: `sw_vers -productVersion` is 13.3 or later, and `uname -m` prints `arm64`.
+2. If `go version` is 1.25 or later, `node --version` is 22.12 or later and `xcode-select -p` succeeds, build from source. macOS does not block an app built on the same Mac.
+   `git clone https://github.com/hgwk/mdwn && cd mdwn && make deps && make install`
+3. Otherwise download `MDWN-<version>-arm64.zip` and its `.sha256` from https://github.com/hgwk/mdwn/releases/latest, and in that folder:
+   - `shasum -a 256 -c MDWN-*-arm64.zip.sha256`
+   - `ditto -x -k MDWN-*-arm64.zip . && mv MDWN.app /Applications/`
+   - The app is signed ad hoc and not notarized, so macOS blocks it. Tell the user this, and with their agreement run `xattr -dr com.apple.quarantine /Applications/MDWN.app`. Otherwise they can press Open Anyway in System Settings → Privacy & Security.
+4. Check it: `codesign --verify --strict --deep /Applications/MDWN.app`, then `open /Applications/MDWN.app`.
+5. To have `mdwn` in the terminal, the user can press Install under Settings > Terminal command. From a shell: `mkdir -p ~/.local/bin && ln -s /Applications/MDWN.app/Contents/MacOS/MDWN ~/.local/bin/mdwn`. Do not replace a file or link already there; if it leads to an MDWN.app that is gone, Settings offers Replace. Say so if `~/.local/bin` is not on `PATH`.
+6. Ask the user whether AI agents on this Mac should learn the command. If so: `mdwn skill setup` (undone by `mdwn skill remove`), or Settings > Guide for AI agents.
+
+## Working on the same files
+
+- Edit the Markdown files on disk. MDWN follows changes made by other programs while it is open.
+- `mdwn skill show` prints the guide for agents: `mdwn <path>:<line>` shows the user a document, `mdwn current --json` and `mdwn selection --json` say what is in front of them.
+- Settings, recent folders and open tabs are kept in the app's web view storage, not in the user's folders.
+
+## Developing
+
+- `make help` lists the targets. `make test` runs every check. `AGENTS.md` holds the repository's rules.
+- More: https://github.com/hgwk/mdwn/blob/master/README.md

@@ -20,3 +20,8 @@ if (typeof Range !== "undefined" && !Range.prototype.getClientRects) {
     return { x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON: () => ({}) }
   }
 }
+
+/** Nor scrolling: with nothing laid out there is nowhere to scroll to. */
+if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {}
+}

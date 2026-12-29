@@ -18,6 +18,8 @@ import { Formula, katexReady, load, loaded } from "@/editor/math"
  * removed, or an edit inside a block - so a keystroke elsewhere costs nothing.
  */
 
+const endsMath = /^ {0,3}(?:#{1,6}[ \t]|`{3}|~{3})/
+
 interface MathBlock { from: number, to: number, tex: string }
 
 function blocksIn(state: EditorState): MathBlock[] {
@@ -31,7 +33,12 @@ function blocksIn(state: EditorState): MathBlock[] {
     const raw = iter.value
     if (!open && fences.step(raw) !== null) continue
     const text = raw.trim()
-    if (open) {
+    // Neither is TeX: the block was left open, as in a file still being written,
+    // and would take in all up to the next one's dollars.
+    if (open && endsMath.test(raw)) {
+      open = null
+      fences.step(raw)
+    } else if (open) {
       if (text === "$$") {
         found.push({ from: open.from, to: pos + raw.length, tex: open.lines.join("\n") })
         open = null
@@ -46,7 +53,7 @@ const blocks = StateField.define<MathBlock[]>({
   create: blocksIn,
   update(value, tr) {
     if (!tr.docChanged) return value
-    if (mayMoveBlocks(tr, value, /\$/)) return blocksIn(tr.state)
+    if (mayMoveBlocks(tr, value, /[$#]/)) return blocksIn(tr.state)
     return value.map((block) => ({ ...block, from: tr.changes.mapPos(block.from), to: tr.changes.mapPos(block.to, 1) }))
   },
 })

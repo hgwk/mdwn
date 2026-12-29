@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState, type MutableRefObject } from "react"
 
 import { ReadDocument, SaveDocument } from "../../wailsjs/go/main/App"
-import type { PersistedDocument } from "@/lib/document-discard-baseline"
+import { useMergedSave } from "@/hooks/use-merged-save"
+import { type LocalWrites, noteLocalWrite, type PersistedDocument } from "@/lib/document-discard-baseline"
 import { remapPath } from "@/lib/remap-path"
 import {
   attachVerifiedDisk,
@@ -18,33 +19,39 @@ export interface Conflict {
   diskIdentity: string
 }
 
-type CurrentCheck = () => boolean
+export type CurrentCheck = () => boolean
 type ReplaceDocuments = (change: (current: DocumentSession[]) => DocumentSession[]) => DocumentSession[]
 type EnqueueSave = (path: string, task: (isCurrent: CurrentCheck) => Promise<boolean>) => Promise<boolean>
 type SuspendSaves = (paths: string[]) => Promise<() => void>
 
-interface RecoveryOptions {
+export interface RecoveryOptions {
   documentsRef: MutableRefObject<DocumentSession[]>
   persisted: MutableRefObject<Map<string, PersistedDocument>>
-  localWrites: MutableRefObject<Map<string, number>>
+  localWrites: MutableRefObject<Map<string, LocalWrites>>
   issues: MutableRefObject<Map<string, DocumentSaveIssue>>
   dismissedIssues: MutableRefObject<Set<string>>
   replaceDocuments: ReplaceDocuments
+  replaceText: (change: (current: DocumentSession[]) => DocumentSession[]) => void
   enqueueSave: EnqueueSave
   suspendAndWaitForSaves: SuspendSaves
   refreshSaveState: () => void
   sessionIdForPath: (path: string) => number | undefined
   onIdentityChange: (path: string, identity?: string) => void
+  noteReaderSave: (path: string) => void
+  forgetReaderLines: (path: string) => void
 }
 
 export function useDocumentRecovery(options: RecoveryOptions) {
   const {
     documentsRef, persisted, localWrites, issues, dismissedIssues,
-    replaceDocuments, enqueueSave, suspendAndWaitForSaves, refreshSaveState, sessionIdForPath,
-    onIdentityChange,
+    replaceDocuments, replaceText, enqueueSave, suspendAndWaitForSaves, refreshSaveState, sessionIdForPath,
+    onIdentityChange, noteReaderSave, forgetReaderLines,
   } = options
   const [busyIssuePaths, setBusyIssuePaths] = useState<ReadonlySet<string>>(() => new Set())
   const resolvingIssues = useRef(new Set<string>())
+  /** By open document, the text its unsaved edit began from. Kept apart from
+      `persisted`, which a conflict moves on to what is on disk now. */
+  const editBases = useRef(new Map<number, PersistedDocument>())
 
   const publishIssue = useCallback((issue: DocumentSaveIssue) => {
     issues.current.set(issue.path, issue)
@@ -71,7 +78,34 @@ export function useDocumentRecovery(options: RecoveryOptions) {
     })
   }, [])
 
-  const recordSaveFailure = useCallback(async (path: string, cause: unknown, isCurrent: CurrentCheck) => {
+  /** The conflict with what is on disk now, which discarding the edit goes back
+      to from here on, and the text the edit began from. */
+  const publishConflict = useCallback((issue: DocumentSaveIssue, disk: PersistedDocument) => {
+    const { path } = issue
+    const session = sessionIdForPath(path)
+    const version = documentsRef.current.find((document) => document.path === path)?.version
+    const known = persisted.current.get(path)
+    if (session !== undefined && known && known.version === version) editBases.current.set(session, known)
+    const base = session === undefined ? undefined : editBases.current.get(session)
+    persisted.current.set(path, disk)
+    publishIssue(attachVerifiedDisk({ ...issue, baseContent: base?.version === version ? base?.content : undefined }, disk))
+  }, [documentsRef, persisted, publishIssue, sessionIdForPath])
+
+  /** The text a document's unsaved edit began from, when it is known. */
+  const editBase = useCallback((path: string) => {
+    const session = sessionIdForPath(path)
+    const version = documentsRef.current.find((document) => document.path === path)?.version
+    return [persisted.current.get(path), session === undefined ? undefined : editBases.current.get(session)]
+      .find((base) => base && base.version === version)?.content
+  }, [documentsRef, persisted, sessionIdForPath])
+  /** The same said of an edit an earlier run began. */
+  const rememberEditBase = useCallback((base: PersistedDocument) => {
+    const session = sessionIdForPath(base.path)
+    if (session !== undefined) editBases.current.set(session, base)
+  }, [sessionIdForPath])
+
+  /** `known` is the file as just read for this failure, by who has done so. */
+  const recordSaveFailure = useCallback(async (path: string, cause: unknown, isCurrent: CurrentCheck, known?: Awaited<ReturnType<typeof ReadDocument>>) => {
     if (!isCurrent()) return
     const issue = classifyDocumentSaveFailure(path, cause)
     publishIssue(issue)
@@ -82,15 +116,14 @@ export function useDocumentRecovery(options: RecoveryOptions) {
     }
     if (issue.kind !== "conflict") return
     try {
-      const disk = await ReadDocument(path)
+      const disk = known ?? await ReadDocument(path)
       if (!isCurrent() || issues.current.get(path) !== issue) return
-      persisted.current.set(path, disk)
-      publishIssue(attachVerifiedDisk(issue, disk))
+      publishConflict(issue, disk)
     } catch (readCause) {
       if (!isCurrent() || issues.current.get(path) !== issue) return
       publishIssue(classifyDocumentSaveFailure(path, readCause))
     }
-  }, [issues, persisted, publishIssue, replaceDocuments])
+  }, [issues, publishConflict, publishIssue, replaceDocuments])
 
   const writeMine = useCallback(async (
     path: string, mine: DocumentSession, expectedVersion: string,
@@ -100,10 +133,11 @@ export function useDocumentRecovery(options: RecoveryOptions) {
       const saved = await SaveDocument(path, mine.content, expectedVersion, expectedIdentity)
       if (!isCurrent()) return false
       onIdentityChange(path, saved.identity)
+      noteReaderSave(path)
       persisted.current.set(path, {
         path, content: mine.content, version: saved.version, identity: saved.identity,
       })
-      localWrites.current.set(path, (localWrites.current.get(path) ?? 0) + 1)
+      noteLocalWrite(localWrites.current, path, saved.version)
       replaceDocuments((current) => current.map((document) => document.path === path
         ? {
             ...document, version: saved.version, identity: saved.identity,
@@ -114,10 +148,17 @@ export function useDocumentRecovery(options: RecoveryOptions) {
       return true
     } catch (cause) {
       if (!isCurrent()) return false
+      // The reader's answer stands while another program has the file open: the
+      // save made once that is done is of this version, and asks no more.
+      if (classifyDocumentSaveFailure(path, cause).kind === "locked") {
+        replaceDocuments((current) => current.map((document) => document.path === path
+          ? { ...document, version: expectedVersion, identity: expectedIdentity }
+          : document))
+      }
       await recordSaveFailure(path, cause, isCurrent)
       return false
     }
-  }, [clearIssue, localWrites, onIdentityChange, persisted, recordSaveFailure, replaceDocuments])
+  }, [clearIssue, localWrites, noteReaderSave, onIdentityChange, persisted, recordSaveFailure, replaceDocuments])
 
   const resolveConflict = useCallback(async (path: string, choice: "keepMine" | "useDisk") => {
     const issue = issues.current.get(path)
@@ -135,8 +176,9 @@ export function useDocumentRecovery(options: RecoveryOptions) {
           const currentSession = documentsRef.current.find((document) => document.path === path)
           if (issues.current.get(path) !== issue || sessionIdForPath(path) !== sessionId || currentSession !== sessionAtRead) return
           onIdentityChange(path, disk.identity)
+          forgetReaderLines(path)
           persisted.current.set(path, disk)
-          replaceDocuments((current) => current.map((document) => document.path === path
+          replaceText((current) => current.map((document) => document.path === path
             ? { ...document, ...disk, dirty: false }
             : document))
           clearIssue(path)
@@ -159,7 +201,11 @@ export function useDocumentRecovery(options: RecoveryOptions) {
       finishIssueAction(path)
       refreshSaveState()
     }
-  }, [beginIssueAction, clearIssue, documentsRef, enqueueSave, finishIssueAction, issues, onIdentityChange, persisted, recordSaveFailure, refreshSaveState, replaceDocuments, sessionIdForPath, suspendAndWaitForSaves, writeMine])
+  }, [beginIssueAction, clearIssue, documentsRef, enqueueSave, finishIssueAction, forgetReaderLines, issues, onIdentityChange, persisted, recordSaveFailure, refreshSaveState, replaceText, sessionIdForPath, suspendAndWaitForSaves, writeMine])
+
+  const keepBoth = useMergedSave({
+    ...options, beginIssueAction, finishIssueAction, clearIssue, publishIssue, recordSaveFailure,
+  })
 
   const restoreDocument = useCallback(async (path: string) => {
     const issue = issues.current.get(path)
@@ -173,11 +219,10 @@ export function useDocumentRecovery(options: RecoveryOptions) {
         try {
           const disk = await ReadDocument(path)
           if (!isCurrent()) return false
-          persisted.current.set(path, disk)
-          publishIssue(attachVerifiedDisk({
+          publishConflict({
             path, kind: "conflict", message: "A file exists at this path again.",
             detail: "A file exists there again.",
-          }, disk))
+          }, disk)
           return false
         } catch (readCause) {
           if (!isCurrent()) return false
@@ -193,7 +238,7 @@ export function useDocumentRecovery(options: RecoveryOptions) {
       finishIssueAction(path)
       refreshSaveState()
     }
-  }, [beginIssueAction, documentsRef, enqueueSave, finishIssueAction, issues, persisted, publishIssue, refreshSaveState, sessionIdForPath, writeMine])
+  }, [beginIssueAction, documentsRef, enqueueSave, finishIssueAction, issues, publishConflict, publishIssue, refreshSaveState, sessionIdForPath, writeMine])
 
   const retryDocument = useCallback(async (path: string) => {
     const issue = issues.current.get(path)
@@ -224,9 +269,12 @@ export function useDocumentRecovery(options: RecoveryOptions) {
     for (const path of issues.current.keys()) if (!retained.has(path)) issues.current.delete(path)
     for (const path of resolvingIssues.current) if (!retained.has(path)) resolvingIssues.current.delete(path)
     setBusyIssuePaths((current) => new Set([...current].filter((path) => retained.has(path))))
-  }, [issues])
+    const open = new Set([...retained].map(sessionIdForPath))
+    for (const session of editBases.current.keys()) if (!open.has(session)) editBases.current.delete(session)
+  }, [issues, sessionIdForPath])
   const resetRecoveryState = useCallback(() => {
     resolvingIssues.current.clear()
+    editBases.current.clear()
     setBusyIssuePaths(new Set())
   }, [])
 
@@ -242,7 +290,7 @@ export function useDocumentRecovery(options: RecoveryOptions) {
     } : null,
     missingPath: issueValues.find((issue) => issue.kind === "missing")?.path ?? null,
     busyIssuePaths,
-    recordSaveFailure, resolveConflict, restoreDocument, retryDocument,
+    editBase, rememberEditBase, publishConflict, recordSaveFailure, resolveConflict, keepBoth, restoreDocument, retryDocument,
     remapRecoveryPaths, retainRecoveryPaths, resetRecoveryState,
   }
 }

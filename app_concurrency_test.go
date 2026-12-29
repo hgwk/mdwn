@@ -20,11 +20,15 @@ import (
 // unsaved prompt. Their comments say so; this makes it a rule rather than a
 // habit.
 func TestEveryMethodThatTouchesTheWorkspaceLocksIt(t *testing.T) {
-	file, err := parser.ParseFile(token.NewFileSet(), "app.go", nil, 0)
-	if err != nil {
-		t.Fatal(err)
+	var declarations []ast.Decl
+	for _, name := range []string{"app.go", "app_search.go", "app_document_reads.go", "app_commands.go"} {
+		file, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		declarations = append(declarations, file.Decls...)
 	}
-	for _, declaration := range file.Decls {
+	for _, declaration := range declarations {
 		method, ok := declaration.(*ast.FuncDecl)
 		if !ok || method.Recv == nil || method.Body == nil {
 			continue

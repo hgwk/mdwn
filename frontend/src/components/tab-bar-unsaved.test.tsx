@@ -14,7 +14,7 @@ function documents(dirty: boolean): DocumentSession[] {
 
 function show(dirty: boolean) {
   return render(
-    <TabBar
+    <TabBar onMove={() => {}}
       documents={documents(dirty)}
       activePath="/w/bravo.md"
       onActivate={() => {}}

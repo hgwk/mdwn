@@ -3,20 +3,26 @@ import { useId } from "react"
 import { Button } from "@/components/ui/button"
 import { useFocusWhileWorking } from "@/lib/field-refusal"
 import { Wordmark } from "@/components/wordmark"
+import { shortenPath } from "@/lib/display-name"
 import { isMac } from "@/lib/platform"
+import { pathName } from "@/lib/remap-path"
 
 interface EmptyWorkspaceProps {
   busy: boolean
   error: string | null
   recentName?: string | null
+  /** Folders opened before, newest first. */
+  recentFolders?: readonly string[]
   onOpen: () => Promise<void>
+  onOpenRecent?: (path: string) => Promise<void>
   onRetryRecent?: () => Promise<void>
 }
 
 const openShortcut = isMac ? "⌘O" : "Ctrl+O"
 
-export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent }: EmptyWorkspaceProps) {
+export function EmptyWorkspace({ busy, error, recentName, recentFolders = [], onOpen, onOpenRecent, onRetryRecent }: EmptyWorkspaceProps) {
   const openShortcutId = useId()
+  const recentHeadingId = useId()
   // Disabled while the attempt runs. Reopening a folder that is still not there
   // leaves this screen up, and there is almost nothing else on it to tab to.
   const retryRecent = useFocusWhileWorking<HTMLButtonElement>(busy)
@@ -29,7 +35,7 @@ export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent 
   // field-refusal records having measured twice in the running app.
   const openFolder = useFocusWhileWorking<HTMLButtonElement>(busy)
   return (
-    <main className="relative h-full overflow-y-auto bg-background text-foreground">
+    <main className="relative h-full min-w-0 flex-1 overflow-y-auto bg-background text-foreground">
       {/* A frameless macOS window has no title bar, so the only thing that moves
           it is a region declaring --wails-draggable: drag. The app header is that
           region, and it only exists once a workspace is open, which left the very
@@ -49,7 +55,7 @@ export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent 
             <span className="sr-only">MDWN</span>
           </h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            Open a folder to edit the Markdown documents inside it. The text on disk stays the only copy.
+            Open a folder to edit the Markdown documents inside it. They stay plain files on disk, where other apps can open them too.
           </p>
         </div>
       {/* Words, not a block. A filled button with an icon was the loudest thing
@@ -75,6 +81,21 @@ export function EmptyWorkspace({ busy, error, recentName, onOpen, onRetryRecent 
             </Button>
           )}
         </div>
+        {recentFolders.length > 0 && onOpenRecent && (
+          <section aria-labelledby={recentHeadingId} className="mt-9">
+            <h2 id={recentHeadingId} className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Recent</h2>
+            <ul aria-label="Recent folders" className="mt-2.5 flex flex-col gap-1.5">
+              {recentFolders.slice(0, 5).map((path) => (
+                <li key={path} className="flex min-w-0 items-baseline gap-2">
+                  <Button variant="link" size="sm" className="h-auto min-w-0 px-0" onClick={() => void onOpenRecent(path)} disabled={busy}>
+                    <span className="truncate">{pathName(path)}</span>
+                  </Button>
+                  <span className="min-w-0 truncate text-[11px] text-muted-foreground" title={path}>{shortenPath(path)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {/* The label on a disabled button is not announced, and the wait behind it
             can be long - 21.4 seconds measured on a home directory. Said the way
             the save strip says its own, out of the way of the eye. */}

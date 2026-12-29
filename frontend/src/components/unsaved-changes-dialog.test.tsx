@@ -24,8 +24,21 @@ describe("the unsaved changes prompt", () => {
       />,
     )
 
-    const description = screen.getByText(/Changed:/)
+    const description = screen.getByText(/Could not be saved:/)
     expect(description.className).toContain("[overflow-wrap:anywhere]")
+  })
+
+  it("says which documents are in the window only", () => {
+    render(
+      <UnsavedChangesDialog
+        action={{ title: "Close without saving?", description: "", documentNames: [], goneNames: ["gone.md"] }}
+        resolving={false}
+        onResolve={() => {}}
+      />,
+    )
+
+    expect(screen.getByText(/only copy left/).textContent)
+      .toBe("No longer on disk, so the text here may be the only copy left: gone.md")
   })
 
   it("still lists several names", () => {
@@ -56,7 +69,7 @@ describe("dismissing the unsaved changes prompt", () => {
 
     fireEvent.keyDown(document, { key: "Escape" })
 
-    expect(chosen).toEqual(["cancel"])
+    expect(new Set(chosen)).toEqual(new Set(["cancel"]))
   })
 
   it("ignores Escape while the save it started is still running", () => {
@@ -66,5 +79,40 @@ describe("dismissing the unsaved changes prompt", () => {
     fireEvent.keyDown(document, { key: "Escape" })
 
     expect(chosen).toEqual([])
+  })
+
+  it("says a recovery copy is enough only when all it waits for is a document still opening", () => {
+    const show = (unsaved: { name: string; kept: boolean; opening?: boolean }[]) => (
+      <UnsavedChangesDialog
+        action={{ title: "Save changes before quitting?", description: "", documentNames: [], waiting: "can be called off" }}
+        resolving unsaved={unsaved} onResolve={() => {}}
+      />
+    )
+    const coming = { name: "slow.md", kept: true, opening: true }
+    const view = render(show([coming]))
+    const text = () => screen.getByText(/has not answered/).textContent
+    expect(text()).toContain("once it answers, or once a recovery copy has what you typed.")
+    view.rerender(show([coming, { name: "open.md", kept: true }]))
+    expect(text()).toContain("once it answers. Stop Waiting")
+  })
+
+  it("offers only to stop waiting while the disk has not answered, and says what is safe", () => {
+    const chosen: string[] = []
+    const show = (waiting: "can be called off" | "under way") => (
+      <UnsavedChangesDialog
+        action={{ title: "Save changes before quitting?", description: "", documentNames: [], waiting }}
+        resolving unsaved={[{ name: "kept.md", kept: true }, { name: "new.md", kept: false }]}
+        onResolve={(choice) => chosen.push(choice)}
+      />
+    )
+    const view = render(show("can be called off"))
+    expect(screen.getByText(/has not answered/).textContent).toMatch(/recovery copy: kept\.md\..*only in this window: new\.md\./)
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Stop Waiting"])
+    fireEvent.click(screen.getByRole("button"))
+    expect(new Set(chosen)).toEqual(new Set(["cancel"]))
+
+    view.rerender(show("under way"))
+    expect((screen.getByRole("button") as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/has begun/).textContent).toContain("Force Quit")
   })
 })

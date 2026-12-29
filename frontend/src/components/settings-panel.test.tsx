@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { SettingsPanel, settingsWidthRange } from "@/components/settings-panel"
+import { SettingsPanel } from "@/components/settings-panel"
+import { settingsWidthRange } from "@/hooks/use-settings-width"
 import { toggleVariants } from "@/components/ui/toggle"
 
 const stubPane = { width: 288, beginResize: () => {}, adjust: () => {} }
@@ -49,6 +50,16 @@ describe("the settings panel", () => {
     for (const name of ["Theme", "Contrast"]) {
       expect(screen.getByRole("radiogroup", { name }).getAttribute("aria-orientation")).toBe("vertical")
     }
+  })
+
+  /** Increase Contrast moves the text in both, and the figures with it. */
+  it("gives the contrast the reader has with the system's Increase Contrast on", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+    show()
+    vi.unstubAllGlobals()
+
+    expect(screen.getByText("19.1:1 light · 16.4:1 dark")).toBeTruthy()
+    expect(screen.getByText("17.9:1 light · 14.9:1 dark")).toBeTruthy()
   })
 
   it("shows which one is on", () => {
@@ -98,18 +109,9 @@ describe("the settings panel", () => {
     expect(screen.queryByText("Toggle sidebar")).toBeNull()
   })
 
-  /** It used to say every shortcut MDWN answers is on the menu bar. Find is not,
-      and unlike the other absentee it has no menu item at all: Delete on a
-      focused tab is a second key for Close Tab, which is on File with its own
-      Cmd+W, while find is nowhere. Measured in the running app - Cmd+F opens a
-      panel with Find, Replace and the case, regexp and whole-word toggles, and
-      the menu bar holds the application menu, File, View, Edit and Window with
-      no Find in any of them. A reader who took the sentence at its word and
-      looked there for search would conclude MDWN has none.
-
-      So the sentence now claims what is true of commands, and names the one
-      thing the menus cannot speak for. */
-  it("does not claim the menu bar holds every shortcut, and names the one it does not", () => {
+  /** The editor's formatting keys have no menu item, so the sentence claims
+      the menu bar only for commands, and names find for a reader looking for it. */
+  it("does not claim the menu bar holds every shortcut, and names find", () => {
     show()
 
     expect(screen.queryByText(/Every shortcut/)).toBeNull()
@@ -226,6 +228,17 @@ describe("the settings panel", () => {
 
     expect(panel.className).not.toContain("shrink-0")
     expect(panel.className).toContain("min-w-[232px]")
+  })
+
+  it("keeps where pasted pictures go", async () => {
+    show()
+    expect(screen.getByRole("radio", { name: "Beside the document" }).hasAttribute("data-pressed")).toBe(true)
+
+    fireEvent.click(screen.getByRole("radio", { name: "In an assets folder" }))
+    cleanup()
+    show()
+
+    expect(screen.getByRole("radio", { name: "In an assets folder" }).hasAttribute("data-pressed")).toBe(true)
   })
 
   /** The shared toggle paints its chosen item with --muted, which was chosen

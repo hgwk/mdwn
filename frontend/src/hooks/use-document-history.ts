@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 /** How far back the reader can go. */
 const historyLimit = 50
@@ -53,5 +53,14 @@ export function useDocumentHistory(
     }
   }, [exists, show])
 
-  return { back: () => step(-1), forward: () => step(1) }
+  // Settled after every render: the trail is in refs, and a document can leave
+  // the workspace without the one in front changing.
+  const [canGoBack, setCanGoBack] = useState(false)
+  const [canGoForward, setCanGoForward] = useState(false)
+  useEffect(() => {
+    setCanGoBack(trail.current.slice(0, Math.max(0, at.current)).some(exists))
+    setCanGoForward(trail.current.slice(at.current + 1).some(exists))
+  })
+
+  return { back: () => step(-1), forward: () => step(1), canGoBack, canGoForward }
 }

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
     leading rule separated it from the tabs; in the document footer it is grouped
     with the view toggle, so that rule would divide things that belong together. */
 export function SaveIndicator({ state }: { state: string }) {
-  const failed = state === "Save failed"
+  const failed = state === "Save failed" || state === "Not on disk"
   const saving = state === "Saving…"
   const edited = state === "Edited"
   // Reports, does not announce. It was a polite live region from the first

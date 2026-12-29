@@ -1,17 +1,19 @@
 import { ChevronDown, Star } from "lucide-react"
 import { memo, useCallback, useEffect, useRef, useState } from "react"
 
+import { ChangedMark } from "@/components/changed-mark"
 import { EntryContextMenu } from "@/components/tree-row-menu"
 import { returnFocusToRenamedRow, useFocusRowAfterRenaming, useTreeTabStop } from "@/components/tree-row-focus"
 import { TreeRowIcon } from "@/components/tree-row-icon"
 import { TreeRowName } from "@/components/tree-row-name"
 import type { RowActions } from "@/components/tree-row-actions"
-import { finderLabelColor } from "@/lib/finder-label"
+import { finderLabelColor, rowMarks } from "@/lib/finder-label"
 import { cn } from "@/lib/utils"
 import type { WorkspaceEntry } from "@/types"
 import { carriesARow, couldHold, dropEntry, endDrag, startDrag } from "@/lib/tree-drag"
 import { moveTreeLevel, onFileKeyDown, onRowKeyDown } from "@/components/tree-row-keys"
 import { defaultSidebarWidth, indentDepth, indentStep, nameOffset, nestingGuides, rowInset } from "@/components/tree-row-geometry"
+import { useChangedDocuments } from "@/lib/changed-documents"
 import { useCollapseAll } from "@/lib/collapse-folders"
 
 interface FileTreeProps {
@@ -57,7 +59,11 @@ interface FileTreeProps {
   emptyFocus?: () => HTMLElement | null
 }
 
-const rowBase = "group relative flex h-8 w-full items-center transition-colors [contain-intrinsic-size:auto_32px] [content-visibility:auto] focus-within:z-10 hover:bg-sidebar-accent"
+const rowBase = "group relative flex h-8 w-full items-center transition-colors focus-within:z-10 hover:bg-sidebar-accent"
+/** Rows out of sight are not drawn, but for the one Tab reaches: in a window
+    behind others, WebKit left it blank when it was made with the focus and then
+    lost it, as when an agent opens a document in another folder. */
+const unseenRow = "[contain-intrinsic-size:auto_32px] [content-visibility:auto]"
 
 export function FileTree(props: FileTreeProps) {
   const { entries, depth = 0, grow = false, ariaLabel, rootDropPath, rootDropIdentity = "", onMove } = props
@@ -85,6 +91,7 @@ export function FileTree(props: FileTreeProps) {
     trashSupported: props.trashSupported,
     trashDisplayName: props.trashDisplayName,
   }
+  const changed = useChangedDocuments().rows
   const treeRef = useTreeTabStop(tabbablePath, props.emptyFocus)
 
   const content = entries.map((entry) => entry.isDir
@@ -104,6 +111,7 @@ export function FileTree(props: FileTreeProps) {
         entry={entry}
         active={props.activePath === entry.path}
         favorite={props.favoritePaths.has(entry.path)}
+        changed={changed.has(entry.path)}
         sidebarWidth={sidebarWidth}
         tabbable={tabbablePath === entry.path}
         depth={depth}
@@ -141,7 +149,7 @@ function firstPath(entries: WorkspaceEntry[]): string | undefined {
   return entries[0]?.path
 }
 
-function FileRow({ entry, active, favorite, tabbable, depth, sidebarWidth, ...actions }: RowActions & { entry: WorkspaceEntry; active: boolean; favorite: boolean; tabbable: boolean; depth: number; sidebarWidth: number }) {
+function FileRow({ entry, active, favorite, changed, tabbable, depth, sidebarWidth, ...actions }: RowActions & { entry: WorkspaceEntry; active: boolean; favorite: boolean; changed: boolean; tabbable: boolean; depth: number; sidebarWidth: number }) {
   const color = finderLabelColor(entry.label)
   const [renaming, setRenaming] = useState(false)
   const row = useFocusRowAfterRenaming(renaming)
@@ -154,11 +162,13 @@ function FileRow({ entry, active, favorite, tabbable, depth, sidebarWidth, ...ac
           the top level, silently. Not preventing default on dragover is what
           declines the offer; stopping the event is what keeps the root out of a
           gesture pointed somewhere else. */}
-      <div ref={row} style={nestingGuides(depth, sidebarWidth)} className={cn(rowBase, active && "bg-sidebar-accent")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragEnd={endDrag} onDragOver={(event) => { if (carriesARow(event)) event.stopPropagation() }} onDrop={(event) => { if (carriesARow(event)) event.stopPropagation() }}>
+      <div ref={row} style={nestingGuides(depth, sidebarWidth)} className={cn(rowBase, !tabbable && unseenRow, active && "bg-sidebar-accent")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragEnd={endDrag} onDragOver={(event) => { if (carriesARow(event)) event.stopPropagation() }} onDrop={(event) => { if (carriesARow(event)) event.stopPropagation() }}>
         {(active || entry.label > 0) && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: entry.label > 0 ? color : "var(--spine)" }} />}
-        {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbable ? 0 : -1} onKeyDown={(event) => onFileKeyDown(event, !active)} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: nameOffset(depth, sidebarWidth) }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
+        {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbable ? 0 : -1} onKeyDown={(event) => onFileKeyDown(event, !active, () => setRenaming(true))} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: nameOffset(depth, sidebarWidth) }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
           <span className="truncate" title={entry.name}>{entry.name.replace(/\.(md|markdown)$/i, "")}</span>
-          {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}
+          <span className="sr-only">{rowMarks(favorite, entry.label, changed ? "changed outside MDWN" : "")}</span>
+          {changed && <ChangedMark className="ms-auto" />}
+          {favorite && <Star className={cn("size-3 shrink-0 fill-current", !changed && "ms-auto")} />}
         </button>}
       </div>
     </EntryContextMenu>
@@ -188,8 +198,10 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
   const [pickingIcon, setPickingIcon] = useState(false)
   const [dropActive, setDropActive] = useState(false)
   const favorite = favoritePaths.has(entry.path)
+  // Open, it shows the rows themselves.
+  const hidesChanged = useChangedDocuments().rows.has(entry.path) && !open
   const color = finderLabelColor(entry.label)
-  const ownsHiddenTabStop = !open && Boolean(tabbablePath) && containsPath(entry.children ?? [], tabbablePath!)
+  const holdsTabStop = tabbablePath === entry.path || (!open && Boolean(tabbablePath) && containsPath(entry.children ?? [], tabbablePath!))
   // The folders between the workspace and the open document. Nothing said which
   // ones those were, so a reader three levels down could not tell the folder they
   // were in from the ones beside it.
@@ -221,17 +233,19 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
       else moveTreeLevel(event.currentTarget, "parent")
       return
     }
-    onRowKeyDown(event)
+    onRowKeyDown(event, () => setRenaming(true))
   }
   return (
     <div>
       <EntryContextMenu entry={entry} favorite={favorite} {...actions} onSetIconRequest={() => setPickingIcon(true)}>
-        <div ref={row} style={nestingGuides(depth, sidebarWidth)} className={cn(rowBase, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragEnd={endDrag} onDragOver={(event) => { if (!carriesARow(event) || !couldHold(entry.path)) return; event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); if (!couldHold(entry.path)) return; dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
+        <div ref={row} style={nestingGuides(depth, sidebarWidth)} className={cn(rowBase, !holdsTabStop && unseenRow, dropActive && "bg-sidebar-accent ring-1 ring-inset ring-spine/50")} draggable={!renaming} onDragStart={(event) => startDrag(event, entry.path, entry.identity)} onDragEnd={endDrag} onDragOver={(event) => { if (!carriesARow(event) || !couldHold(entry.path)) return; event.preventDefault(); event.stopPropagation(); setDropActive(true) }} onDragLeave={() => setDropActive(false)} onDrop={(event) => { setDropActive(false); if (!couldHold(entry.path)) return; dropEntry(event, entry.path, entry.identity ?? "", actions.onMove) }}>
           {entry.label > 0 && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: color }} />}
-          {pickingIcon ? <TreeRowIcon name={entry.name} depth={depth} onCommit={async (icon) => { await actions.onSetIcon(entry.path, icon, entry.identity ?? ""); returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} onCancel={() => { returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} /> : renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbablePath === entry.path || ownsHiddenTabStop ? 0 : -1} onKeyDown={handleKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2 pe-3 text-left", holdsActive && "font-medium")} style={{ paddingInlineStart: rowInset + indentDepth(depth, sidebarWidth) * indentStep }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
+          {pickingIcon ? <TreeRowIcon name={entry.name} depth={depth} onCommit={async (icon) => { await actions.onSetIcon(entry.path, icon, entry.identity ?? ""); returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} onCancel={() => { returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} /> : renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={holdsTabStop ? 0 : -1} onKeyDown={handleKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2 pe-3 text-left", holdsActive && "font-medium")} style={{ paddingInlineStart: rowInset + indentDepth(depth, sidebarWidth) * indentStep }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
             <ChevronDown className={cn("size-3 shrink-0 text-muted-foreground transition-transform duration-150", open && "rotate-180")} />
             <span className="truncate" title={entry.name}>{entry.name}</span>
-            {favorite && <Star className="ms-auto size-3 shrink-0 fill-current" />}
+            <span className="sr-only">{rowMarks(favorite, entry.label, hidesChanged ? "holds documents changed outside MDWN" : "")}</span>
+            {hidesChanged && <ChangedMark className="ms-auto" />}
+            {favorite && <Star className={cn("size-3 shrink-0 fill-current", !hidesChanged && "ms-auto")} />}
           </button>}
         </div>
       </EntryContextMenu>

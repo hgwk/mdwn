@@ -57,6 +57,15 @@ describe("classifyDocumentSaveFailure", () => {
     })
   })
 
+  it("knows a long name as the backend shortens it", () => {
+    // What Claude Code calls the file it hands an editor: 54 characters.
+    const name = "claude-prompt-3532d3f6-87ca-414b-8cb2-bf49f4a49710.md"
+    const shown = `"${name.slice(0, 48)}…"`
+    expect(classifyDocumentSaveFailure(`/tmp/${name}`, `${shown} is no longer in this workspace`).kind).toBe("missing")
+    expect(classifyDocumentSaveFailure(`/tmp/${name}`, `${shown} is read-only`).kind).toBe("read-only")
+    expect(classifyDocumentSaveFailure("/tmp/note.md", `${shown} is no longer in this workspace`).kind).toBe("parent-missing")
+  })
+
   it("parses escaped Go-quoted names instead of splitting their syntax", () => {
     const quotedName = JSON.stringify('a"b.md')
     expect(classifyDocumentSaveFailure('/work/a"b.md', `${quotedName} is no longer in this workspace`).kind).toBe("missing")
@@ -73,6 +82,9 @@ describe("classifyDocumentSaveFailure", () => {
   it("keeps read-only and unknown failures distinct and display-ready", () => {
     expect(classifyDocumentSaveFailure(path, new Error('"note.md" is read-only')).kind).toBe("read-only")
     expect(classifyDocumentSaveFailure(path, new Error('"note.md" is open in another program')).kind).toBe("locked")
+    expect(classifyDocumentSaveFailure(path, new Error('"note.md" is open in another program: "my \\"tool\\""')))
+      .toMatchObject({ kind: "locked", program: 'my "tool"' })
+    expect(classifyDocumentSaveFailure(path, new Error('"note.md" is open in another programme')).kind).toBe("generic")
     expect(classifyDocumentSaveFailure(path, new Error("permission denied"))).toEqual({
       path,
       kind: "generic",

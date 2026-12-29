@@ -10,6 +10,30 @@ export function ActivateOpenedWorkspace(arg1, arg2) {
   return window['go']['main']['App']['ActivateOpenedWorkspace'](arg1, arg2);
 }
 
+export function AgentReference(arg1, arg2, arg3) {
+  return window['go']['main']['App']['AgentReference'](arg1, arg2, arg3);
+}
+
+export function AnswerCommand(arg1, arg2) {
+  return window['go']['main']['App']['AnswerCommand'](arg1, arg2);
+}
+
+export function CommandDocumentClosed(arg1, arg2) {
+  return window['go']['main']['App']['CommandDocumentClosed'](arg1, arg2);
+}
+
+export function CommandInTerminal() {
+  return window['go']['main']['App']['CommandInTerminal']();
+}
+
+export function CommandSetup() {
+  return window['go']['main']['App']['CommandSetup']();
+}
+
+export function ComparedFiles() {
+  return window['go']['main']['App']['ComparedFiles']();
+}
+
 export function ConsumeLaunchPath() {
   return window['go']['main']['App']['ConsumeLaunchPath']();
 }
@@ -34,6 +58,14 @@ export function InspectEntry(arg1, arg2) {
   return window['go']['main']['App']['InspectEntry'](arg1, arg2);
 }
 
+export function InstallCommand() {
+  return window['go']['main']['App']['InstallCommand']();
+}
+
+export function KeepRecoveryCopy(arg1, arg2) {
+  return window['go']['main']['App']['KeepRecoveryCopy'](arg1, arg2);
+}
+
 export function MoveEntry(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['MoveEntry'](arg1, arg2, arg3, arg4);
 }
@@ -46,8 +78,16 @@ export function OpenWorkspace() {
   return window['go']['main']['App']['OpenWorkspace']();
 }
 
+export function PrintDocument(arg1) {
+  return window['go']['main']['App']['PrintDocument'](arg1);
+}
+
 export function QuitApplication() {
   return window['go']['main']['App']['QuitApplication']();
+}
+
+export function QuitCancelled() {
+  return window['go']['main']['App']['QuitCancelled']();
 }
 
 export function ReadDocument(arg1) {
@@ -58,8 +98,28 @@ export function ReadExternalFile(arg1, arg2) {
   return window['go']['main']['App']['ReadExternalFile'](arg1, arg2);
 }
 
+export function RecoveryCopies() {
+  return window['go']['main']['App']['RecoveryCopies']();
+}
+
+export function RecoveryOriginal(arg1) {
+  return window['go']['main']['App']['RecoveryOriginal'](arg1);
+}
+
 export function RefreshWorkspace() {
   return window['go']['main']['App']['RefreshWorkspace']();
+}
+
+export function RemoveAgentGuide() {
+  return window['go']['main']['App']['RemoveAgentGuide']();
+}
+
+export function RemoveCommand() {
+  return window['go']['main']['App']['RemoveCommand']();
+}
+
+export function RemoveRecoveryCopy(arg1) {
+  return window['go']['main']['App']['RemoveRecoveryCopy'](arg1);
 }
 
 export function RenameEntry(arg1, arg2, arg3) {
@@ -68,6 +128,10 @@ export function RenameEntry(arg1, arg2, arg3) {
 
 export function ReopenWorkspace(arg1) {
   return window['go']['main']['App']['ReopenWorkspace'](arg1);
+}
+
+export function ReplaceCommand() {
+  return window['go']['main']['App']['ReplaceCommand']();
 }
 
 export function ResetFinderIcon(arg1, arg2) {
@@ -82,12 +146,20 @@ export function SaveDocument(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SaveDocument'](arg1, arg2, arg3, arg4);
 }
 
-export function SaveImage(arg1, arg2, arg3) {
-  return window['go']['main']['App']['SaveImage'](arg1, arg2, arg3);
+export function SaveImage(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SaveImage'](arg1, arg2, arg3, arg4);
 }
 
-export function SearchWorkspace(arg1) {
-  return window['go']['main']['App']['SearchWorkspace'](arg1);
+export function SearchWorkspace(arg1, arg2) {
+  return window['go']['main']['App']['SearchWorkspace'](arg1, arg2);
+}
+
+export function SendReference(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['SendReference'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function SetAvailableCommands(arg1) {
+  return window['go']['main']['App']['SetAvailableCommands'](arg1);
 }
 
 export function SetFinderLabel(arg1, arg2, arg3) {
@@ -98,8 +170,20 @@ export function SetFolderIcon(arg1, arg2, arg3) {
   return window['go']['main']['App']['SetFolderIcon'](arg1, arg2, arg3);
 }
 
+export function SetUpAgentGuide() {
+  return window['go']['main']['App']['SetUpAgentGuide']();
+}
+
 export function ShowCharacterPalette() {
   return window['go']['main']['App']['ShowCharacterPalette']();
+}
+
+export function TakeCommands() {
+  return window['go']['main']['App']['TakeCommands']();
+}
+
+export function TerminalPanes() {
+  return window['go']['main']['App']['TerminalPanes']();
 }
 
 export function TrashEntry(arg1, arg2) {

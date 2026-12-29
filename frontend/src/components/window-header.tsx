@@ -13,11 +13,12 @@ interface WindowHeaderProps {
   documents: DocumentSession[]
   activePath: string | null
   onActivate: (path: string) => void
-  onClose: (path: string) => void | Promise<unknown>
+  onClose: (...paths: string[]) => void | Promise<unknown>
+  onMove: (path: string, slot: number) => void
 }
 
 export function WindowHeader({
-  sidebarOpen, onToggleSidebar, documents, activePath, onActivate, onClose,
+  sidebarOpen, onToggleSidebar, documents, activePath, onActivate, onClose, onMove,
 }: WindowHeaderProps) {
   // One window-wide bar carrying only what governs the window: the traffic
   // lights, the sidebar, and the tabs. Everything that belongs to the workspace
@@ -48,6 +49,7 @@ export function WindowHeader({
         activePath={activePath}
         onActivate={onActivate}
         onClose={onClose}
+        onMove={onMove}
       />
       <Wordmark className="me-3 ms-2 h-4 shrink-0 text-muted-foreground/70" />
     </header>

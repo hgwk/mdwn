@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"golang.org/x/sys/windows"
 )
@@ -100,10 +101,7 @@ func (d *saveDirectory) createCandidate(preserveSecurity bool) (*os.File, string
 		access |= windows.WRITE_DAC
 	}
 	for attempts := 0; attempts < 20; attempts++ {
-		name, err := temporarySaveName()
-		if err != nil {
-			return nil, "", err
-		}
+		name := candidateSaveName(time.Now())
 		preferredAccess := access
 		if preserveSecurity {
 			preferredAccess |= windows.WRITE_OWNER

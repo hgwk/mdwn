@@ -61,3 +61,20 @@ describe("a trail with documents that are gone", () => {
     expect(show).toHaveBeenLastCalledWith("/b")
   })
 })
+
+describe("whether there is anywhere to go", () => {
+  it("follows the trail, passing over documents that are gone", () => {
+    let gone = new Set<string>()
+    const view = renderHook(({ path }) => useDocumentHistory(path, () => {}, "/w", (p) => !gone.has(p)), { initialProps: { path: "/a" as string | null } })
+    const ways = () => [view.result.current.canGoBack, view.result.current.canGoForward]
+    expect(ways()).toEqual([false, false])
+    view.rerender({ path: "/b" })
+    expect(ways()).toEqual([true, false])
+    act(() => view.result.current.back())
+    view.rerender({ path: "/a" })
+    expect(ways()).toEqual([false, true])
+    gone = new Set(["/b"])
+    view.rerender({ path: "/a" })
+    expect(ways()).toEqual([false, false])
+  })
+})

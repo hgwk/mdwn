@@ -6,11 +6,15 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"MDWN/internal/workspace"
 )
 
 // workspaceImagePrefix is where the editor asks for a picture a document embeds,
 // followed by the picture's path relative to the workspace root.
 const workspaceImagePrefix = "/workspace-image/"
+
+var readWorkspaceImage = (*workspace.Service).ReadImage // replaced in tests
 
 // workspaceImages serves the pictures documents embed, so the editor can draw
 // them in place. It is the asset server's fallback: only requests the bundled
@@ -27,9 +31,7 @@ func (h workspaceImages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	h.app.workspaceMu.Lock()
-	content, contentType, err := h.app.workspace.ReadImage(relative)
-	h.app.workspaceMu.Unlock()
+	content, contentType, err := readWorkspaceImage(h.app.workspaceReader(), relative)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -42,15 +44,15 @@ func (h workspaceImages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(content)
 }
 
-// SaveImage writes a picture pasted or dropped into a document beside it and
-// returns the name the document should embed. The content arrives as base64,
-// which is how the bridge carries bytes.
-func (a *App) SaveImage(documentPath, extension, contentBase64 string) (string, error) {
+// SaveImage writes a picture pasted or dropped into a document beside it, or
+// in the assets folder there, and returns the path the document should embed. The
+// content arrives as base64, which is how the bridge carries bytes.
+func (a *App) SaveImage(documentPath, extension, contentBase64 string, inFolder bool) (string, error) {
 	content, err := base64.StdEncoding.DecodeString(contentBase64)
 	if err != nil {
 		return "", err
 	}
 	a.workspaceMu.Lock()
 	defer a.workspaceMu.Unlock()
-	return a.workspace.SaveImage(documentPath, extension, content, time.Now())
+	return a.workspace.SaveImage(documentPath, extension, content, time.Now(), inFolder)
 }

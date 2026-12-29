@@ -3,6 +3,7 @@ import shortcutManifest from "@/lib/shortcuts.json"
 export interface Shortcut {
   readonly command: string
   readonly label: string
+  /** Empty for a command that is on a menu and has no key. */
   readonly key: string
   readonly shift: boolean
   /** Option on the Mac, Alt elsewhere. */
@@ -12,9 +13,12 @@ export interface Shortcut {
 /** One table, read by both the window listener and the guide. They used to be a
     matcher and a hardcoded list side by side, so a key could be changed in one
     and quietly become a lie in the other. */
-export const shortcuts: readonly Shortcut[] = [
-  ...shortcutManifest,
-]
+export const shortcuts: readonly Shortcut[] = shortcutManifest.filter((entry) => entry.nativeMenu !== "Format")
+
+/** The Format menu's, which act on the text the caret is in. The editor's own
+    keymap answers their keys, so that a chord pressed in another field is not
+    taken from it. */
+export const formatShortcuts: readonly Shortcut[] = shortcutManifest.filter((entry) => entry.nativeMenu === "Format")
 
 /** The listener accepted metaKey OR ctrlKey everywhere, which claims a chord on
     each platform that belongs to somebody else: on macOS Ctrl+N and Ctrl+O are
@@ -28,7 +32,11 @@ export function commandForKey(
   if (onMac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return null
   // Shift turns "]" into "}" on most layouts, so a bracket is read by where it
   // sits on the keyboard rather than by what it types.
+  // So is a letter with Option on a Mac, where Option+O types "ø". Not
+  // elsewhere: there Ctrl+Alt is how AltGr arrives, typing a letter.
   const key = event.code === "BracketRight" ? "]" : event.code === "BracketLeft" ? "["
+    : onMac && event.altKey && event.code === "Backslash" ? "\\"
+    : onMac && event.altKey && event.code?.startsWith("Key") ? event.code.slice(3).toLowerCase()
     : arrows[event.key] ?? event.key.toLowerCase()
   // Matching the letter alone made Save answer to Shift+Meta+S as well, and
   // Close tab to Shift+Meta+W. Shift is part of the chord, not a decoration.
@@ -41,8 +49,8 @@ export function commandForKey(
 }
 
 /** The arrow keys, by the name the manifest and the native menu give them. */
-const arrows: Record<string, string> = { ArrowLeft: "left", ArrowRight: "right" }
-const arrowCaps: Record<string, string> = { left: "←", right: "→" }
+const arrows: Record<string, string> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" }
+const arrowCaps: Record<string, string> = { left: "←", right: "→", up: "↑", down: "↓" }
 
 function capOf(key: string): string {
   return arrowCaps[key] ?? (key === "\\" ? "\\" : key.toUpperCase())

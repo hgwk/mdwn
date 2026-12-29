@@ -92,4 +92,3 @@ func TestStableDirectoryWritableOpenDoesNotFollowSymlink(t *testing.T) {
 		t.Fatalf("outside file changed: %v %q", err, content)
 	}
 }
-

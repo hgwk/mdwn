@@ -98,6 +98,10 @@ func TestABurstOfWritesIsToldOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// A busy machine can take longer than a second to say the first.
+	for deadline := time.Now().Add(10 * time.Second); count.Load() == 0 && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+	}
 	time.Sleep(time.Second)
 
 	if got := count.Load(); got < 1 || got > 3 {

@@ -6,6 +6,7 @@
     "companyName": "MDWN",
     "productName": "MDWN",
     "productVersion": "0.1.0",
+    "copyright": "Copyright © 2026 hgwk",
     "comments": "A local-first Markdown workspace",
     "fileAssociations": [
       {

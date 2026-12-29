@@ -12,7 +12,7 @@ function ancestorPrefix(ancestors: string[], depth: number) {
 /** Add the shortest set of ancestors that makes duplicate document names
     unique. Both slash styles are accepted because sessions can be opened from
     a Windows workspace while the UI itself uses one portable separator. */
-export function tabLabels(documents: DocumentSession[]) {
+export function tabLabels(documents: Pick<DocumentSession, "path" | "name">[]) {
   const entries = documents.map((document) => {
     const parts = pathSegments(document.path)
     return {

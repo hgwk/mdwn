@@ -1,7 +1,10 @@
 import { X } from "lucide-react"
-import { useEffect, useRef, type KeyboardEvent } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react"
 
+import { ChangedMark } from "@/components/changed-mark"
 import { TabMenu } from "@/components/tab-menu"
+import { useTabDrag } from "@/hooks/use-tab-drag"
+import { useChangedDocuments } from "@/lib/changed-documents"
 import { cn } from "@/lib/utils"
 import { tabLabels } from "@/lib/document-labels"
 import type { DocumentSession } from "@/types"
@@ -16,13 +19,16 @@ interface TabBarProps {
   documents: DocumentSession[]
   activePath: string | null
   onActivate: (path: string) => void
-  onClose: (path: string) => void | Promise<unknown>
+  onClose: (...paths: string[]) => void | Promise<unknown>
+  /** Puts a tab in the gap before the one at `slot`, or at the end. */
+  onMove: (path: string, slot: number) => void
 }
 
 
-export function TabBar({ documents, activePath, onActivate, onClose }: TabBarProps) {
+export function TabBar({ documents, activePath, onActivate, onClose, onMove }: TabBarProps) {
   const activeTab = useRef<HTMLButtonElement>(null)
   const labels = tabLabels(documents)
+  const changed = useChangedDocuments().documents
   const tabs = useRef(new Map<string, HTMLButtonElement>())
 
   // The strip scrolls once a handful of documents are open, and opening one
@@ -84,6 +90,20 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePath, documents.length])
 
+  // Moving a tab takes its element out of the page and puts it back, and the
+  // focus does not come back with it. Given back once: the documents change at
+  // every keystroke, and later ones belong to the text.
+  const movedPath = useRef<string | null>(null)
+  const [movedTo, setMovedTo] = useState("")
+  const drag = useTabDrag(onMove)
+  useLayoutEffect(() => {
+    if (!movedPath.current) return
+    const tab = tabs.current.get(movedPath.current)
+    movedPath.current = null
+    tab?.focus()
+    tab?.scrollIntoView({ block: "nearest", inline: "nearest" })
+  }, [documents])
+
   const activateFromKeyboard = (index: number) => {
     const document = documents[index]
     if (!document) return
@@ -104,6 +124,17 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
       onClose(document.path)
       return
     }
+    if (event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      // With Command as well it is Back and Forward, the window's.
+      if (event.metaKey || event.ctrlKey) return
+      event.preventDefault()
+      const slot = event.key === "ArrowLeft" ? index - 1 : index + 2
+      if (slot < 0 || slot > documents.length) return
+      movedPath.current = documents[index].path
+      setMovedTo(`${labels[index]}, tab ${event.key === "ArrowLeft" ? index : index + 2} of ${documents.length}`)
+      onMove(documents[index].path, slot)
+      return
+    }
     let nextIndex: number | null = null
     if (event.key === "ArrowRight") nextIndex = (index + 1) % documents.length
     if (event.key === "ArrowLeft") nextIndex = (index - 1 + documents.length) % documents.length
@@ -115,16 +146,20 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
   }
 
   return (
+    <>
     <div
-      className="flex min-w-0 flex-1 self-stretch overflow-x-auto"
+      className="flex min-w-0 flex-1 self-stretch overflow-x-auto [&::-webkit-scrollbar]:h-[3px] [&::-webkit-scrollbar-thumb]:border-0"
       role="tablist"
+      {...drag.strip}
       aria-label="Open documents"
     >
       {documents.map((document, index) => {
         const active = activePath === document.path
         return (
-          <TabMenu key={document.path} label={labels[index]} path={document.path} paths={documents.map((each) => each.path)} onClose={onClose}>
+          <TabMenu key={document.path} label={labels[index]} path={document.path} paths={documents.map((each) => each.path)} onClose={onClose} onMove={onMove}>
           <div
+            data-tab-slot
+            {...drag.tab(document.path)}
             className={cn(
               "group relative flex h-full min-w-32 max-w-52 items-center border-e text-xs transition-colors",
               active ? "bg-background text-foreground" : "text-muted-foreground hover:bg-sidebar-accent",
@@ -132,6 +167,9 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
           >
             {/* The spine carries over from the file tree onto the open tab. */}
             {active && <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-spine" />}
+            {(drag.slot === index || (drag.slot === documents.length && index === documents.length - 1)) && (
+              <span aria-hidden data-testid="tab-drop-slot" className={cn("absolute inset-y-0 z-10 w-0.5 bg-spine", drag.slot === index ? "start-0" : "end-0")} />
+            )}
             <button
               id={documentTabId(document.path)}
               ref={(element) => {
@@ -148,9 +186,11 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
               // front of the reader, so a background tab said nothing at all. The
               // visible label stays inside the name, so speaking the label still
               // reaches the tab.
-              aria-label={document.dirty ? `${labels[index]}, unsaved changes` : undefined}
+              aria-label={document.dirty || changed.has(document.path)
+                ? `${labels[index]}${document.dirty ? ", unsaved changes" : ""}${changed.has(document.path) ? ", changed outside MDWN" : ""}` : undefined}
               aria-selected={active}
               aria-controls={DOCUMENT_PANEL_ID}
+              aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
               tabIndex={active || (!activePath && index === 0) ? 0 : -1}
               className={cn("min-w-0 flex-1 truncate ps-3 pe-1 text-left", active && "font-medium")}
               onClick={() => onActivate(document.path)}
@@ -160,6 +200,7 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
               {labels[index]}
             </button>
             <span className="relative me-1.5 grid size-5 shrink-0 place-items-center">
+              {!document.dirty && changed.has(document.path) && <ChangedMark className="transition-opacity group-hover:opacity-0" />}
               {document.dirty && (
                 <span aria-hidden className="size-1.5 bg-spine transition-opacity group-hover:opacity-0" />
               )}
@@ -181,5 +222,7 @@ export function TabBar({ documents, activePath, onActivate, onClose }: TabBarPro
         )
       })}
     </div>
+    <span role="status" className="sr-only">{movedTo}</span>
+    </>
   )
 }

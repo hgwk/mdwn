@@ -8,13 +8,16 @@ import { recallEditorPosition, rememberEditorPosition } from "@/lib/editor-posit
 import { documentLocation, type DocumentLocation } from "@/editor/document-location"
 import { markdownWriting } from "@/editor/markdown-writing"
 import { scrollSnapshotOf, topVisibleOffset } from "@/lib/editor-viewport"
+import { takeHeldTyping } from "@/lib/held-typing"
 import { lineSeparatorOf } from "@/lib/line-breaks"
 import { useRevealedLines } from "@/hooks/use-revealed-lines"
 import { documentText } from "@/editor/file-line-breaks"
 import type { WorkspaceEntry } from "@/types"
 import { selectionReport } from "@/editor/selection-report"
-import { foldCalloutsWrittenFolded } from "@/editor/callout-fold"
-import { keepDocumentState, stateForDocument } from "@/editor/kept-state"
+import { foldWhatIsWrittenFolded } from "@/editor/written-folded"
+import { keepDocumentState, showDocument, stateForDocument } from "@/editor/kept-state"
+import { loadOutsideMarking, takeTextFromOutside } from "@/editor/outside-text"
+import { readerEdits } from "@/editor/reader-edits"
 
 interface SourceMarkdownEditorProps {
   /** Which open document this is. Undefined means nothing is remembered, which
@@ -71,14 +74,17 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
   // told apart from a re-render of the same one.
   const lastSession = useRef(documentSession)
   const capture = useRef<() => void>(() => {})
+  const rememberSoon = useRef<() => void>(() => {})
 
   useEffect(() => {
     if (!host.current) return
+    void loadOutsideMarking().catch(() => undefined)
     const extensions = [
       // Everything that makes this a Markdown editor and does not change
       // while it lives; what follows is what this component reconfigures.
       markdownWriting(() => onLinkRefusedRef.current, () => documentsRef.current),
       undoHistory.current.of(history()),
+      readerEdits,
       place.current.of(location ? documentLocation.of(location) : []),
       lineSeparator.current.of(EditorState.lineSeparator.of(lineSeparatorOf(content))),
       interaction.current.of([
@@ -93,22 +99,26 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
         if (update.docChanged && !synchronizingExternalContent.current) {
           onChangeRef.current(documentText(update.state))
         }
-        if (update.docChanged) capture.current()
+        // A height that changed, as of what a search opened, moves the text
+        // without the pane being scrolled.
+        if (update.docChanged || update.geometryChanged) capture.current()
+        if (update.docChanged || update.selectionSet) rememberSoon.current()
       }),
       selectionReport,
     ]
-    // The undo history and folds this document had when its tab was last in
-    // front, if the text is still what they were made against.
+    // The document as its tab last had it in front, undo history and folds
+    // too. If the file has changed since, the effect below brings that in.
     const { restored, state } = stateForDocument(documentSession, content, extensions)
     const editor = new EditorView({ parent: host.current, state })
     view.current = editor
+    const leaveScreen = documentSession === undefined ? undefined : showDocument(documentSession, editor)
     // Only when nothing else holds it. The pane that arrives taking the focus is
     // right when a document was opened and wrong when a control did the opening:
     // measured in the running app on the footer's view switch and on the
     // comparison's Done, the focus came here and the next press of the same key
     // typed a space into a file the reader had not chosen to edit. The formatted
     // preview beside this has always asked first.
-    if (document.activeElement === document.body || readerAskedToBeInTheDocument()) editor.focus()
+    if (readerAskedToBeInTheDocument() || document.activeElement === document.body) editor.focus()
     // A remembered offset is clamped against the document as CodeMirror measured
     // it, not against content.length: a CRLF file is shorter inside the editor
     // than the string it was built from, and an out-of-range selection throws.
@@ -128,7 +138,9 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
       // first; the offset puts the line the reader had at the top back at the
       // top, which is all that can be said without one.
       const selection = { anchor: remembered.anchor, head: remembered.head }
-      const byOffset = () => EditorView.scrollIntoView(remembered.topOffset, { y: "start" })
+      // The top of the document is where a new view already is; aligning its
+      // first line there would scroll the space above that line away.
+      const byOffset = () => remembered.topOffset ? EditorView.scrollIntoView(remembered.topOffset, { y: "start" }) : []
       try {
         editor.dispatch({
           selection,
@@ -140,9 +152,9 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
         editor.dispatch({ selection, effects: byOffset() })
       }
     }
-    // Callouts written "[!NOTE]-" open folded - the first time only. After
+    // Callouts written "[!NOTE]-" and <details> open folded - the first time only. After
     // that the folds come back as the reader left them, with the history.
-    if (!restored) foldCalloutsWrittenFolded(editor)
+    if (!restored) foldWhatIsWrittenFolded(editor)
     // The restore scrolls, and that scroll would be recorded like any other. Its
     // measurement comes back a few pixels above the line it just aligned, which
     // is the line before - so the place crept one line up the document on every
@@ -154,8 +166,25 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
       topOffset.current = topVisibleOffset(editor)
       scrollSnapshot.current = scrollSnapshotOf(editor)
       snapshotLength.current = editor.state.doc.length
+      rememberSoon.current()
     }
     capture.current = recordTop
+    const remember = () => {
+      if (documentSession === undefined) return
+      const { anchor, head } = editor.state.selection.main
+      rememberEditorPosition(documentSession, {
+        anchor, head,
+        topOffset: topOffset.current,
+        scroll: scrollSnapshot.current,
+        documentLength: snapshotLength.current,
+      })
+    }
+    // While the document is open too: the app can end without this cleanup.
+    let remembering: number | undefined
+    rememberSoon.current = () => {
+      window.clearTimeout(remembering)
+      remembering = window.setTimeout(remember, 400)
+    }
     editor.scrollDOM.addEventListener("scroll", recordTop, { passive: true })
     const settle = requestAnimationFrame(() => {
       requestAnimationFrame(() => { restoreSettled = true })
@@ -164,18 +193,12 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     return () => {
       cancelAnimationFrame(settle)
       editor.scrollDOM.removeEventListener("scroll", recordTop)
-      const { anchor, head } = editor.state.selection.main
+      window.clearTimeout(remembering)
+      leaveScreen?.()
       // The number cannot change while this editor lives - the editor is keyed on
       // it - so there is no stale value to guard against here.
-      if (documentSession !== undefined) {
-        keepDocumentState(documentSession, editor.state)
-        rememberEditorPosition(documentSession, {
-          anchor, head,
-          topOffset: topOffset.current,
-          scroll: scrollSnapshot.current,
-          documentLength: snapshotLength.current,
-        })
-      }
+      if (documentSession !== undefined) keepDocumentState(documentSession, editor.state)
+      remember()
       editor.destroy()
       view.current = null
     }
@@ -202,16 +225,15 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
   }, [workspacePath, documentPath])
 
   /** This effect is how the app answers "use the version on disk", and how it
-      picks up a file that changed while the tab sat in the background. Both
-      replace the whole text, and until now both left that replacement sitting in
-      the undo history: one reflexive keystroke put the abandoned text back, and
+      picks up a file that changed on disk. Both once left that replacement
+      sitting in the undo history: one reflexive keystroke put the abandoned text back, and
       autosave wrote it over the file the reader had just chosen to keep. Measured
       in the app - a file rewritten outside to "REPLACED FROM OUTSIDE" was gone
       after a single undo, with no prompt and no conflict banner, because the
       resolution had already refreshed the version the save checks against.
 
-      Undoing across the boundary cannot be made to mean anything either: the
-      edits before it applied to text that is no longer here. */
+      Undo takes back what the reader typed and never what came from outside; where
+      that reached their own edits it has nothing to take back. */
   useEffect(() => {
     const editor = view.current
     if (!editor) return
@@ -227,27 +249,9 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     const documentChanged = lastSession.current !== documentSession
     lastSession.current = documentSession
     if (!sourceChanged && !documentChanged) return
-    // Chosen again only for text from outside: the reader's own edits always
-    // read back exactly under the current separator, and deleting lines must not
-    // flip which ending is most common and reset the editor under them.
-    const nextSeparator = lineSeparatorOf(content)
-    const separatorChanged = editor.state.lineBreak !== nextSeparator
-
     synchronizingExternalContent.current = true
     try {
-      if (separatorChanged) {
-        editor.dispatch({
-          effects: lineSeparator.current.reconfigure(EditorState.lineSeparator.of(nextSeparator)),
-        })
-      }
-      if (documentText(editor.state) !== content) {
-        editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: content } })
-      }
-      // A line-ending-only replacement can leave CodeMirror's Text value
-      // unchanged after the facet is reconfigured, but it is still a new byte
-      // source from disk. Undo must not cross that boundary either.
-      editor.dispatch({ effects: undoHistory.current.reconfigure([]) })
-      editor.dispatch({ effects: undoHistory.current.reconfigure(history()) })
+      takeTextFromOutside(editor, content, { lineSeparator: lineSeparator.current, undoHistory: undoHistory.current }, documentChanged)
     } finally {
       synchronizingExternalContent.current = false
     }
@@ -258,7 +262,10 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     // ran on the one case it was written for.
   }, [content, documentSession])
 
-  useRevealedLines(view)
+  useRevealedLines(view, location?.documentPath)
+
+  // After the line it was opened at has the caret.
+  useEffect(() => { if (view.current) takeHeldTyping(view.current, location?.documentPath) }, [])
 
   return (
     <>

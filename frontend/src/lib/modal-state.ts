@@ -38,6 +38,8 @@ export interface ModalSources {
   quickOpen: boolean
   goingToHeading: boolean
   searching: boolean
+  openRecent: boolean
+  sendingReference: boolean
 }
 
 export function aModalIsOpen(sources: ModalSources): boolean {

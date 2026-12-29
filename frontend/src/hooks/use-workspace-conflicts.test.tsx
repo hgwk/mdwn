@@ -70,13 +70,13 @@ describe("a document that changed on disk", () => {
     expect(view.result.current.conflict).toBeNull()
   })
 
-  it("rejects a same-content replacement and uses its verified identity for Keep Mine", async () => {
+  it("uses the verified identity of a file put in its place for Keep Mine", async () => {
     bindings.SaveDocument.mockRejectedValueOnce(
       new Error('"note.md" changed on disk since it was opened'),
     )
     const view = await openDocument(useWorkspace)
     bindings.ReadDocument.mockResolvedValue({
-      ...document, content: "edited in memory", identity: "replacement-id",
+      ...document, content: "theirs", identity: "replacement-id",
     })
 
     await act(async () => { await view.result.current.saveDocument(document.path) })

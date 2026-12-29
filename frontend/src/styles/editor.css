@@ -7,6 +7,11 @@
 .mdwn-comparison .cm-mergeView { height: 100%; }
 .mdwn-comparison .cm-mergeView:focus-visible { outline: 1px solid var(--ring); outline-offset: -1px; }
 
+/* The room beside the text gives way before the text does: at the narrowest
+   window and the largest text the two columns were two letters wide. */
+.mdwn-comparison .cm-mergeView .cm-content { padding-inline: clamp(12px, 6cqi, 56px); }
+.mdwn-comparison { container-type: inline-size; }
+
 /* What the comparison marks, in this app's ink rather than the package's.
    Measured before: a changed line was tinted rgba(160,128,100,0.08), which is 13
    to 17 in RGB distance from the background across all four palettes - at the
@@ -32,6 +37,15 @@
 
 .mdwn-comparison .cm-mergeView .cm-changedText {
   background-color: color-mix(in oklch, var(--foreground) 26%, transparent);
+}
+
+/* On a tint the ink of the marks, and in the dark the words themselves, fell
+   under the 4.5:1 WCAG asks: measured at 2.99 and 3.95, and lower when softer. */
+.mdwn-comparison .cm-mergeView :is(.cm-changedLine, .cm-deletedLine, .cm-insertedLine) {
+  --muted-foreground: color-mix(in oklch, var(--foreground) 92%, var(--background));
+}
+.dark .mdwn-comparison .cm-mergeView .cm-changedText {
+  background-color: color-mix(in oklch, var(--foreground) 11%, transparent);
 }
 
 .mdwn-comparison .cm-mergeView .cm-changedLineGutter {

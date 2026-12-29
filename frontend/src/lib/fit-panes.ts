@@ -1,4 +1,4 @@
-import { settingsWidthRange } from "@/components/settings-panel"
+import { settingsWidthRange } from "@/hooks/use-settings-width"
 import { sidebarWidthRange } from "@/hooks/use-sidebar-width"
 
 /** The narrowest the document is allowed to become.

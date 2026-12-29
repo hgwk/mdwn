@@ -1,63 +1,73 @@
-import { useMemo, useState } from "react"
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react"
 
 import { ComparisonDialog } from "@/components/comparison-dialog"
-import { SettingsPanel, useSettingsPaneWidth } from "@/components/settings-panel"
-import { DocumentComparison } from "@/components/document-comparison"
-import { DocumentFooter } from "@/components/document-footer"
-import { EmptyDocumentPanel } from "@/components/empty-document-panel"
-import { EditorFailureBoundary } from "@/components/editor-failure-boundary"
+import { DocumentPane } from "@/components/document-pane"
 import { EmptyWorkspace } from "@/components/empty-workspace"
-import { MarkdownEditor } from "@/components/markdown-editor"
+import { OutlinePane } from "@/components/outline-pane"
+import { OpenRecentDialog } from "@/components/open-recent-dialog"
+import { RecoveryAlert } from "@/components/recovery-alert"
+import { ReferenceNotice } from "@/components/reference-notice"
+import { RecoveryScreen } from "@/components/recovery-screen"
 import { ShortcutGuide } from "@/components/shortcut-guide"
-import { DOCUMENT_PANEL_ID, documentTabId } from "@/components/tab-bar"
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog"
 import { WorkspaceAlerts } from "@/components/workspace-alerts"
 import { WorkspaceDialogs } from "@/components/workspace-dialogs"
 import { WorkspacePickers } from "@/components/workspace-pickers"
 import { WorkspaceSidebar } from "@/components/workspace-sidebar"
 import { WindowHeader } from "@/components/window-header"
+import { findInDocument } from "@/lib/front-editor"
 import { useReturnToTheDocument } from "@/lib/field-refusal"
 import { useTheme } from "@/hooks/use-theme"
-import { useWindowWidth } from "@/hooks/use-window-width"
-import { fitPanes, fittedPaneMaximums } from "@/lib/fit-panes"
+import { moveTab } from "@/lib/tab-order"
 import { useFavorites } from "@/hooks/use-favorites"
+import { useForgetClosed } from "@/hooks/use-forget-closed"
+import { useAgentNotes } from "@/hooks/use-agent-notes"
+import { useAgentReference } from "@/hooks/use-agent-reference"
 import { useAppCommands } from "@/hooks/use-app-commands"
 import { useDocumentNavigation } from "@/hooks/use-document-navigation"
+import { useChangedDocumentMarks } from "@/hooks/use-changed-documents"
 import { useDocumentComparison } from "@/hooks/use-document-comparison"
 import { useFavoriteEntryActions } from "@/hooks/use-favorite-entry-actions"
+import { useKeepBoth } from "@/hooks/use-keep-both"
 import { useMarkdownLinks } from "@/hooks/use-markdown-links"
 import { useWorkspaceDialogState } from "@/hooks/use-workspace-dialog-state"
 import { useTrashTarget } from "@/hooks/use-trash-target"
 import { useCommandGuide } from "@/hooks/use-command-guide"
-import { useSidebarOpen } from "@/hooks/use-sidebar-open"
-import { useSidebarWidth } from "@/hooks/use-sidebar-width"
+import { useCliCommands } from "@/hooks/use-cli-commands"
+import { useOutsideChanges } from "@/hooks/use-outside-changes"
+import { usePanes } from "@/hooks/use-panes"
+import { useClosedTabs } from "@/hooks/use-closed-tabs"
+import { useRecoveredEdits } from "@/hooks/use-recovered-edits"
+import { useRecoveryCopies } from "@/hooks/use-recovery-copies"
 import { useWorkspace } from "@/hooks/use-workspace"
+import { useWorkspaceSession } from "@/hooks/use-workspace-session"
 import { useTrashSupport } from "@/hooks/use-trash-support"
+import { usePrintDocument } from "@/hooks/use-print-document"
+import { awaitedTyping } from "@/lib/unopened-typing"
 import { usePickers } from "@/hooks/use-pickers"
 import { useWindowEvents } from "@/hooks/use-window-events"
 
+// Not needed until it is opened.
+const SettingsPanel = lazy(async () => ({ default: (await import("@/components/settings-panel")).SettingsPanel }))
+
 export function App() {
-  const workspace = useWorkspace()
+  const documentMoved = useRef((_from: string, _to: string) => {})
+  const workspace = useWorkspace((from, to) => documentMoved.current(from, to))
+  const tabsReturning = useWorkspaceSession(workspace)
+  const recoveryCopies = useRecoveryCopies(workspace)
+  const recovered = useRecoveredEdits(workspace, recoveryCopies)
+  const both = useKeepBoth(workspace)
+  const closedTabs = useClosedTabs(workspace)
+  useForgetClosed(workspace)
   const trashSupport = useTrashSupport()
   const { mode, cycleTheme, comfort, setComfort, setThemeMode } = useTheme()
-  const favorites = useFavorites(workspace.snapshot?.path ?? null, workspace.snapshot?.identity ?? "")
-  const comparison = useDocumentComparison(workspace.documents, workspace.activePath, workspace.sessionIdForPath)
+  const favorites = useFavorites(workspace.snapshot?.path ?? null, workspace.snapshot?.identity ?? "", workspace.snapshot?.tree)
+  documentMoved.current = (oldPath, newPath) => favorites.remap({ oldPath, newPath, isDir: false })
+  const comparison = useDocumentComparison(workspace.documents, workspace.activePath, workspace.sessionIdForPath, workspace.snapshot?.path, tabsReturning)
   const commandGuideVisible = useCommandGuide()
-  const sidebar = useSidebarWidth()
-  const { open: sidebarOpen, toggle: toggleSidebar } = useSidebarOpen()
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const pickers = usePickers()
-  const settingsPane = useSettingsPaneWidth()
-  const room = useWindowWidth()
-  // Both panes remember a width and neither knows about the other or about
-  // the window, which left the document 0 pixels wide at 760x520 with both
-  // widened. Drawn to fit; what the reader set is still remembered.
-  const panes = { room, sidebar: sidebarOpen ? sidebar.width : 0, settings: settingsOpen ? settingsPane.width : 0 }
-  const drawn = fitPanes(panes)
-  // What each separator announces as its maximum, so End goes where it says.
-  const reach = fittedPaneMaximums(panes)
-  // Asking for settings a second time is asking to be back in the panel.
-  const [settingsFocusNonce, setSettingsFocusNonce] = useState(0)
+  const { sidebar, sidebarOpen, toggleSidebar, settingsPane, settingsOpen, settingsFocusNonce, openSettings, closeSettings, drawn, reach, outline } = usePanes(() => workspace.reportActionError("There is no room for the outline beside the text. Widen the window, or hide the sidebar or the settings."))
+  const { outsideChangeCount, ...outsideChanges } = useOutsideChanges(comparison.compareWithBefore)
   const {
     createOpen, setCreateOpen, createFolderOpen, setCreateFolderOpen,
     renamingEntry, setRenamingEntry, movingEntry, setMovingEntry,
@@ -67,9 +77,6 @@ export function App() {
     () => workspace.documents.find((document) => document.path === workspace.activePath),
     [workspace.activePath, workspace.documents],
   )
-  // Which open document this is, rather than where it currently lives, so a
-  // rename does not rebuild the editor. Read here so the key and the editor agree.
-  const documentSession = activeDocument ? workspace.sessionIdForPath(activeDocument.path) : undefined
   // Dismissing a strip takes the button the reader just pressed out of the page,
   // and the focus with it. Both strips hand it back here, to whichever pane is
   // drawing the document.
@@ -79,11 +86,26 @@ export function App() {
   )
   useMarkdownLinks(workspace.snapshot?.path, workspace.activePath, workspace.openDocument, workspace.reportActionError)
 
-  useWindowEvents(workspace.openFile, workspace.quitApplication)
+  useWindowEvents(workspace.openFile, workspace.quitApplication, workspace.unsavedAction !== null)
+  const stopComparing = () => { both.cancel(); recovered.stopComparing(); comparison.stopComparing() }
+  // The document in front too: a comparison covers it, and its own tab is the way back.
+  const toDocument = useRef(stopComparing)
+  toDocument.current = stopComparing
+  const activateDocument = useCallback((path: string) => { toDocument.current(); workspace.activateDocument(path) }, [workspace.activateDocument])
+  const openDocument = useCallback((path: string) => { toDocument.current(); return workspace.openDocument(path) }, [workspace.openDocument])
+  const agentNotes = useAgentNotes(activeDocument && workspace.sessionIdForPath(activeDocument.path))
+  useCliCommands(workspace, { comparison: both.comparison ?? recovered.comparison ?? comparison.comparison, stopComparing, compareFiles: (left, right) => { both.cancel(); recovered.stopComparing(); comparison.compareFiles(left, right) } }, agentNotes.keep)
 
   const navigation = useDocumentNavigation(workspace)
+  const { anyChanged, openNextChanged } = useChangedDocumentMarks(workspace)
+  const printing = usePrintDocument(workspace)
+  const reference = useAgentReference(workspace, () => pickers.show("sendingReference"))
   const commands = useAppCommands({
     resolvingUnsaved: workspace.resolvingUnsaved,
+    workspaceOpen: workspace.snapshot !== null,
+    openTabs: workspace.documents.length,
+    documentOpen: activeDocument !== undefined,
+    outsideChangeCount,
     modals: {
       creatingDocument: createOpen,
       creatingFolder: createFolderOpen,
@@ -97,23 +119,51 @@ export function App() {
     onNewDocument: () => setCreateOpen(true),
     onNewFolder: () => setCreateFolderOpen(true),
     onOpenFolder: () => void workspace.openWorkspace(),
+    onOpenRecent: () => pickers.show("openRecent"),
     onQuickOpen: () => pickers.show("quickOpen"),
     onSearch: () => pickers.show("searching"),
-    onGoToHeading: () => { if (activeDocument) pickers.show("goingToHeading") },
+    onGoToHeading: () => pickers.show("goingToHeading"),
+    onFind: findInDocument,
     onCommandPalette: () => pickers.show("commands"),
     onSave: () => { if (activeDocument) void workspace.saveDocument(activeDocument.path) },
     onDuplicate: () => { if (activeDocument) void workspace.duplicateDocument(activeDocument.path) },
-    onCloseTab: () => { if (activeDocument) workspace.closeDocument(activeDocument.path) },
+    onCopyReference: reference.copySelection,
+    onSendReference: reference.send,
+    onPrint: printing.print,
+    onCloseTab: () => { if (activeDocument) void closedTabs.close(activeDocument.path) },
+    onReopenTab: () => void closedTabs.reopen(),
     ...navigation,
+    onNextChangedDocument: openNextChanged,
+    nothingFor: [...navigation.nothingFor, ...(anyChanged ? [] : ["next-changed-document", "see-changed-documents"]), ...(closedTabs.canReopen ? [] : ["reopen-closed-tab"])],
+    ...outsideChanges,
     onToggleSidebar: toggleSidebar,
-    onOpenSettings: () => {
-      setSettingsOpen(true)
-      setSettingsFocusNonce((count) => count + 1)
+    onToggleOutline: () => {
+      if (document.activeElement?.closest(".mdwn-outline")) returnToTheDocument()
+      outline.toggle()
     },
+    onOpenSettings: openSettings,
   })
 
+  const openRecent = <OpenRecentDialog open={pickers.open.openRecent} folders={workspace.recentFolders} onOpenChange={pickers.change("openRecent")} onOpen={(path) => void workspace.openRecentFolder(path)} onOpenOther={() => void workspace.openWorkspace()} onClear={workspace.clearRecentFolders} />
+
+  const recoveryAlert = <RecoveryAlert recovered={recovered} failure={recoveryCopies.failure} onDismissFailure={recoveryCopies.dismissFailure} onDismissed={returnToTheDocument} />
+
+  const settings = settingsOpen && (
+    <Suspense><SettingsPanel
+      pane={settingsPane}
+      drawnWidth={drawn.settings}
+      widthMaximum={reach.settings}
+      focusNonce={settingsFocusNonce}
+      onClose={closeSettings}
+      themeMode={mode}
+      onThemeMode={setThemeMode}
+      comfort={comfort}
+      onComfort={setComfort}
+    /></Suspense>
+  )
+
   if (!workspace.snapshot) {
-    return <EmptyWorkspace busy={workspace.busy} error={workspace.error} recentName={workspace.recentWorkspaceName} onOpen={workspace.openWorkspace} onRetryRecent={workspace.retryRecentWorkspace} />
+    return <><RecoveryScreen alert={recoveryAlert} recovered={{ ...recovered, comparison: recovered.comparison ?? comparison.comparison, stopComparing }}><EmptyWorkspace busy={workspace.busy} error={workspace.error} recentName={workspace.recentWorkspaceName} recentFolders={workspace.recentFolders} onOpen={workspace.openWorkspace} onOpenRecent={workspace.openRecentFolder} onRetryRecent={workspace.retryRecentWorkspace} />{settings}</RecoveryScreen>{openRecent}</>
   }
 
   return (
@@ -127,11 +177,14 @@ export function App() {
         onToggleSidebar={toggleSidebar}
         documents={workspace.documents}
         activePath={workspace.activePath}
-        onActivate={workspace.activateDocument}
-        onClose={workspace.closeDocument}
+        onActivate={activateDocument}
+        onClose={closedTabs.close}
+        onMove={(path, slot) => workspace.replaceDocuments((current) => moveTab(current, path, slot))}
       />
 
-      <WorkspaceAlerts workspace={workspace} activeDocument={activeDocument} onDismissed={returnToTheDocument} />
+      <WorkspaceAlerts workspace={workspace} activeDocument={activeDocument} both={both} onDismissed={returnToTheDocument} />
+      {recoveryAlert}
+      <ReferenceNotice notice={reference.notice} onDismiss={() => { returnToTheDocument(); reference.dismissNotice() }} />
 
       <div className="flex min-h-0 flex-1">
         {sidebarOpen && (
@@ -142,7 +195,7 @@ export function App() {
             favoritePaths={favorites.pathSet}
             width={drawn.sidebar}
             widthMaximum={reach.sidebar}
-            onOpenDocument={workspace.openDocument}
+            onOpenDocument={openDocument}
             onCycleTheme={cycleTheme}
             onToggleFavorite={favorites.toggle}
             onRename={setRenamingEntry}
@@ -155,7 +208,7 @@ export function App() {
             onResetIcon={workspace.resetFinderIcon}
             onNewDocument={() => setCreateOpen(true)}
             onNewFolder={() => setCreateFolderOpen(true)}
-            onOpenWorkspace={() => void workspace.openWorkspace()}
+            onOpenWorkspace={() => workspace.recentFolders.length ? pickers.show("openRecent") : void workspace.openWorkspace()}
             trashSupported={trashSupport.supported}
             trashDisplayName={trashSupport.displayName}
             onResizeStart={sidebar.beginResize}
@@ -163,89 +216,41 @@ export function App() {
           />
         )}
 
-        <section
-          /* Dismissing a strip above takes its own button out of the page and
-             the focus lands on the body; this is where it goes instead, when
-             nobody else has claimed it. */
-          ref={documentRegion}
-          id={DOCUMENT_PANEL_ID}
-          role="tabpanel"
-          aria-labelledby={activeDocument ? documentTabId(activeDocument.path) : undefined}
-          className="flex min-w-0 flex-1 flex-col"
-        >
-          {/* The key rebuilds the editor for a different document - one file's undo
-              history and line separator must not reach another - and a rename is
-              not a different document. Keyed on the path it was: the reader was
-              thrown from line 143 to line 1, undo history with it. */}
-          {comparison.comparison ? (
-            <DocumentComparison
-              left={comparison.comparison.left}
-              right={comparison.comparison.right}
-              onClose={comparison.stopComparing}
-            />
-          ) : activeDocument ? (
-            /* Keyed like the editor inside it, so a document that could not be
-               shown does not keep its message in front of the next one. */
-            <EditorFailureBoundary key={`boundary-${documentSession ?? activeDocument.path}`} label={activeDocument.name}>
-            <MarkdownEditor
-              /* This key is load-bearing, not a hint to React. It rebuilds the
-                 editor per document, which is the only thing keeping the undo
-                 history from crossing from one document into another: measured
-                 in the app on two documents holding the same text, where the
-                 history would otherwise have survived the switch and a single
-                 undo would have written the previous document's edit into this
-                 one, autosaved. The same-document half of this - text replaced
-                 from disk - is handled by the effect in source-markdown-editor
-                 that clears the history, and that comment records the data loss
-                 that earned it. */
-              key={documentSession ?? activeDocument.path}
-              documentSession={documentSession}
-              content={activeDocument.content}
-              location={{ workspacePath: workspace.snapshot.path, documentPath: activeDocument.path }}
-              documents={workspace.snapshot.tree}
-              readOnly={workspace.resolvingUnsaved}
-              cannotSave={activeDocument?.readOnly ?? false}
-              onChange={(content) => workspace.updateDocument(activeDocument.path, content)}
-              onLinkRefused={(message) => workspace.reportActionError(message)}
-            />
-            </EditorFailureBoundary>
-          ) : (
-            <EmptyDocumentPanel sidebarOpen={sidebarOpen} />
-          )}
-          {activeDocument && (
-            <DocumentFooter
-              workspacePath={workspace.snapshot.path}
-              documentPath={activeDocument.path}
-              content={activeDocument.content}
-              saveState={workspace.saveStateForPath(activeDocument.path)}
-              comparable={comparison.candidates.length > 0}
-              onCompare={comparison.openPicker}
-            />
-          )}
-        </section>
+        <DocumentPane
+          region={documentRegion}
+          workspace={workspace}
+          snapshot={workspace.snapshot}
+          activeDocument={activeDocument}
+          comparison={comparison}
+          recovered={recovered}
+          both={both}
+          sidebarOpen={sidebarOpen}
+          outsideChangeCount={outsideChangeCount}
+          onCompareChanges={outsideChanges.onCompareChanges}
+          onClearChanges={outsideChanges.onClearChanges}
+          preparingToPrint={printing.preparing}
+          note={agentNotes.note}
+          onDismissNote={() => { returnToTheDocument(); agentNotes.dismiss() }}
+        />
 
-        {settingsOpen && (
-          <SettingsPanel
-            pane={settingsPane}
-            drawnWidth={drawn.settings}
-            widthMaximum={reach.settings}
-            focusNonce={settingsFocusNonce}
-            onClose={() => setSettingsOpen(false)}
-            themeMode={mode}
-            onThemeMode={setThemeMode}
-            comfort={comfort}
-            onComfort={setComfort}
-          />
+        {/* Next to its document; the settings keep the edge of the window. */}
+        {outline.shown && activeDocument && !(both.comparison ?? recovered.comparison ?? comparison.comparison) && (
+          <OutlinePane key={workspace.sessionIdForPath(activeDocument.path)} content={activeDocument.content} />
         )}
+        {settings}
       </div>
 
+      {openRecent}
       <WorkspacePickers
         pickers={pickers}
         entries={workspace.snapshot.tree}
         activePath={workspace.activePath}
-        onOpenDocument={workspace.openDocument}
+        onOpenDocument={openDocument}
         content={activeDocument?.content ?? null}
         onRunCommand={commands.run}
+        commandListed={commands.listed}
+        panes={reference.panes}
+        onChoosePane={reference.sendTo}
       />
       <ComparisonDialog
         open={comparison.picking}
@@ -263,7 +268,7 @@ export function App() {
         movingEntry={movingEntry} setMovingEntry={setMovingEntry}
         trashTarget={trashTarget.target} onTrashOpenChange={trashTarget.changeOpen}
         trashDisplayName={trashSupport.displayName} trashRecoverable={trashSupport.recoverable}
-        onCreateDocument={workspace.createDocument} onCreateFolder={workspace.createFolder}
+        onCreateDocument={workspace.createDocument} onPasteRefused={workspace.reportActionError} onCreateFolder={workspace.createFolder}
         onRename={async (path, name, identity) => { favorites.remap(await workspace.renameEntry(path, name, identity)) }}
         /* The dialog shows the refusal beside its own field, so the strip does
            not say it a second time. A drag goes through the sidebar above and
@@ -275,6 +280,7 @@ export function App() {
       <ShortcutGuide visible={commandGuideVisible && commands.available} />
       <UnsavedChangesDialog
         action={workspace.unsavedAction}
+        unsaved={[...recoveryCopies.unsaved, ...awaitedTyping()]}
         resolving={workspace.resolvingUnsaved}
         onResolve={(choice) => void workspace.resolveUnsavedAction(choice)}
       />

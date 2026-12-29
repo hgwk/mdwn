@@ -23,12 +23,26 @@ export const bindings = {
   ActivateOpenedFile: vi.fn(),
   ConsumeLaunchPath: vi.fn(),
   QuitApplication: vi.fn(),
+  QuitCancelled: vi.fn(),
   DiskWatchActive: vi.fn(),
+  KeepRecoveryCopy: vi.fn(),
+  RemoveRecoveryCopy: vi.fn(),
+  RecoveryCopies: vi.fn(),
+  RecoveryOriginal: vi.fn(),
+  TakeCommands: vi.fn(),
+  AnswerCommand: vi.fn(),
+  CommandDocumentClosed: vi.fn(),
 }
 
 vi.mock("../../wailsjs/go/main/App", () => bindings)
-// The disk watch's event; these tests drive the disk through the bindings.
-vi.mock("../../wailsjs/runtime/runtime", () => ({ EventsOn: () => () => {} }))
+/** What listens to the backend's events, for a test that has one arrive. */
+export const listeners = new Map<string, () => void>()
+vi.mock("../../wailsjs/runtime/runtime", () => ({
+  EventsOn: (name: string, listener: () => void) => {
+    listeners.set(name, listener)
+    return () => { if (listeners.get(name) === listener) listeners.delete(name) }
+  },
+}))
 
 export const entryIdentity = "entry-id"
 export const rootIdentity = "root-id"

@@ -92,10 +92,12 @@ func (s *Service) openRelativeWorkspaceDirectory(relative string) (*saveDirector
 	return opened, nil
 }
 
-func temporarySaveName() (string, error) {
+// temporarySaveName names a file that is kept when a save is cut off.
+func temporarySaveName() string { return ".mdwn-save-" + randomSaveSuffix() }
+
+func randomSaveSuffix() string {
 	var random [12]byte
-	if _, err := rand.Read(random[:]); err != nil {
-		return "", err
-	}
-	return ".mdwn-save-" + hex.EncodeToString(random[:]), nil
+	// Never fails: crypto/rand ends the program rather than return an error.
+	_, _ = rand.Read(random[:])
+	return hex.EncodeToString(random[:])
 }

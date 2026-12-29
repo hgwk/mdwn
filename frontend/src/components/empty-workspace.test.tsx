@@ -73,3 +73,23 @@ describe("the shortcut hint on the first screen", () => {
     expect(hint(view).previousElementSibling).toBe(open)
   })
 })
+
+describe("the recent folders on the first screen", () => {
+  afterEach(cleanup)
+
+  it("open when pressed, newest first and five at most", () => {
+    const onOpenRecent = vi.fn(async () => {})
+    render(<EmptyWorkspace busy={false} error={null} onOpen={async () => {}} onOpenRecent={onOpenRecent}
+      recentFolders={["/w/one", "/w/two", "/w/3", "/w/4", "/w/5", "/w/6"]} />)
+    expect(screen.getByRole("heading", { name: "Recent" })).toBeTruthy()
+    expect(screen.getAllByRole("listitem")).toHaveLength(5)
+    fireEvent.click(screen.getByRole("button", { name: "two" }))
+    expect(onOpenRecent).toHaveBeenCalledWith("/w/two")
+  })
+
+  it("are not mentioned when there are none", () => {
+    render(<EmptyWorkspace busy={false} error={null} onOpen={async () => {}} onOpenRecent={async () => {}} />)
+    expect(screen.queryByRole("list")).toBeNull()
+    expect(screen.queryByRole("heading", { name: "Recent" })).toBeNull()
+  })
+})

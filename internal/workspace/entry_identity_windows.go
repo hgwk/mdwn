@@ -36,10 +36,18 @@ func inspectEntryIdentity(directory *saveDirectory, name string) (inspectedEntry
 	if isDir {
 		entryType = 1
 	}
-	return inspectedEntry{
+	inspected := inspectedEntry{
 		identity: opaqueEntryIdentity("windows", uint64(info.VolumeSerialNumber), fileIndex, entryType),
 		isDir:    isDir,
-	}, nil
+		created:  createdAt(info.CreationTime.Nanoseconds()),
+	}
+	if !isDir {
+		inspected.stamp = documentStamp{
+			modified: info.LastWriteTime.Nanoseconds(),
+			size:     int64(info.FileSizeHigh)<<32 | int64(info.FileSizeLow),
+		}
+	}
+	return inspected, nil
 }
 
 func openWindowsIdentity(directory *saveDirectory, name string, isDir bool) (*os.File, error) {

@@ -164,4 +164,3 @@ func TestInspectEntryRefusesAnIdentityFromABeforeItWasReplaced(t *testing.T) {
 		t.Fatalf("inspection accepted an identity belonging to a file that is gone: %q, %v", identity, err)
 	}
 }
-

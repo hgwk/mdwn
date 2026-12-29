@@ -12,7 +12,8 @@ function submit(name: string, action: string) {
 
 function deferred() {
   let resolve!: () => void
-  const promise = new Promise<void>((done) => { resolve = done })
+  // The document dialog is told the path, the folder dialog nothing.
+  const promise = new Promise<never>((done) => { resolve = () => done("/w/fresh.md" as never) })
   return { promise, resolve }
 }
 
@@ -85,7 +86,7 @@ describe("the create dialogs", () => {
   it("still closes and clears on a creation that succeeds", async () => {
     const onOpenChange = vi.fn()
     render(
-      <CreateDocumentDialog open workspacePath="/w" onOpenChange={onOpenChange} onCreate={() => Promise.resolve()} />,
+      <CreateDocumentDialog open workspacePath="/w" onOpenChange={onOpenChange} onCreate={() => Promise.resolve("/w/fresh.md")} />,
     )
 
     submit("fresh.md", "Create")
@@ -95,9 +96,8 @@ describe("the create dialogs", () => {
   })
 
   it.each(["document", "folder"])("submits the %s creation at most once", async (kind) => {
-    let finish!: () => void
-    const pending = new Promise<void>((resolve) => { finish = resolve })
-    const onCreate = vi.fn(() => pending)
+    const { promise, resolve: finish } = deferred()
+    const onCreate = vi.fn(() => promise)
     kind === "document"
       ? render(<CreateDocumentDialog open workspacePath="/w" onOpenChange={() => {}} onCreate={onCreate} />)
       : render(<CreateFolderDialog open parent="/w" onOpenChange={() => {}} onCreate={onCreate} />)
@@ -156,10 +156,10 @@ describe("the create dialogs", () => {
 
   it("names the create fields for forms and assistive technology", () => {
     const view = render(
-      <CreateDocumentDialog open workspacePath="/w" onOpenChange={() => {}} onCreate={async () => {}} />,
+      <CreateDocumentDialog open workspacePath="/w" onOpenChange={() => {}} onCreate={async () => "/w/fresh.md"} />,
     )
     expect(screen.getByRole("textbox", { name: "Document name" }).getAttribute("name")).toBe("document-name")
-    view.rerender(<CreateDocumentDialog open={false} workspacePath="/w" onOpenChange={() => {}} onCreate={async () => {}} />)
+    view.rerender(<CreateDocumentDialog open={false} workspacePath="/w" onOpenChange={() => {}} onCreate={async () => "/w/fresh.md"} />)
     view.rerender(<CreateFolderDialog open parent="/w" onOpenChange={() => {}} onCreate={async () => {}} />)
     expect(screen.getByRole("textbox", { name: "Folder name" }).getAttribute("name")).toBe("folder-name")
   })
@@ -183,5 +183,14 @@ describe("the create dialogs", () => {
     const alert = await waitFor(() => screen.getByRole("alert"))
     expect(alert.className).toContain("[overflow-wrap:anywhere]")
     expect(screen.getByRole("textbox").className).toContain("min-w-0")
+  })
+
+  it("starts empty, whatever was given up on the last time", () => {
+    const dialog = (open: boolean) => <CreateDocumentDialog open={open} workspacePath="/w" onOpenChange={() => {}} onCreate={vi.fn()} />
+    const view = render(dialog(true))
+    fireEvent.change(screen.getByRole("textbox", { name: "Document name" }), { target: { value: "half a na" } })
+    view.rerender(dialog(false))
+    view.rerender(dialog(true))
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Document name" }).value).toBe("")
   })
 })

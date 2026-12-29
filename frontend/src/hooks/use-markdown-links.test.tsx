@@ -4,12 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { useMarkdownLinks } from "@/hooks/use-markdown-links"
 import { OPEN_MARKDOWN_LINK_EVENT } from "@/lib/markdown-link"
-import { REVEAL_LINE_EVENT, takeHeldReveal } from "@/lib/reveal-line"
+import { dropHeldReveal, REVEAL_LINE_EVENT, takeHeldReveal } from "@/lib/reveal-line"
 
 describe("useMarkdownLinks", () => {
   afterEach(() => {
     cleanup()
-    takeHeldReveal()
+    dropHeldReveal()
   })
 
   it("opens a relative Markdown document inside the workspace", () => {
@@ -82,7 +82,7 @@ describe("useMarkdownLinks", () => {
     dispatchLink("other.md#target-heading")
 
     expect(openDocument).toHaveBeenCalledWith("/w/other.md")
-    expect(takeHeldReveal()).toEqual({ fragment: "target-heading" })
+    expect(takeHeldReveal("/w/other.md")).toEqual({ fragment: "target-heading" })
   })
 
   it("lets go of the fragment when the document does not open", async () => {
@@ -92,7 +92,7 @@ describe("useMarkdownLinks", () => {
     dispatchLink("other.md#target-heading")
     await act(async () => { await Promise.resolve() })
 
-    expect(takeHeldReveal()).toBeNull()
+    expect(takeHeldReveal("/w/other.md")).toBeNull()
   })
 
   it("uses the latest workspace and callback without leaking another listener", () => {

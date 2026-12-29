@@ -6,9 +6,24 @@ package workspace
 #include <copyfile.h>
 #include <sys/acl.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/attr.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 int mdwnCopyACLFD(int source, int destination) {
     return fcopyfile(source, destination, NULL, COPYFILE_ACL);
+}
+
+void mdwnCopyCreatedAndHiddenFD(int source, int destination) {
+    struct stat found;
+    if (fstat(source, &found) != 0) return;
+    struct attrlist wanted;
+    memset(&wanted, 0, sizeof wanted);
+    wanted.bitmapcount = ATTR_BIT_MAP_COUNT;
+    wanted.commonattr = ATTR_CMN_CRTIME;
+    fsetattrlist(destination, &wanted, &found.st_birthtimespec, sizeof found.st_birthtimespec, 0);
+    if (found.st_flags & UF_HIDDEN) fchflags(destination, UF_HIDDEN);
 }
 
 char *mdwnACLText(int fd) {
@@ -29,7 +44,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"sort"
+	"slices"
 
 	"golang.org/x/sys/unix"
 )
@@ -38,6 +53,9 @@ func copySaveMetadata(source, destination *os.File) error {
 	if result := C.mdwnCopyACLFD(C.int(source.Fd()), C.int(destination.Fd())); result != 0 {
 		return fmt.Errorf("copy file ACL: status %d", int(result))
 	}
+	// The day the document was made, where the volume keeps one, and whether Finder
+	// shows it. Neither is worth failing a save.
+	C.mdwnCopyCreatedAndHiddenFD(C.int(source.Fd()), C.int(destination.Fd()))
 	names, err := extendedAttributeNames(source)
 	if err != nil {
 		return err
@@ -63,7 +81,7 @@ func saveMetadataFingerprint(file *os.File) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	sort.Strings(names)
+	names = comparedAttributeNames(names)
 	hash := sha256.New()
 	hash.Write([]byte("ownership\x00"))
 	hash.Write([]byte(ownership))
@@ -84,6 +102,18 @@ func saveMetadataFingerprint(file *os.File) (string, error) {
 		C.mdwnACLFree(acl)
 	}
 	return fmt.Sprintf("%x", hash.Sum(nil)), nil
+}
+
+// comparedAttributeNames leaves out the note macOS keeps of which app last
+// touched a file. The system rewrites it during the swap of a save when that was
+// another app, so comparing it reported a conflict nobody had made on the first
+// save after any other program wrote the document.
+func comparedAttributeNames(names []string) []string {
+	compared := slices.DeleteFunc(slices.Clone(names), func(name string) bool {
+		return name == "com.apple.provenance"
+	})
+	slices.Sort(compared)
+	return compared
 }
 
 func extendedAttributeNames(file *os.File) ([]string, error) {

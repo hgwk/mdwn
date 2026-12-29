@@ -1,6 +1,5 @@
-import { foldEffect, foldService } from "@codemirror/language"
-import type { EditorState, StateEffect } from "@codemirror/state"
-import type { EditorView } from "@codemirror/view"
+import { foldService } from "@codemirror/language"
+import type { EditorState } from "@codemirror/state"
 
 import { FenceTracker } from "@/editor/fences"
 import { insideCode } from "@/editor/in-code"
@@ -16,15 +15,18 @@ import { insideCode } from "@/editor/in-code"
  * before the parser has reached it.
  */
 
-const opening = /^\s*>\s?\[![A-Za-z]+\]([+-]?)/
+const opening = /^\s*>[\s>]*\[![A-Za-z]+\]([+-]?)/
+/** How many quotes a line is in, by its marks. */
+const depthOf = (text: string) => /^[\s>]*/.exec(text)![0].replace(/\s/g, "").length
 
 function calloutRange(state: EditorState, lineFrom: number): { from: number, to: number } | null {
   const first = state.doc.lineAt(lineFrom)
   if (!opening.test(first.text)) return null
+  const depth = depthOf(first.text)
   let last = first
   while (last.number < state.doc.lines) {
     const next = state.doc.line(last.number + 1)
-    if (!/^\s*>/.test(next.text)) break
+    if (depthOf(next.text) < depth) break
     last = next
   }
   return last.number > first.number ? { from: first.to, to: last.to } : null
@@ -33,23 +35,17 @@ function calloutRange(state: EditorState, lineFrom: number): { from: number, to:
 export const calloutFolding = foldService.of((state, lineFrom) =>
   insideCode(state, lineFrom) ? null : calloutRange(state, lineFrom))
 
-/**
- * Folds the callouts written to open folded. Called once, the first time a
- * document is shown: the editor is built again for every visit, and folding on
- * each one undid the reader's own unfolding. Never inside fenced code, and
- * never over the caret, which would leave it hidden in the fold.
- */
-export function foldCalloutsWrittenFolded(view: EditorView) {
-  const effects: StateEffect<unknown>[] = []
+/** The callouts written to open folded, but for those inside fenced code. */
+export function calloutsWrittenFolded(state: EditorState) {
+  const found: { from: number, to: number }[] = []
   const fences = new FenceTracker()
   let pos = 0
-  for (const iter = view.state.doc.iterLines(); !iter.next().done; pos += iter.value.length + 1) {
+  for (const iter = state.doc.iterLines(); !iter.next().done; pos += iter.value.length + 1) {
     if (fences.step(iter.value) !== null || opening.exec(iter.value)?.[1] !== "-") continue
-    const range = calloutRange(view.state, pos)
-    if (!range || view.state.selection.ranges.some((r) => r.head > range.from && r.head <= range.to)) continue
-    effects.push(foldEffect.of(range))
+    const range = calloutRange(state, pos)
+    if (range) found.push(range)
   }
-  if (effects.length) view.dispatch({ effects })
+  return found
 }
 
 export const isCalloutOpening = (text: string) => opening.test(text)

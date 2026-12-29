@@ -16,14 +16,14 @@ function insertBlock(view: EditorView, text: string): boolean {
   const { state } = view
   if (state.readOnly) return false
   const line = state.doc.lineAt(state.selection.main.head)
-  const written = text.replace(/\n/g, state.lineBreak)
-  const body = written.replace(caret, "")
+  const body = text.replace(caret, "").replace(/\n/g, state.lineBreak)
   const filled = line.text.trim() !== ""
   const before = filled ? state.lineBreak + state.lineBreak : ""
   const from = filled ? line.to : line.from
   view.dispatch({
     changes: { from, to: line.to, insert: before + body },
-    selection: EditorSelection.cursor(from + before.length + written.indexOf(caret)),
+    // Counted in positions, where a line break is one however it is written.
+    selection: EditorSelection.cursor(from + (filled ? 2 : 0) + text.indexOf(caret)),
     scrollIntoView: true,
     userEvent: "input",
   })

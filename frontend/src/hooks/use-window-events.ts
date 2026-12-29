@@ -1,14 +1,17 @@
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 
 import { ConsumeLaunchPath } from "../../wailsjs/go/main/App"
-import { EventsOn, WindowToggleMaximise } from "../../wailsjs/runtime/runtime"
+import { EventsOn, WindowShow, WindowToggleMaximise, WindowUnminimise } from "../../wailsjs/runtime/runtime"
 
 /** What the window itself asks of the app: a double-click on the title row
-    maximises, Finder hands over a file, and the native close asks first. */
+    maximises, Finder hands over files, and the native close asks first. */
 export function useWindowEvents(
   openFile: (path: string) => Promise<unknown>,
   quitApplication: () => Promise<unknown>,
+  asking: boolean,
 ) {
+  /** Files wait for the one before them: opening one can ask a question. */
+  const opening = useRef<Promise<unknown>>(Promise.resolve())
   useEffect(() => {
     const toggleOnHeaderDoubleClick = (event: MouseEvent) => {
       const target = event.target
@@ -21,16 +24,24 @@ export function useWindowEvents(
   }, [])
 
   useEffect(() => {
-    const openPendingFile = async () => {
-      const path = await ConsumeLaunchPath()
-      if (path) await openFile(path)
+    const openPending = async () => {
+      for (let path = await ConsumeLaunchPath(); path; path = await ConsumeLaunchPath()) await openFile(path)
     }
-    const unsubscribeFileOpen = EventsOn("mdwn:file-open", () => void openPendingFile())
+    const openPendingFiles = () => { opening.current = opening.current.then(openPending).catch(() => {}) }
+    const unsubscribeFileOpen = EventsOn("mdwn:file-open", openPendingFiles)
     const unsubscribeBeforeClose = EventsOn("mdwn:before-close", () => void quitApplication())
-    void openPendingFile()
+    openPendingFiles()
     return () => {
       unsubscribeFileOpen()
       unsubscribeBeforeClose()
     }
   }, [openFile, quitApplication])
+
+  // Quitting is asked for from the Dock or by a log out as well, and the
+  // question about unsaved changes may be in a window nobody is looking at.
+  useEffect(() => {
+    if (!asking) return
+    WindowUnminimise()
+    WindowShow()
+  }, [asking])
 }

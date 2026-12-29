@@ -12,6 +12,8 @@ import (
 // name only has to be recognisable.
 const refusalNameLimit = 48
 
+const unreadable = "cannot be read with the current permissions. Allow reading it, then try again"
+
 const missingFromWorkspace = "is no longer in this workspace"
 
 func shortName(name string) string {
@@ -23,7 +25,7 @@ func shortName(name string) string {
 }
 
 func entryRefusal(err error, rawName string) error {
-	return refusal(err, rawName, missingFromWorkspace, "cannot be created here")
+	return refusal(err, rawName, missingFromWorkspace, "cannot be created here with the current permissions. Allow changing this folder, then try again")
 }
 
 // The path walk every operation goes through cannot name the operation, because
@@ -45,7 +47,7 @@ func notARealEntryRefusal(rawName string) error {
 }
 
 func openRefusal(err error, rawName string) error {
-	return refusal(err, rawName, missingFromWorkspace, "cannot be read")
+	return refusal(err, rawName, missingFromWorkspace, unreadable)
 }
 
 // Finder metadata operations name the entry and say which change was
@@ -68,7 +70,7 @@ func notMarkdownEntryRefusal(path string) error {
 }
 
 func colorRefusal(err error, rawName string) error {
-	return refusal(err, rawName, missingFromWorkspace, "cannot be given a color")
+	return refusal(err, rawName, missingFromWorkspace, "cannot be given a color with the current permissions. Allow changing it, then try again")
 }
 
 // The icon writes go through AppKit, which reports that it would not do it and
@@ -85,15 +87,19 @@ func iconResetRefusal(_ error, rawName string) error {
 
 // A path handed over by Finder may never have belonged to this workspace.
 func externalFileRefusal(err error, rawName string) error {
-	return refusal(err, rawName, "could not be found", "cannot be read")
+	return refusal(err, rawName, "could not be found", unreadable)
 }
 
 func renameRefusal(err error, rawName string) error {
-	return refusal(err, rawName, missingFromWorkspace, "cannot be renamed here")
+	return refusal(err, rawName, missingFromWorkspace, "cannot be renamed here with the current permissions. Allow changing its folder, then try again")
+}
+
+func pictureRefusal(err error, rawFolder string) error {
+	return refusal(err, rawFolder, missingFromWorkspace, "cannot be written to with the current permissions. Allow changing this folder, then try again")
 }
 
 func moveRefusal(err error, rawName string) error {
-	return refusal(err, rawName, missingFromWorkspace, "cannot be moved here")
+	return refusal(err, rawName, missingFromWorkspace, "cannot be moved here with the current permissions. Allow changing both folders, then try again")
 }
 
 func refusal(err error, rawName, missing, denied string) error {

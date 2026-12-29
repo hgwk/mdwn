@@ -68,4 +68,11 @@ describe("mathematics", () => {
 
     expect(view.contentDOM.querySelectorAll(".cm-md-math-display")).toHaveLength(1)
   })
+
+  it("does not run on over a heading or a code block from one left open", () => {
+    const view = editor("$$\nx + 1\n\n## Next\n\n$$\ny\n$$\n\n$$\nz\n\n```js\n$$\n```\n\nend\n")
+
+    expect(view.contentDOM.querySelectorAll(".cm-md-math-display")).toHaveLength(1)
+    expect(view.contentDOM.textContent).toContain("Next")
+  })
 })

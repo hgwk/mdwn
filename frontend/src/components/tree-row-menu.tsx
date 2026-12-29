@@ -1,8 +1,9 @@
 import type React from "react"
 
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { RevealEntry } from "../../wailsjs/go/main/App"
 import { ClipboardSetText } from "../../wailsjs/runtime/runtime"
+import { copyReference, sendReference } from "@/lib/copy-reference"
 import { finderLabels } from "@/lib/finder-label"
 import { isMac } from "@/lib/platform"
 import type { WorkspaceEntry } from "@/types"
@@ -42,9 +43,11 @@ export function EntryContextMenu({ entry, favorite, children, onSetIconRequest, 
         <ContextMenuItem onClick={() => void RevealEntry(entry.path).catch(() => undefined)}>{revealLabel}</ContextMenuItem>
         <ContextMenuItem onClick={() => void ClipboardSetText(entry.path)}>Copy Path</ContextMenuItem>
         <ContextMenuItem onClick={() => void ClipboardSetText(entry.relative.replace(/\\/g, "/"))}>Copy Relative Path</ContextMenuItem>
+        <ContextMenuItem onClick={() => copyReference(entry.path)}>Copy Reference for Agent</ContextMenuItem>
+        <ContextMenuItem onClick={() => sendReference(entry.path)}>Send Reference to Terminal…</ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem onClick={() => actions.onMoveRequest(entry)}>Move…</ContextMenuItem>
-        <ContextMenuItem onClick={() => actions.onRename(entry)}>Rename…</ContextMenuItem>
+        <ContextMenuItem onClick={() => actions.onRename(entry)}>Rename…<ContextMenuShortcut>F2</ContextMenuShortcut></ContextMenuItem>
         {actions.trashSupported && <ContextMenuItem variant="destructive" onClick={() => actions.onTrash(entry)}>Move to {actions.trashDisplayName}…</ContextMenuItem>}
       </ContextMenuContent>
     </ContextMenu>

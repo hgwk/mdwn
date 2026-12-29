@@ -1,210 +1,303 @@
 # MDWN
 
-MDWN is a local-first Markdown workspace for desktop. It opens an ordinary
-folder, edits its Markdown files in place, and keeps the on-disk text as the
-source of truth.
+MDWN is a Markdown editor for macOS that works on the folders you already have.
+Open one, and its Markdown files are there to read and write, drawn as what they
+mean while you type. The files stay ordinary files: there is no vault, database,
+account, sync, backlink graph or plugin system.
 
-## Product boundary
+- **Write in one view.** Headings, tables, tasks, code, mathematics, diagrams and
+  pictures are drawn in place; the line you are on shows its Markdown. What you
+  type is what is saved, byte for byte.
+- **Work beside other programs.** What an AI agent or another editor changes on disk
+  shows within seconds, marked in the document and the sidebar, and never over an
+  edit of yours that is not saved. The line you are reading stays where it is.
+- **Find things.** Open a document by part of its name, search every file, go to a
+  heading, and run any command by name.
+- **Use it from a terminal.** `mdwn plan.md:42` opens a document at a line, and an
+  agent can ask what you have selected.
 
-MDWN provides a file tree, document tabs, and one editing surface that draws
-the Markdown as what it means while you write it. It does not introduce a vault format, database, account,
-sync service, backlink graph, or plugin platform.
+## Install
 
-## Stack
+MDWN needs **macOS 13.3 or later** on **Apple Silicon**.
 
-- Wails 2 and Go for native windows and filesystem access.
-- React and TypeScript for the interface.
-- CodeMirror 6 for the Markdown editor, with a live preview drawn over the
-  text by decorations that never change its bytes.
-- shadcn/ui preset `buFz1vc` for design tokens and UI primitives.
-- IBM Plex Sans for the interface and documents, and Plex Mono for source code.
+> **Let an AI agent install it.** Paste this into Claude Code, Codex or Gemini CLI:
+>
+> ```text
+> Read https://raw.githubusercontent.com/hgwk/mdwn/master/llms.txt and install MDWN on this Mac.
+> ```
 
-Wails 2 is intentional: Wails 3 is still beta as of this repository's
-creation. Services under `internal/` do not depend on Wails so a later shell
-migration stays contained.
+### Download
+
+1. Download `MDWN-<version>-arm64.zip` from
+   [Releases](https://github.com/hgwk/mdwn/releases/latest) and unzip it.
+2. Move `MDWN.app` to `/Applications`.
+3. Open it. The app is not notarized by Apple, so macOS blocks it the first
+   time. Go to **System Settings → Privacy & Security**, scroll down and press
+   **Open Anyway** ([Apple's instructions](https://support.apple.com/en-us/102445)).
+   In a terminal, this does the same:
+
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/MDWN.app
+   ```
+
+To check the download first, put the `.sha256` file beside the zip and run
+`shasum -a 256 -c MDWN-<version>-arm64.zip.sha256`.
+
+### Build from source
+
+An app built on your own Mac is not blocked. You need the Xcode Command Line
+Tools (`xcode-select --install`), Go 1.25+ and Node.js 22.12+.
+
+```sh
+git clone https://github.com/hgwk/mdwn && cd mdwn
+make deps      # the frontend's packages, and Wails
+make install   # builds, then replaces /Applications/MDWN.app
+open /Applications/MDWN.app
+```
+
+`make install` stops when MDWN is running rather than closing it over unsaved
+edits. `make help` lists the rest.
+
+## Use
+
+Press `Cmd+O` and choose a folder. Its `.md` and `.markdown` files are listed in the
+sidebar, and `Cmd+N` makes a new one. Edits are saved by themselves, when you pause and at least every five seconds while you type.
+
+Every command is on the menu bar with its shortcut, and in the command palette
+(`Cmd+Shift+P`) under the same name. One with nothing to act on is dimmed in the menus and
+left out of the palette.
+Holding Command by itself for a moment shows the shortcuts.
+
+### Writing
+
+Every line but the one being written is drawn as what it means, as in Obsidian's live
+preview:
+
+- headings, emphasis, `==highlight==`, links, bullets, quotes, rules, and tasks as
+  checkboxes that can be pressed;
+- code blocks, highlighted in the language their fence names;
+- tables, with emphasis, code, links, pictures and mathematics in their cells, also
+  inside a list item or a quote;
+- callouts (`> [!NOTE]`; `[!NOTE]-` opens folded), footnotes (`[^1]`; pressing one goes
+  to its note and back), tags (`#project/mdwn`) and the YAML block a document opens with;
+- drawings made of box characters, which line up even with Hangul or emoji in them. A drawing or
+  table too wide for the pane scrolls sideways, and is made to fit on paper;
+- mathematics in TeX (`$x^2$`, `$$...$$`), drawn by KaTeX, and ```` ```mermaid ````
+  diagrams, or the reason one cannot be drawn;
+- pictures from the folder or the web; `![description|300](file.png)` is drawn 300 pixels
+  wide, and `|300x200` sets the height too;
+- the HTML that READMEs use: links, pictures, `<kbd>`, `<sup>`, `<mark>`, line breaks,
+  centred headers, tables and `<details>`, which folds to its `<summary>`. No HTML in a document runs, and
+  a block holding a tag MDWN does not know stays as text. A comment is a small mark.
+
+Pressing a link follows it: a heading, another document in the folder, or a web or mail
+address. On the line being written, Cmd-click does. Lines of Korean break between words. The arrow keys go into a drawn
+table, diagram or formula and show its source.
+
+- `Cmd+B` and `Cmd+I` make the selection, or the word the caret is in, bold or italic, and
+  take it back. `Cmd+K` makes it a link. `Cmd+L` makes the line a task, then checks and
+  unchecks it. `Cmd+Option+1` to `6` make headings, and `0` body text. The **Format** menu
+  holds these and the rest.
+- Enter goes on with a list or a quote, and on an empty item leaves it. Tab and Shift-Tab
+  indent and outdent an item with the items under it, and keep the numbers in order.
+- `Option+Up` and `Option+Down` move the line, the list item or the selected lines; with
+  Shift they copy them.
+- In a table, Tab goes to the next cell and Enter to the one below, each adding a row
+  after the last. The palette has the commands for rows and columns while the caret is in
+  one, and commands that insert a table, callout, code block, math block or rule.
+- Typing `](` offers the folder's documents, and `](#` this document's headings. Dragging a
+  document from the sidebar into the text links to it.
+- Cmd-click adds a caret, Option-drag draws a column of them, and `Cmd+D` adds the next
+  match. Typing a bracket, quote or emphasis mark over selected text wraps it.
+- The chevron beside a heading folds its section, as do `Cmd+Option+[` and `]`.
+- `Cmd+C` copies the Markdown. `Cmd+Shift+C` copies it formatted for Google Docs, Mail or
+  Slack; with nothing selected, the whole document. It carries the HTML MDWN draws and leaves
+  out comments, and a `<details>` block is copied and printed open. Code and TeX are copied to
+  the letter, and tasks as ☑ and ☐.
+- Formatted text pasted from a web page or a word processor arrives as Markdown: nested
+  lists, tables, code and TeX included. `Cmd+Shift+V` pastes the plain text. A web address
+  pasted over words links them.
+- A pasted or dropped picture is saved as a new file (`pasted-image-<date>-<time>.png`)
+  beside the document and embedded. Settings can put them in an `assets` folder there
+  instead.
+- `Cmd+Option+P` prints the whole document, or saves a PDF, on white and unfolded.
+
+The footer counts words and characters, or the selection's, without the Markdown marks.
+
+### Finding
+
+- `Cmd+P` opens a document by part of its name or folder, in any order; the ones shown most
+  recently come first.
+- `Cmd+Shift+F` searches every document in the folder for the words typed, as one phrase.
+  `Cmd+Option+C` matches case and `Cmd+Option+W` whole words. It stops at 200 matches, or
+  after five seconds in a very large folder, and says so. Documents that iCloud Drive has not
+  downloaded yet are passed over and counted; opening one downloads it.
+- `Cmd+F` finds and replaces in the document, with regular expressions, and can select up to
+  1,000 matches at once. A Hangul syllable is found whole, however the file composes it.
+- `Cmd+Shift+O` goes to a heading.
+- `Cmd+Option+\` shows the document's headings beside it, with the one you are reading
+  marked. Press one to go to it. In a window too narrow for both, the text keeps the room.
+- `Cmd+Option+Left` and `Right` go back to the document shown before, and forward.
+- `Cmd+Option+O` lists the last ten folders opened; so does the folder's name under the
+  sidebar.
+
+### Files and tabs
+
+Folders come first, then documents, by name, with numbers by value: `Chapter 2` before
+`Chapter 10`. The buttons above the list make a document or a folder, sort the documents by
+date modified, and close every folder. A new document can go straight into a folder: type
+`notes/today`, and a missing folder is made.
+
+`Cmd+Shift+D` duplicates the open document, and `Cmd+\` hides or shows the sidebar. With two
+documents open, the button in the footer shows them side by side.
+
+Right-click a row to rename, move or colour it, show it in Finder, copy its path or move it
+to the Trash, which always asks. A colour is the Finder's own label, and a folder can be
+given an emoji or another character as its Finder icon. F2 or a double-click renames in the
+row; open tabs and favorites follow, and nothing is ever overwritten. Drag a row onto a
+folder to move it, or onto the empty part of the list to move it to the top folder. The star
+on a row keeps it under Favorites, which are remembered for each folder and change no file.
+
+`Cmd+Shift+]` and `[` go through the tabs, `Cmd+Shift+T` reopens the one closed last, and
+`Option+Left` and `Right` move a focused one, as dragging does. A folder opens with the tabs it
+had, each at its place, and the window where it was. Undo history and folded sections are kept
+while a tab is open.
+
+MDWN does not show symbolic links, which the sidebar counts, or names that begin with a dot. It
+does not open files that are not UTF-8 text or are larger than 64 MB.
+
+### Saving, and changes from outside
+
+Closing a tab, quitting, switching folders or moving a document to the Trash saves what is left
+first, and asks only when something could not be saved.
+
+An open document with no unsaved edit takes what another program wrote within a couple of
+seconds, and files added, renamed or removed appear in the sidebar. A document that is renamed or
+moved inside the folder stays open and follows. If its file is deleted, MDWN says so and offers to
+write it again.
+
+- The margin marks what changed in an open document: a solid bar for added lines, a hatched one
+  for changed lines, a wedge where lines were removed. The footer counts them; press the count to
+  compare with the text before. `Cmd+Option+Shift+Down` and `Up` go from one to the next.
+- A changed or added document has a hollow diamond in the sidebar and on its tab until you open
+  it. `Cmd+Option+N` opens the next one, and View > Mark Changed Documents as Seen clears them all.
+  When more than 50 changed, one line says how many.
+- These marks are kept in memory only: those in a document until its tab closes, and those on
+  documents for the open folder and the last four before it.
+
+When another program changes a document you are typing in, MDWN takes the change in and marks it. It
+asks which version to keep instead when the change meets something you wrote in that tab, alters the
+end of the document, or leaves too little of the text to be sure it is the same one. Keep both… is
+offered when both can be kept, and shows them together before writing. Undo takes back your own
+edits and never what came from outside; when a change reached something you had edited, undo starts
+again from there.
+
+While another program of yours still has the document open for writing, as `command > note.md` does,
+MDWN waits for it and saves once it is done. After five seconds it says which program that is. It
+cannot see a program on another computer that shares the folder.
+
+When a drive does not answer, MDWN says so after five seconds and lets you stop waiting and go back
+to your documents.
+
+If MDWN itself is stopped in the middle of a save, the document is whole: the text before or the text
+after. What was typed since the last save can be lost. What the save left beside the document is cleared
+when the folder is next read, an hour or more later.
+
+A copy of an edit that cannot be saved is kept in `~/Library/Application Support/MDWN/Recovery`,
+readable only by you: when another program changed the same lines or still has the file open, the
+file is read-only, the disk is full, or a drive has not answered for six seconds. If MDWN ends
+before the edit is saved, the next launch offers to compare, restore or discard it. When the file
+has changed since, it can keep both, up to 2 MB.
+
+A document whose file is gone gets a copy too, edited or not, until the file is back or you close it.
+When the drive its folder is on is taken away, that is within a couple of seconds. Documents that save
+normally are never copied.
+
+### Settings
+
+`Cmd+,` opens the settings beside the document: theme, contrast, line width, spelling, where pasted
+pictures go, the terminal command and the guide for AI agents. MDWN follows the system's light or
+dark setting, and its Reduce Motion and Increase Contrast. Spelling starts off, because names and
+code are underlined as well; nothing is corrected on its own. `Cmd+=`, `Cmd+-` and `Cmd+0` size the
+whole window's contents.
+
+## Command line and AI agents
+
+The app is also the `mdwn` command. Settings > Terminal command links it at
+`~/.local/bin/mdwn`, says whether a terminal finds it, and removes it. A file or link
+that is not MDWN's own is left alone; the link of an MDWN that was moved away can be
+replaced. `make install-cli` points the link at the installed app from a source
+checkout. Settings > Guide for AI agents does what `mdwn skill setup` and `mdwn skill
+remove` do, and shows which files they write before you press anything.
+
+```sh
+mdwn notes/plan.md:42        # open a document at a line, starting MDWN if needed
+mdwn ~/notes                 # open a folder
+mdwn --wait draft.md         # return when its tab is closed (Markdown files only)
+mdwn --wait --json draft.md  # then say whether the file changed, and which lines
+mdwn --note "Only section 3, please" --from Claude plan.md  # say something above it
+mdwn diff old.md new.md      # two documents side by side, without opening either
+mdwn current --json          # the folder, document, caret line and tabs in front of you
+mdwn selection --json        # the text you have selected
+mdwn skill setup             # teach AI agents on this computer to use it
+```
+
+A document opened by `mdwn` or an agent while you are typing opens in a tab at once, and
+comes to the front when you pause.
+
+`mdwn --wait` works as the editor of a program that hands over a `.md` file:
+`EDITOR="mdwn --wait" claude`, then Ctrl+G. Codex and pi use the same key, and OpenCode
+Ctrl+X E. It does not suit git, whose
+commit message is not a `.md` file. While it waits, the terminal names the document
+to close; Ctrl+C there ends Claude Code itself. When you close the document, MDWN goes
+back to the folder you had open, and leaves the other one out of your recent folders
+unless it was already there. `--wait` also ends when another folder is opened, since
+that closes the tab. `--json` gives line numbers and never the text, and closing
+a tab is not an approval.
+
+A note is shown as plain text above its document, always marked as sent with the
+`mdwn` command, until you dismiss it. It is not written anywhere. A comparison
+follows its files as they change on disk; press the tab in front to leave it and
+return to the document.
+
+`mdwn current` also says when a document could not be saved and why, such as
+`changed-on-disk` or `read-only`, so an agent knows to leave that file alone.
+
+To hand a document to an agent from the app, Copy Reference for Agent
+(`Cmd+Shift+Option+C`) copies the open document, and the lines selected in it, as a
+reference Claude Code reads: `@/notes/plan.md#L12-20`. A path with a space, or with
+anything a shell would act on, is put in double quotes. Claude Code attaches those
+lines; Codex takes the reference as text. `mdwn '/notes/plan.md#L12-20'`
+opens the same place, without the `@`. Send Reference to Terminal
+(`Cmd+Option+K`) puts the same reference on the input line of an open rex or tmux
+pane. Both are also in the menu of a tab, a document or a folder, for the whole of
+it. MDWN never presses Return there, and never sends the text itself. The
+document is saved first, so the line numbers are the ones on disk.
+
+The command talks to the running app over a socket only your account can open.
+Nothing goes over the network. `current` never includes a document's text;
+`selection` gives only what you selected. No command changes a document: an agent
+edits the file on disk, and MDWN follows it.
+
+## Make MDWN the default for Markdown
+
+Open the app once, select any Markdown file in Finder and use **Get Info → Open with → MDWN →
+Change All**. A file opened from Finder opens its folder too.
 
 ## Development
 
-Requirements: Go 1.25+, Node.js 22+, npm, and Wails 2.15+.
+MDWN is Go and Wails 2 for the window and the files, and React, TypeScript and CodeMirror 6 for the
+interface, with shadcn/ui and IBM Plex. Wails 3 was still beta when it was begun; `internal/` does not
+depend on Wails, so a move stays contained. [AGENTS.md](AGENTS.md) holds the repository's rules.
 
 ```sh
-npm --prefix frontend install
-wails dev
+make deps      # needs Go 1.25+ and Node.js 22.12+; installs Wails too
+wails dev      # the app, following changes to the source; $(go env GOPATH)/bin/wails if it is not on your PATH
+make test      # every check: formatting, vet, Go and frontend tests
 ```
 
-Verification:
-
-```sh
-gofmt -w app.go main.go internal/workspace/*.go
-go test ./...
-go vet ./...
-go test -race ./internal/workspace
-npm --prefix frontend test
-npm --prefix frontend run build
-wails build
-```
-
-Generated bindings under `frontend/wailsjs/` are refreshed with
-`wails generate module` after changing bound Go methods.
-
-## Appearance
-
-MDWN follows the system light or dark setting. The control in the sidebar
-footer cycles system, light, and dark; a manual choice is remembered in
-`localStorage` under `mdwn.theme`.
-
-Text runs in a readable column by default, as with Obsidian's readable line
-length. Settings > Line width can let it fill the pane instead, remembered
-under `mdwn.line-width`.
-
-Settings > Spelling turns on the system's spelling check in the text. It starts
-off, because names, paths and code are underlined as well; corrections are never
-applied on their own.
-
-The palette is monotone on a single cool hue. Chrome (sidebar, toolbar, find
-panel) sits a shade behind the editor canvas so the document reads as a sheet
-in the window, and one ink stroke marks whatever is active: the open file in
-the tree, its tab, and the save state. Errors are the only thing allowed to
-carry colour.
-
-On macOS the window uses `TitleBarHiddenInset`, so the workspace button shares
-the title row with the traffic lights while reserving 88 pixels to their left.
-That row drags the window between interactive controls, and its tooltips open
-downward so they never cover the native buttons.
-
-## Favorites
-
-Use the star shown on a file or folder row to add it to the Favorites section
-at the top of the sidebar. Favorites are stored per workspace as path-only UI
-preferences; Markdown files and folders are never modified.
-
-Right-click a file or folder name to add or remove it from Favorites, or choose
-**Rename…**. Double-clicking a name opens the same rename dialog. Renaming a
-folder remaps open tabs and Favorites for all of its descendants; existing
-items are never overwritten.
-
-Drag a file or folder onto another folder to move it, or drop it on the Files
-section to move it to the workspace root. The header has separate controls for
-new documents and new folders, and one that collapses every open folder. A row's
-context menu can also reveal the item in Finder (Explorer on Windows) and copy
-its path, whole or relative to the workspace. Destructive actions always require confirmation
-and are shown only when the operating system provides a recoverable Trash.
-
-On macOS, **Assign Color** in the row context menu reads and writes the Finder
-label through the native file resource API. The same color appears as the row's
-edge and text color in MDWN. Folder context menus can also set an image as the
-Finder custom icon or restore the default icon.
-
-Drag the sidebar's right edge to resize it between 196 and 420 pixels. The
-width is remembered across launches; the focused separator also responds to
-the left and right arrow keys.
-
-## Keyboard shortcuts
-
-MDWN follows platform conventions (`Command` on macOS, `Control` elsewhere).
-The in-app guide is generated from
-[`frontend/src/lib/shortcuts.json`](frontend/src/lib/shortcuts.json), the same
-manifest used by the window listener and native File menu.
-
-- `Cmd+Q`: quit on macOS through the native app menu
-- `Cmd+Shift+O` (View → Go to Heading…): in the source view, go to any heading
-  in the document by typing part of it; with nothing typed it lists every
-  heading in order.
-- `Cmd+Shift+F`: Search in Files - every line in the workspace that holds the
-  words typed, with its document and line. Enter opens the document at that
-  line. Case is ignored; a search stops after 200 matches and says so.
-- `Cmd+Shift+]` and `Cmd+Shift+[`: the next and the previous tab.
-- Right-clicking a tab offers Close, Close Others, Close Tabs to the Right and
-  Close All; each document is closed in turn, so one that cannot be saved still
-  asks first.
-- `Cmd+=`, `Cmd+-` and `Cmd+0`: the whole window larger, smaller, and back to
-  actual size; the size is remembered.
-- `Cmd+Option+Left` and `Cmd+Option+Right`: back to the document shown before
-  (after following a link, the one the link was in) and forward again.
-- `Cmd+Shift+P`: the command palette - every command by name, the window's
-  and the editor's, each with its shortcut, and commands that insert a table,
-  a callout, a code block, a math block or a rule at the caret.
-- `Cmd+P`: Quick Open - type part of a document's name or folder and press
-  Enter to open it. Matching ignores case and takes the characters in order.
-  Before anything is typed, the documents shown most recently come first.
-- Standard undo, redo, cut, copy, paste, select-all, and find shortcuts work in
-  the editor. Each open document keeps its undo history and its folded
-  sections while its tab is in the background, unless its text changed
-  meanwhile.
-- `Cmd+B` and `Cmd+I` toggle bold and italic around the selection, and `Cmd+K`
-  makes it a link. `Cmd+L` turns each selected line into a task (`- [ ]`) or
-  checks and unchecks it. Each is an ordinary edit of the selected text.
-- Off the caret's line, a task's `- [ ]` is drawn as a checkbox; pressing it
-  changes only the character inside the box.
-- `Cmd+C` copies the Markdown itself. `Cmd+Shift+C` copies it formatted -
-  headings, emphasis, links, lists, tables - for Google Docs, Mail or Slack,
-  with the Markdown beside it for anything that takes plain text; with nothing
-  selected it copies the whole document.
-- Pasting a web or mail address over selected words makes them a link to it.
-- Formatted text pasted from a web page or a word processor arrives as Markdown
-  (headings, emphasis, links, lists, quotes, code, tables). Inside code the
-  paste stays plain, and so does Markdown copied from a code editor.
-  `Cmd+Shift+V` pastes the clipboard's plain text anywhere, as it is.
-- A picture written `![description|300](file.png)`, as Obsidian sizes one, is
-  drawn 300 pixels wide (`|300x200` sets the height too).
-- Pasting or dropping a picture saves it as a new file beside the document
-  (`pasted-image-<date>-<time>.png`, never replacing a file) and embeds it with
-  `![](name)`.
-- In a table, Tab and Shift-Tab go to the next and previous cell; Tab past the
-  last cell adds a row.
-- Tab and Shift-Tab on a list item indent and outdent it together with the
-  items nested under it, by as far as Markdown needs for it to nest (three
-  columns under `1.`), and number the numbered lists it leaves and joins again.
-- Dragging a document from the sidebar into the text inserts a link to it.
-- Typing a link's target after `](` offers the workspace's documents, inserted
-  as an ordinary relative path from the current document; after `](#` it offers
-  this document's headings.
-- A heading's section folds: press the chevron that appears beside a heading,
-  or `Cmd+Alt+[` and `Cmd+Alt+]` at the caret. Folding changes only what is
-  shown.
-- More than one caret: Cmd-click adds one (off a link), Alt-drag draws a column
-  of them, and `Cmd+D` adds the next match of the selection.
-- Typing a bracket, backtick, quote or emphasis mark over selected text wraps
-  the text in it. MDWN does not close a bracket on its own as it is opened,
-  because that would write a character you did not type.
-
-The document footer shows the word and character count, or the selection's
-while text is selected. Markdown marks such as
-heading hashes and list dashes are not counted as words.
-
-There is one view of a document, as in Obsidian's live preview. Every line but
-the one being written is drawn as what it means - headings, emphasis, links,
-tasks as checkboxes, bullets, quotes, rules, code blocks (highlighted in the
-language their fence names), callouts (`> [!NOTE]`, as GitHub and Obsidian
-write them; `[!NOTE]-` opens folded and any callout folds by its chevron),
-the YAML block a document opens with (set apart as its data, not drawn as a
-rule and a heading), footnotes (`[^1]`, raised; pressing one goes to its note and
-back), tags (`#todo`, `#project/mdwn`) as Obsidian marks them, mathematics in TeX
-(`$x^2$` in a sentence, `$$...$$` on a line or over several, drawn by KaTeX),
-diagrams in a ```` ```mermaid ```` block (drawn by Mermaid, or the reason one
-cannot be), Obsidian's `==highlight==`, the inline HTML
-people write for what Markdown cannot say
-(`<mark>`, `<u>`, `<kbd>`, `<sup>`, `<sub>`), tables, and pictures the
-document embeds from the workspace or the web - and the line with the caret
-shows its Markdown, so what is being written can always be read. Pressing a
-link follows it: a heading in the document, another Markdown document in the
-workspace, or a web or mail address. On the line being written, Cmd-click
-(Ctrl-click elsewhere) follows it instead.
-
-What another program changes on disk shows without asking: an open document
-with no unsaved edit takes the new text within a couple of seconds, and files
-added, renamed or removed in the folder appear in the tree. A document with an
-unsaved edit is left alone; its save stops at the changed file and asks which
-version to keep.
-
-Holding Command (Control outside macOS) by itself for 350ms shows a compact
-guide containing the currently supported shortcuts; releasing it dismisses the
-guide.
-
-## Markdown file association on macOS
-
-The packaged app declares itself as an editor for `.md` and `.markdown`. Open
-the app once so Launch Services registers it, then select any Markdown file in
-Finder and use **Get Info → Open with → MDWN → Change All** to make it the
-default. Opening a file from Finder uses its containing folder as the workspace
-and activates that document.
+Run `wails generate module` after changing a Go method the frontend calls, and `make notices` after
+changing a dependency: the app carries [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Shortcuts are in
+[`frontend/src/lib/shortcuts.json`](frontend/src/lib/shortcuts.json), which the menus, the palette and the
+guide read. `make release-zip` packages the app into `dist/`; the version is `info.productVersion` in
+`wails.json`.

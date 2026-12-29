@@ -46,6 +46,11 @@ export function prefersDark(): boolean {
   return window.matchMedia("(prefers-color-scheme: dark)").matches
 }
 
+/** The system's Increase Contrast, which contrast.css answers. */
+export function prefersMoreContrast(): boolean {
+  return window.matchMedia?.("(prefers-contrast: more)").matches ?? false
+}
+
 export function readComfort(): Comfort {
   return localStorage.getItem(comfortKey) === "soft" ? "soft" : "normal"
 }

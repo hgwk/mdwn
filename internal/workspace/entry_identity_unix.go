@@ -13,8 +13,13 @@ func inspectEntryIdentity(directory *saveDirectory, name string) (inspectedEntry
 	if entryType == unix.S_IFLNK {
 		return inspectedEntry{}, errSymbolicLinksUnsupported
 	}
-	return inspectedEntry{
+	inspected := inspectedEntry{
 		identity: opaqueEntryIdentity("unix", uint64(stat.Dev), uint64(stat.Ino), entryType),
 		isDir:    entryType == unix.S_IFDIR,
-	}, nil
+		created:  statCreated(&stat),
+	}
+	if !inspected.isDir {
+		inspected.stamp = documentStamp{modified: stat.Mtim.Nano(), size: stat.Size}
+	}
+	return inspected, nil
 }

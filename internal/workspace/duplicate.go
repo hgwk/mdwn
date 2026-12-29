@@ -40,6 +40,11 @@ func (s *Service) Duplicate(path, expectedIdentity string) (DocumentMutationResu
 		_ = source.Close()
 		return DocumentMutationResult{}, tooLarge
 	}
+	// Writable, whatever the document is, and read by nobody who could not read it.
+	mode := os.FileMode(0o644)
+	if info, statErr := source.Stat(); statErr == nil {
+		mode = 0o600 | info.Mode().Perm()&0o044
+	}
 	content, readErr := io.ReadAll(source)
 	closeErr := source.Close()
 	if readErr != nil {
@@ -49,7 +54,7 @@ func (s *Service) Duplicate(path, expectedIdentity string) (DocumentMutationResu
 		return DocumentMutationResult{}, duplicateRefusal(base, "could not be closed after reading", closeErr)
 	}
 	if !utf8.Valid(content) {
-		return DocumentMutationResult{}, fmt.Errorf("%q %w", base, ErrNotUTF8)
+		return DocumentMutationResult{}, notTextRefusal(base, content)
 	}
 	before, err := s.snapshotBeforeMutation()
 	if err != nil {
@@ -66,7 +71,7 @@ func (s *Service) Duplicate(path, expectedIdentity string) (DocumentMutationResu
 			suffix = fmt.Sprintf(" copy %d", index)
 		}
 		name := stem + suffix + extension
-		file, createErr := directory.createFile(name, 0o644)
+		file, createErr := directory.createFile(name, mode)
 		if errors.Is(createErr, os.ErrExist) {
 			continue
 		}
@@ -91,6 +96,7 @@ func (s *Service) Duplicate(path, expectedIdentity string) (DocumentMutationResu
 			}
 			return DocumentMutationResult{}, failure
 		}
+		s.knowOwnWrite(filepath.Join(filepath.Dir(resolved), name), directory, file)
 		if createErr = file.Close(); createErr != nil {
 			failure := discardDuplicate(directory, nil, name, createErr)
 			if remaining, ok := remainingDuplicateDocument(directory, resolved, name, created.identity); ok {

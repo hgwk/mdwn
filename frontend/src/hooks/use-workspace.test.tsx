@@ -138,13 +138,7 @@ describe("dirty document lifecycle", () => {
       path: "/w", isDir: true, workspace: { ...workspace, entries: [] }, applied: true,
     })
     const view = await openDocument(useWorkspace)
-    let trashing!: Promise<unknown>
-    act(() => { trashing = view.result.current.trashEntry("/w", trashIdentity) })
-    await waitFor(() => expect(view.result.current.unsavedAction).not.toBeNull())
-    await act(async () => {
-      await view.result.current.resolveUnsavedAction("save")
-      await trashing
-    })
+    await act(async () => { await view.result.current.trashEntry("/w", trashIdentity) })
 
     expect(bindings.SaveDocument).toHaveBeenCalledWith(
       document.path, "edited in memory", "v1", document.identity,

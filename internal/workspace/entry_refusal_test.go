@@ -74,7 +74,7 @@ func TestCreateFolderRefusesAnUnwritableParentPlainly(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected a refusal")
 	}
-	if err.Error() != `"denied" cannot be created here` {
+	if err.Error() != `"denied" cannot be created here with the current permissions. Allow changing this folder, then try again` {
 		t.Fatalf("got %q", err.Error())
 	}
 }
@@ -103,7 +103,7 @@ func TestDuplicateRefusesAnUnwritableFolderPlainly(t *testing.T) {
 	if strings.Contains(err.Error(), root) {
 		t.Fatalf("leaks an absolute path: %v", err)
 	}
-	if err.Error() != `"note copy.md" cannot be created here` {
+	if err.Error() != `"note copy.md" cannot be created here with the current permissions. Allow changing this folder, then try again` {
 		t.Fatalf("got %q", err.Error())
 	}
 }

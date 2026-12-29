@@ -4,6 +4,7 @@ import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewU
 
 import { frontMatterEnd } from "@/editor/front-matter"
 import { insideCode } from "@/editor/in-code"
+import { textRedraws } from "@/editor/redraw"
 
 /**
  * "#tag" in the text drawn as a tag, as Obsidian draws it: the words stay
@@ -46,6 +47,6 @@ export const liveTags = ViewPlugin.fromClass(class {
   decorations: DecorationSet
   constructor(view: EditorView) { this.decorations = tags(view) }
   update(update: ViewUpdate) {
-    if (update.docChanged || update.viewportChanged) this.decorations = tags(update.view)
+    if (textRedraws(update)) this.decorations = tags(update.view)
   }
 }, { decorations: (plugin) => plugin.decorations })

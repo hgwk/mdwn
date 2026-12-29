@@ -17,6 +17,11 @@ interface SaveAlertProps {
   actionError?: string | null
   readOnlyName?: string | null
   busy?: boolean
+  /** Whether both changes can be kept, or the line where they meet. */
+  both?: "ready" | { overlapLine: number } | null
+  /** How many lines only the file has, which keeping the reader's text takes off the disk. */
+  removes?: number
+  onPreviewBoth?: () => void
   onResolve: (path: string, choice: "keepMine" | "useDisk") => void
   onRestore: (path: string) => void
   onRetry: (path: string) => void
@@ -50,26 +55,26 @@ function IssueText({ issue, label }: { issue: DocumentSaveIssue; label: string }
     case "conflict":
       return <>“{label}” changed on disk since you opened it. Saving now would overwrite the other change.</>
     case "missing":
-      return <>“{label}” is no longer on disk. Your edit is the only copy left.</>
+      return <>“{label}” is no longer on disk. The text here may be the only copy left.</>
     case "workspace-unavailable":
-      return <>“{label}” cannot be saved because {location ? <>workspace folder {location}</> : "the workspace folder"} is unavailable. Your edit is still held in MDWN. {issue.detail?.toLowerCase().includes("permission denied") ? "Restore access to the folder, then retry." : "Reconnect or put the folder back, then retry."}</>
+      return <>“{label}” cannot be saved because {location ? <>workspace folder {location}</> : "the workspace folder"} is unavailable. Its text is still held in MDWN. {issue.detail?.toLowerCase().includes("permission denied") ? "Restore access to the folder, then retry." : "Reconnect or put the folder back, then retry."}</>
     case "workspace-missing":
       return <>“{label}” cannot be saved because {location ? <>workspace location {location}</> : "the workspace location"} is no longer a folder. Your edit is still held in MDWN. Restore the original workspace folder, then retry.</>
     case "parent-missing":
-      return <>“{label}” cannot be saved because {location ? <>its parent folder {location} is missing</> : "a parent folder is missing"}. Your edit is still held in MDWN. Recreate the folder, then retry.</>
+      return <>“{label}” cannot be saved because {location ? <>its parent folder {location} is missing</> : "a parent folder is missing"}. Its text is still held in MDWN. Recreate the folder, then retry.</>
     case "workspace-replaced":
       return <>“{label}” cannot be saved because {location ? <>workspace folder {location}</> : "the workspace folder"} was replaced. Your edit is still held in MDWN. Put the original workspace folder back, then retry.</>
     case "read-only":
       return <>“{label}” cannot be saved: the document or its folder is read-only. Your edit is still held in MDWN. Allow writing, then retry.</>
     case "locked":
-      return <>“{label}” cannot be saved because it is open in another program. Close it there, then retry.</>
+      return <>“{label}” cannot be saved because it is open in another program{issue.program && <>, “<bdi>{issue.program}</bdi>”</>}. Your edit is still held in MDWN, and is saved once that program lets go of the file.</>
     default:
       return <>“{label}” could not be saved.</>
   }
 }
 
 export function SaveAlert({
-  issue, issueLabel, actionError, readOnlyName, busy = false,
+  issue, issueLabel, actionError, readOnlyName, busy = false, both = null, removes = 0, onPreviewBoth,
   onResolve, onRestore, onRetry, onDismiss,
 }: SaveAlertProps) {
   // Disabled while the attempt runs, and disabling the button the reader pressed
@@ -82,9 +87,9 @@ export function SaveAlert({
   if (!issue && !actionError && !readOnlyName) return null
   if (!issue && !actionError) {
     return (
-      <div role="status" className="flex shrink-0 items-center gap-3 border-b bg-muted px-4 py-2 text-[11px] leading-5 text-muted-foreground">
+      <div role="status" className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b bg-muted px-4 py-2 text-[11px] leading-5 text-muted-foreground">
         <span aria-hidden className="size-1.5 shrink-0 bg-muted-foreground" />
-        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <span className="min-w-0 flex-1 basis-72 [overflow-wrap:anywhere]">
           “{shortenPath(readOnlyName ?? "")}” cannot be saved: the document or its folder is read-only.
         </span>
       </div>
@@ -113,14 +118,20 @@ export function SaveAlert({
       <div
       role="alert"
       aria-busy={issue && busy ? true : undefined}
-      className="flex shrink-0 items-center gap-3 border-b bg-muted px-4 py-2 text-[11px] leading-5"
+      className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b bg-muted px-4 py-2 text-[11px] leading-5"
     >
       <span aria-hidden className="size-1.5 shrink-0 bg-destructive" />
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" title={issue?.path}>
+      <span className="min-w-0 flex-1 basis-72 [overflow-wrap:anywhere]" title={issue?.path}>
         {issue && label ? <IssueText issue={issue} label={label} /> : actionDetail}
         {issue?.detail && <span className="block text-muted-foreground">{issue.detail}</span>}
         {issue?.kind === "generic" && issue.message !== `“${label}” could not be saved.` && (
           <span className="block text-muted-foreground">{reasonOnly(issue.message, issue.path)}</span>
+        )}
+        {issue?.kind === "conflict" && both && both !== "ready" && (
+          <span className="block text-muted-foreground">Both changes touch line {both.overlapLine}, so only one version can be kept.</span>
+        )}
+        {issue?.kind === "conflict" && removes > 0 && (
+          <span className="block text-muted-foreground">Keeping yours removes {removes === 1 ? "1 line that is" : `${removes} lines that are`} only on disk.</span>
         )}
         {showActionDetail && <span className="block text-muted-foreground">{actionDetail}</span>}
       </span>
@@ -138,14 +149,19 @@ export function SaveAlert({
           </Button>
         </>
       ) : issue?.kind === "conflict" && issue.diskVersion && issue.diskIdentity ? (
-        <>
+        <span className="flex flex-wrap justify-end gap-x-3 gap-y-1">
+          {both === "ready" && (
+            <Button size="xs" variant="outline" disabled={busy} onClick={onPreviewBoth}>
+              Keep both…
+            </Button>
+          )}
           <Button ref={keepMine} size="xs" variant="outline" disabled={busy} onClick={() => onResolve(issue.path, "keepMine")}>
             Keep my version
           </Button>
           <Button ref={useDisk} size="xs" variant="outline" disabled={busy} onClick={() => onResolve(issue.path, "useDisk")}>
             Use the version on disk
           </Button>
-        </>
+        </span>
       ) : issue?.kind === "conflict" ? (
         <span role="status" className="shrink-0 text-muted-foreground">Checking the disk…</span>
       ) : (

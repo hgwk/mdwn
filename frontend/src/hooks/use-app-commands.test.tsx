@@ -2,7 +2,9 @@
 import { renderHook } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
+const SetAvailableCommands = vi.fn(async (_commands: string[]) => {})
 vi.mock("../../wailsjs/runtime/runtime", () => ({ EventsOn: () => () => {} }))
+vi.mock("../../wailsjs/go/main/App", () => ({ SetAvailableCommands }))
 
 const { useAppCommands } = await import("@/hooks/use-app-commands")
 const { commandIsAvailable } = await import("@/hooks/use-app-commands")
@@ -21,26 +23,44 @@ const noModals = {
   quickOpen: false,
   goingToHeading: false,
   searching: false,
+  openRecent: false,
+  sendingReference: false,
 }
 
 const handlers = (overrides = {}) => ({
   resolvingUnsaved: false,
+  workspaceOpen: true,
+  openTabs: 2,
+  documentOpen: true,
+  outsideChangeCount: 1,
   modals: noModals,
   onNewDocument: () => {},
   onNewFolder: () => {},
   onOpenFolder: () => {},
+  onOpenRecent: () => {},
   onQuickOpen: () => {},
   onSearch: () => {},
   onGoToHeading: () => {},
+  onFind: () => {},
   onSave: () => {},
   onDuplicate: () => {},
+  onCopyReference: () => {},
+  onNextChangedDocument: () => {},
+  onSendReference: () => {},
+  onPrint: () => {},
+  onNextChange: () => {},
+  onPreviousChange: () => {},
+  onCompareChanges: () => {},
+  onClearChanges: () => {},
   onCloseTab: () => {},
+  onReopenTab: () => {},
   onNextTab: () => {},
   onBack: () => {},
   onCommandPalette: () => {},
   onForward: () => {},
   onPreviousTab: () => {},
   onToggleSidebar: () => {},
+  onToggleOutline: () => {},
   onToggleSource: () => {},
   onOpenSettings: () => {},
   ...overrides,
@@ -65,6 +85,19 @@ describe("whether the window is taking commands", () => {
 
   it("is not, while a guarded action is settling", () => {
     expect(commandIsAvailable(handlers({ resolvingUnsaved: true }))).toBe(false)
+  })
+
+  /** On the first screen Cmd+P raised a switcher nothing drew, and with it
+      "up" every later command stood down, Cmd+O included. */
+  it("runs only what needs no folder while none is open", () => {
+    const ran: string[] = []
+    const { result } = renderHook(() => useAppCommands(handlers({
+      workspaceOpen: false,
+      onQuickOpen: () => ran.push("quick-open"), onNewDocument: () => ran.push("new-document"),
+      onOpenFolder: () => ran.push("open-folder"), onOpenRecent: () => ran.push("open-recent"),
+    })))
+    for (const command of ["quick-open", "new-document", "open-folder", "open-recent"]) result.current.run(command)
+    expect(ran).toEqual(["open-folder", "open-recent"])
   })
 
   it("is reported back, so the guide can say the same thing the guard does", () => {
@@ -95,5 +128,69 @@ describe("the manifest and the handlers behind it", () => {
 
   it("offers every handler it carries", () => {
     expect(dispatched.filter((command) => !listed.includes(command))).toEqual([])
+  })
+})
+
+/** The native menu dims what the window would refuse, from this list. */
+describe("what the menus are told", () => {
+  const told = (overrides = {}) => {
+    SetAvailableCommands.mockClear()
+    renderHook(() => useAppCommands(handlers(overrides)))
+    return SetAvailableCommands.mock.calls.at(-1)![0]
+  }
+
+  it("names every command with documents open", () => {
+    expect(told()).toEqual(shortcuts.map((shortcut) => shortcut.command))
+  })
+
+  it("leaves out what needs a folder on the first screen", () => {
+    expect(told({ workspaceOpen: false, documentOpen: false, openTabs: 0 }))
+      .toEqual(["open-folder", "open-recent", "zoom-in", "zoom-out", "zoom-reset", "open-settings"])
+  })
+
+  it("leaves out what needs a document while none is open", () => {
+    const names = told({ documentOpen: false, openTabs: 0 })
+    for (const command of ["save", "duplicate-document", "close-tab", "find", "go-to-heading", "next-tab", "previous-tab"])
+      expect(names).not.toContain(command)
+    for (const command of ["new-document", "quick-open", "search-workspace", "reopen-closed-tab"])
+      expect(names).toContain(command)
+  })
+
+  it("leaves out moving between tabs with one open", () => {
+    const names = told({ openTabs: 1 })
+    expect(names).not.toContain("next-tab")
+    expect(names).toContain("close-tab")
+  })
+
+  it("leaves out going through outside changes while there are none", () => {
+    const names = told({ outsideChangeCount: 0 })
+    for (const command of ["next-change", "previous-change", "compare-changes", "clear-changes"])
+      expect(names).not.toContain(command)
+  })
+
+  it("names nothing while a dialog is up", () => {
+    expect(told({ modals: { ...noModals, creatingDocument: true } })).toEqual([])
+  })
+
+  it("says it again only when it changes", () => {
+    SetAvailableCommands.mockClear()
+    const { rerender } = renderHook(({ openTabs }) => useAppCommands(handlers({ openTabs })), { initialProps: { openTabs: 2 } })
+    rerender({ openTabs: 3 })
+    expect(SetAvailableCommands).toHaveBeenCalledTimes(1)
+    rerender({ openTabs: 1 })
+    expect(SetAvailableCommands).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("a command with nothing to act on", () => {
+  it("is dimmed in the menus and still harmless to press", () => {
+    SetAvailableCommands.mockClear()
+    const onBack = vi.fn()
+    const { result } = renderHook(() => useAppCommands(handlers({ nothingFor: ["go-back"], onBack })))
+    expect(SetAvailableCommands.mock.lastCall?.[0]).not.toContain("go-back")
+    expect(SetAvailableCommands.mock.lastCall?.[0]).toContain("go-forward")
+    // The menu can be a moment behind two quick presses; the key must not be.
+    result.current.run("go-back")
+    expect(onBack).toHaveBeenCalledOnce()
   })
 })

@@ -50,7 +50,7 @@ describe("workspace activation snapshots", () => {
     bindings.ReopenWorkspace.mockResolvedValue(initial)
     bindings.RefreshWorkspace.mockResolvedValue(initial)
     bindings.ReadDocument.mockResolvedValue({
-      ...document, content: "old", version: "old-v1", identity: "old-id", readOnly: false,
+      ...document, content: "old\nend\n", version: "old-v1", identity: "old-id", readOnly: false,
     })
     const view = renderHook(() => useWorkspace())
     await act(async () => {
@@ -58,7 +58,7 @@ describe("workspace activation snapshots", () => {
       await view.result.current.openDocument(document.path)
     })
     const latest = {
-      ...document, content: "latest", version: "latest-v2", identity: "latest-id", readOnly: true,
+      ...document, content: "latest\nend\n", version: "latest-v2", identity: "latest-id", readOnly: true,
     }
     bindings.OpenFile.mockResolvedValue({
       workspace: initial, document: latest,

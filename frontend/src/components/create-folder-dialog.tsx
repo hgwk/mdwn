@@ -28,6 +28,9 @@ export function CreateFolderDialog({ open, parent, onOpenChange, onCreate }: Cre
     submittingRef.current = false
     setSubmitting(false)
     if (!open) return
+    // A name given up on last time, perhaps in another folder, is not the start
+    // of this one.
+    setName("")
     setRefusal(null)
   }, [open, parent])
   const changeOpen = (nextOpen: boolean) => {

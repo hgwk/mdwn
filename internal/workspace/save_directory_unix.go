@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -52,8 +53,21 @@ func (d *saveDirectory) openFile(name string, writable bool) (*os.File, error) {
 	if writable {
 		flags = unix.O_RDWR | unix.O_CLOEXEC | unix.O_NOFOLLOW
 	}
-	fd, err := unix.Openat(int(d.file.Fd()), name, flags, 0)
+	// Without waiting: a named pipe put in a document's place since its path was
+	// looked at would hold the window up until something wrote to it.
+	fd, err := unix.Openat(int(d.file.Fd()), name, flags|unix.O_NONBLOCK, 0)
 	if err != nil {
+		return nil, err
+	}
+	var found unix.Stat_t
+	if err = unix.Fstat(fd, &found); err == nil && found.Mode&unix.S_IFMT != unix.S_IFREG {
+		err = notARealEntryRefusal(name)
+	}
+	if err == nil {
+		err = unix.SetNonblock(fd, false)
+	}
+	if err != nil {
+		_ = unix.Close(fd)
 		return nil, err
 	}
 	return os.NewFile(uintptr(fd), name), nil
@@ -61,10 +75,7 @@ func (d *saveDirectory) openFile(name string, writable bool) (*os.File, error) {
 
 func (d *saveDirectory) createCandidate(_ bool) (*os.File, string, error) {
 	for attempts := 0; attempts < 20; attempts++ {
-		name, err := temporarySaveName()
-		if err != nil {
-			return nil, "", err
-		}
+		name := candidateSaveName(time.Now())
 		fd, err := unix.Openat(int(d.file.Fd()), name, unix.O_RDWR|unix.O_CREAT|unix.O_EXCL|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0o600)
 		if errors.Is(err, os.ErrExist) {
 			continue

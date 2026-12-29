@@ -1,11 +1,13 @@
 package workspace
 
 import (
+	"os"
 	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
@@ -27,15 +29,26 @@ type SearchMatch struct {
 type SearchResult struct {
 	Matches  []SearchMatch `json:"matches"`
 	Complete bool          `json:"complete"`
+	// NotDownloaded is how many documents were passed over for being only in the
+	// cloud, where reading one downloads it.
+	NotDownloaded int `json:"notDownloaded"`
 }
 
-// How much one search may take. It runs under the lock saves wait on, so it is
-// bounded by both what a reader can use and how long a save may be held up.
+// How much one slice of a search may take: how long it can go on after a later
+// search was asked for or another folder opened. The results are bounded by what
+// a reader can use.
 const searchMatchLimit = 200
 
 var searchBudget = 300 * time.Millisecond
 
-const snippetRunes = 160
+// How much of a line a result carries; how much of that is sure to be visible,
+// about what the dialog fits of the widest letters, Hangul; and how much is
+// kept ahead of a match brought into view.
+const (
+	snippetRunes   = 160
+	snippetVisible = 32
+	snippetLead    = 12
+)
 
 var lineBreak = regexp.MustCompile(`\r\n|\r|\n`)
 
@@ -46,58 +59,94 @@ var lineBreak = regexp.MustCompile(`\r\n|\r|\n`)
 // at a time took 230ms. Sixteen gained little more.
 const searchWorkers = 8
 
-// Search finds the query in the workspace's documents, case-insensitively and
-// with both sides composed (NFC), since macOS hands back names and often text
-// decomposed while the field holds what was typed. Documents are read through
-// the same checked path as opening one, from the list the last scan made, so a
-// search reaches nothing a reader could not open; one that cannot be read -
+// Search is one search on its way through the workspace, a slice at a time so
+// that it can be stopped in between. It goes through the
+// documents the last scan had listed when it started.
+type Search struct {
+	wanted  searchTerm
+	root    os.FileInfo
+	entries []Entry
+	// found is what each document holds, and nil for one not searched yet.
+	found   []*[]SearchMatch
+	batches []searchBatch
+	// See SearchResult.NotDownloaded.
+	notDownloaded atomic.Int64
+}
+
+// StartSearch looks for the query in the workspace's documents, case-insensitively unless
+// the options say otherwise, with both sides composed (NFC), since macOS hands back names and often text
+// decomposed while the field holds what was typed. Nothing is read until
+// ContinueSearch.
+func (s *Service) StartSearch(query string, options SearchOptions) *Search {
+	search := &Search{wanted: newSearchTerm(query, options), root: s.rootInfo}
+	if search.wanted.text == "" || s.root == "" {
+		return search
+	}
+	search.entries = documentEntries(s.lastSnapshot.Tree)
+	search.found = make([]*[]SearchMatch, len(search.entries))
+	search.batches = s.searchBatches(search.entries)
+	return search
+}
+
+// ContinueSearch searches for one more slice of time and says whether that was
+// the last. Documents are read through the same checked path as opening one, so
+// a search reaches nothing a reader could not open; one that cannot be read -
 // gone, too large, not UTF-8 - is passed over rather than failing the search.
 //
 // Documents are read several at a time but reported in the order of the tree,
 // so the first results are always the same ones whichever read finished first.
-// Reading only looks at the service, never changes it, and the caller holds the
-// lock every change takes, so the reads cannot see the workspace move.
-func (s *Service) Search(query string) (SearchResult, error) {
-	wanted := strings.ToLower(norm.NFC.String(strings.TrimSpace(query)))
-	result := SearchResult{Matches: []SearchMatch{}, Complete: true}
-	if wanted == "" || s.root == "" {
-		return result, nil
+// It only looks at which folder is open, so a Reader can do it while the service
+// goes on saving; a document then has the text of before the save or of after.
+func (s *Service) ContinueSearch(search *Search) (bool, error) {
+	if len(search.batches) == 0 {
+		return true, nil
 	}
-	// The root is checked once on each side of the search rather than per
+	if s.rootInfo == nil || !os.SameFile(s.rootInfo, search.root) {
+		// Another folder was opened since the slice before.
+		return true, nil
+	}
+	// The root is checked once on each side of the slice rather than per
 	// document; between, every folder is opened against the root's identity,
 	// so a root swapped for another folder mid-search is never read.
 	if err := s.validateWorkspaceRoot(); err != nil {
-		return result, err
+		return true, err
 	}
-	entries := documentEntries(s.lastSnapshot.Tree)
-	found := s.searchDocuments(entries, wanted, time.Now().Add(searchBudget))
+	enough := s.searchDocuments(search, time.Now().Add(searchBudget))
 	if err := s.validateWorkspaceRoot(); err != nil {
-		return SearchResult{Matches: []SearchMatch{}}, err
+		search.found = make([]*[]SearchMatch, len(search.entries))
+		return true, err
 	}
-	for index := range entries {
-		if found[index] == nil {
-			// Not reached before the budget ran out, or before enough was found.
+	search.batches = unsearched(search.batches, search.found)
+	return enough || len(search.batches) == 0, nil
+}
+
+// Result is what has been found so far, up to the first document not searched.
+func (search *Search) Result() SearchResult {
+	result := SearchResult{
+		Matches: []SearchMatch{}, Complete: true, NotDownloaded: int(search.notDownloaded.Load()),
+	}
+	for _, matches := range search.found {
+		if matches == nil {
+			// Not reached before the time ran out, or before enough was found.
 			result.Complete = false
 			break
 		}
-		for _, match := range *found[index] {
+		for _, match := range *matches {
 			result.Matches = append(result.Matches, match)
 			if len(result.Matches) >= searchMatchLimit {
 				// Stopping inside a document leaves its later lines unsearched.
 				result.Complete = false
-				return result, nil
+				return result
 			}
 		}
 	}
-	return result, nil
+	return result
 }
 
 // searchDocuments reads documents, a folder's batch at a time, until each is
 // searched, the deadline passes, or the documents searched from the start of
-// the tree hold enough matches. A nil entry was not searched.
-func (s *Service) searchDocuments(entries []Entry, wanted string, deadline time.Time) []*[]SearchMatch {
-	found := make([]*[]SearchMatch, len(entries))
-	batches := s.searchBatches(entries)
+// the tree hold enough matches, which it reports.
+func (s *Service) searchDocuments(search *Search, deadline time.Time) bool {
 	var (
 		next     atomic.Int64
 		enough   atomic.Bool
@@ -109,47 +158,57 @@ func (s *Service) searchDocuments(entries []Entry, wanted string, deadline time.
 		workers sync.WaitGroup
 	)
 	keepGoing := func() bool { return !enough.Load() && !time.Now().After(deadline) }
-	record := func(index int, matches []SearchMatch) bool {
-		frontier.Lock()
-		found[index] = &matches
-		for reached < len(entries) && found[reached] != nil {
-			matched += len(*found[reached])
+	advance := func() {
+		for reached < len(search.found) && search.found[reached] != nil {
+			matched += len(*search.found[reached])
 			reached++
 		}
 		if matched >= searchMatchLimit {
 			enough.Store(true)
 		}
+	}
+	advance()
+	record := func(index int, matches []SearchMatch) bool {
+		frontier.Lock()
+		search.found[index] = &matches
+		advance()
 		frontier.Unlock()
 		return keepGoing()
 	}
-	for range min(searchWorkers, len(batches)) {
+	for range min(searchWorkers, len(search.batches)) {
 		workers.Add(1)
 		go func() {
 			defer workers.Done()
 			for {
 				at := int(next.Add(1) - 1)
-				if at >= len(batches) || !keepGoing() {
+				// The first batch is begun whatever the time, so that every slice
+				// gets further than the one before.
+				if at >= len(search.batches) || (at > 0 && !keepGoing()) {
 					return
 				}
-				s.searchBatchDocuments(batches[at], entries, wanted, record)
+				s.searchBatchDocuments(search, search.batches[at], record)
 			}
 		}()
 	}
 	workers.Wait()
-	return found
+	return enough.Load()
 }
 
-func matchLines(entry Entry, content, wanted string) []SearchMatch {
+func matchLines(entry Entry, content string, wanted searchTerm) []SearchMatch {
 	var matches []SearchMatch
 	for number, line := range lineBreak.Split(content, -1) {
 		composed := norm.NFC.String(line)
-		at := strings.Index(strings.ToLower(composed), wanted)
+		compared := wanted.options.comparable(composed)
+		at := wanted.find(compared)
 		if at < 0 {
 			continue
 		}
 		matches = append(matches, SearchMatch{
 			Path: entry.Path, Relative: entry.Relative, Name: entry.Name,
-			Line: number + 1, Text: snippet(composed, at),
+			Line: number + 1,
+			// Counted in runes, which lowering a letter keeps while its bytes may
+			// change.
+			Text: snippet(composed, utf8.RuneCountInString(compared[:at]), utf8.RuneCountInString(wanted.text)),
 		})
 		if len(matches) >= searchMatchLimit {
 			break
@@ -170,22 +229,24 @@ func documentEntries(entries []Entry) []Entry {
 	return found
 }
 
-// snippet is the line, trimmed, and when it is long, the stretch around the
-// match so the match is never cut off the end of what is shown.
-func snippet(line string, at int) string {
+// snippet is the line, trimmed, or the stretch of it around the match, which
+// starts at the given rune of the line. A result is drawn on one line and cut
+// off where the dialog ends, so a match further along than that is brought
+// near the start: found and not visible, it reads as a wrong result.
+func snippet(line string, at, length int) string {
+	fromStart := strings.TrimLeftFunc(line, unicode.IsSpace)
+	at -= utf8.RuneCountInString(line) - utf8.RuneCountInString(fromStart)
 	runes := []rune(strings.TrimSpace(line))
-	if len(runes) <= snippetRunes {
-		return string(runes)
+	start := 0
+	if at+length > snippetVisible {
+		start = max(0, at-snippetLead)
 	}
-	// The match's place in runes, counted on the untrimmed line and then moved
-	// by what trimming took from the front.
-	lead := utf8.RuneCountInString(line) - utf8.RuneCountInString(strings.TrimLeft(line, " \t"))
-	start := max(0, min(utf8.RuneCountInString(line[:min(at, len(line))])-lead-snippetRunes/4, len(runes)-snippetRunes))
-	text := string(runes[start : start+snippetRunes])
+	end := min(len(runes), start+snippetRunes)
+	text := string(runes[start:end])
 	if start > 0 {
 		text = "…" + text
 	}
-	if start+snippetRunes < len(runes) {
+	if end < len(runes) {
 		text += "…"
 	}
 	return text

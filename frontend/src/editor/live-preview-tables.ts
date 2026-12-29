@@ -1,6 +1,13 @@
 import { syntaxTree } from "@codemirror/language"
 import { type EditorState, type Extension, StateField } from "@codemirror/state"
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view"
+import { type SyntaxNode, Tree } from "@lezer/common"
+
+import { keepKoreanWords } from "@/editor/korean-lines"
+import { linkReferences, type LinkReferences, referencesOf } from "@/editor/link-references"
+import { type QuoteLook, quoteLook } from "@/editor/live-preview-blocks"
+import { katexReady, loaded } from "@/editor/math"
+import { drawCellText } from "@/editor/table-cell-text"
 
 /**
  * A table drawn as a table, as Obsidian draws one, while the caret is not in it.
@@ -15,15 +22,35 @@ import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemir
  * the preview is drawn by.
  */
 
-interface TableSpan { from: number; to: number; text: string }
+interface TableSpan {
+  /** From the start of the table's first line, its quote marks and indent with it. */
+  from: number
+  to: number
+  /** The rows alone, a line each. */
+  text: string
+  /** What stands before the table on its first line. */
+  lead: string
+  quote: QuoteLook | null
+}
 
 class DrawnTable extends WidgetType {
-  constructor(readonly text: string, readonly from: number) { super() }
+  /** Whether what draws mathematics was there: a formula drawn before it loaded
+      is its TeX, and is drawn again after. */
+  readonly mathReady: boolean
+  constructor(readonly table: TableSpan, readonly references: LinkReferences) {
+    super()
+    this.mathReady = !table.text.includes("$") || katexReady()
+  }
 
-  eq(other: DrawnTable) { return other.text === this.text && other.from === this.from }
+  eq(other: DrawnTable) {
+    const { text, lead, quote } = this.table
+    return other.references === this.references && other.table.text === text && other.table.lead === lead
+      && other.table.quote?.className === quote?.className && other.table.quote?.style === quote?.style
+      && other.mathReady === this.mathReady
+  }
 
   toDOM(view: EditorView) {
-    const [head, delimiter, ...body] = this.text.split(/\r\n|\r|\n/).map(cellsOf)
+    const [head, delimiter, ...body] = this.table.text.split("\n").map(cellsOf)
     const align = (delimiter ?? []).map((cell) => {
       const left = cell.startsWith(":"), right = cell.endsWith(":")
       return left && right ? "center" : right ? "right" : left ? "left" : ""
@@ -34,7 +61,9 @@ class DrawnTable extends WidgetType {
       const tr = document.createElement("tr")
       cells.forEach((text, index) => {
         const cell = document.createElement(tag)
-        cell.textContent = text
+        drawCellText(cell, text, this.references, view)
+        if ((cell.textContent ?? "").length > 20) cell.className = "cm-md-table-long"
+        keepKoreanWords(cell)
         if (align[index]) cell.style.textAlign = align[index]
         tr.append(cell)
       })
@@ -43,24 +72,41 @@ class DrawnTable extends WidgetType {
     const thead = document.createElement("thead")
     thead.append(row(head ?? [], "th"))
     const tbody = document.createElement("tbody")
-    for (const cells of body) if (cells.length) tbody.append(row(cells, "td"))
+    // Every row has as many cells as the header: GFM leaves out the ones past
+    // it and fills in the ones missing.
+    const columns = head?.length ?? 0
+    for (const cells of body) if (cells.length) tbody.append(row(Array.from({ length: columns }, (_, index) => cells[index] ?? ""), "td"))
     table.append(thead, tbody)
     const frame = document.createElement("div")
     frame.className = "cm-md-table-frame"
     frame.append(table)
+    // In a list, as far in as the item's own text; in a quote, with its bars.
+    const { lead, quote } = this.table
+    const inset = document.createElement("span")
+    inset.className = "cm-md-table-inset"
+    inset.textContent = lead.replace(/> ?/g, "")
+    const block = document.createElement("div")
+    block.className = "cm-md-table-block"
+    if (quote) block.classList.add(...quote.className.split(" "))
+    if (quote) block.style.cssText = quote.style
+    block.append(inset, frame)
     // Pressing the table is asking to edit it: the caret goes to its start,
-    // which shows its Markdown.
-    frame.addEventListener("mousedown", (event) => {
-      if (event.button !== 0) return
+    // which shows its Markdown. Pressing a link or a footnote in it follows
+    // that, which link-click.ts and footnotes.ts do.
+    block.addEventListener("mousedown", (event) => {
+      if (event.button !== 0 || onItsOwn(event)) return
       event.preventDefault()
-      view.dispatch({ selection: { anchor: this.from } })
+      view.dispatch({ selection: { anchor: view.posAtDOM(block) + lead.length } })
       view.focus()
     })
-    return frame
+    return block
   }
 
-  ignoreEvent() { return true }
+  ignoreEvent(event: Event) { return !onItsOwn(event) }
 }
+
+/** On something that answers a press itself. */
+const onItsOwn = (event: Event) => event.target instanceof Element && event.target.closest(".cm-md-link, .cm-md-footnote") !== null
 
 /** A row's cells: split on pipes that are not escaped, without the outer ones. */
 export function cellsOf(line: string): string[] {
@@ -80,22 +126,72 @@ export function cellsOf(line: string): string[] {
   return cells.map((text) => text.trim())
 }
 
+const containers = new Set(["Blockquote", "BulletList", "OrderedList", "ListItem"])
+
+/** A table as its block holds it: from the block's start, and without what
+    stands before it on its line, which is not the block's. */
+type HeldTable = Pick<TableSpan, "from" | "to" | "text" | "quote">
+
+function heldTable(state: EditorState, node: SyntaxNode, start: number): HeldTable {
+  const rows: string[] = []
+  // Row by row, so what a quote or a list puts before each is not in them.
+  for (let row = node.firstChild; row; row = row.nextSibling) {
+    if (row.name !== "QuoteMark") rows.push(state.sliceDoc(row.from, row.to))
+  }
+  let quote: SyntaxNode | null = node.parent
+  while (quote && quote.name !== "Blockquote") quote = quote.parent
+  return { from: node.from - start, to: node.to - start, text: rows.join("\n"), quote: quote && quoteLook(state, quote) }
+}
+
+/** What each block was found to hold. The parser gives a block no edit touched
+    back as the same tree, so a key typed reads again only the block it is in:
+    looking through all of them took longer than the rest of the key's work. */
+const read = new WeakMap<Tree, HeldTable[]>()
+
+function tablesOf(state: EditorState, block: Tree, start: number): HeldTable[] {
+  const known = read.get(block)
+  if (known) return known
+  const found: HeldTable[] = []
+  // A list or a quote is only looked through when it holds a pipe, which a
+  // table cannot be written without.
+  if (block.type.name === "Table" || state.sliceDoc(start, start + block.length).includes("|")) {
+    syntaxTree(state).iterate({
+      from: start,
+      to: start + block.length,
+      enter: (node) => {
+        if (node.name === "Table" && node.from >= start) found.push(heldTable(state, node.node, start))
+        return node.name === "Document" || containers.has(node.name)
+      },
+    })
+  }
+  read.set(block, found)
+  return found
+}
+
 function tablesIn(state: EditorState): TableSpan[] {
   const found: TableSpan[] = []
-  syntaxTree(state).iterate({
-    enter: (node) => {
-      if (node.name === "Document") return true
-      if (node.name === "Table") found.push({ from: node.from, to: node.to, text: state.sliceDoc(node.from, node.to) })
-      return false
-    },
+  const lookIn = (tree: Tree, start: number) => tree.children.forEach((child, index) => {
+    if (!(child instanceof Tree)) return
+    const at = start + tree.positions[index]
+    // The parser groups a long document's blocks under nodes with no name.
+    if (child.type.isAnonymous) return lookIn(child, at)
+    if (child.type.name !== "Table" && !containers.has(child.type.name)) return
+    for (const table of tablesOf(state, child, at)) {
+      const line = state.doc.lineAt(at + table.from)
+      const lead = line.text.slice(0, at + table.from - line.from)
+      // After a bullet or a number on the same line, which drawing over the
+      // line would lose, it stays as written.
+      if (/^[\s>]*$/.test(lead)) found.push({ ...table, from: line.from, to: at + table.to, lead })
+    }
   })
+  lookIn(syntaxTree(state), 0)
   return found
 }
 
 function drawn(state: EditorState, tables: TableSpan[]): DecorationSet {
   const touched = (table: TableSpan) => state.selection.ranges.some((range) => range.from <= table.to && range.to >= table.from)
   return Decoration.set(tables.filter((table) => !touched(table)).map((table) =>
-    Decoration.replace({ widget: new DrawnTable(table.text, table.from), block: true }).range(table.from, table.to)))
+    Decoration.replace({ widget: new DrawnTable(table, referencesOf(state)), block: true }).range(table.from, table.to)))
 }
 
 export function liveTables(): Extension {
@@ -107,11 +203,11 @@ export function liveTables(): Extension {
   })
   const decorations = StateField.define<DecorationSet>({
     create: (state) => drawn(state, state.field(tables)),
-    update: (value, transaction) => transaction.docChanged || transaction.selection
-      || transaction.state.field(tables) !== transaction.startState.field(tables)
+    update: (value, transaction) => transaction.docChanged || transaction.selection || transaction.effects.some((effect) => effect.is(loaded))
+      || transaction.state.field(tables) !== transaction.startState.field(tables, false)
       ? drawn(transaction.state, transaction.state.field(tables))
       : value,
     provide: (field) => EditorView.decorations.from(field),
   })
-  return [tables, decorations]
+  return [linkReferences, tables, decorations]
 }

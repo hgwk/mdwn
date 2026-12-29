@@ -43,6 +43,11 @@ func TestErrorPhrasesTheFrontendMatchesOn(t *testing.T) {
 			"workspace folder was replaced",
 			"document-save-issue.ts classifier",
 		},
+		"openedWorkspaceChanged": {
+			ErrOpenedWorkspaceChanged,
+			"workspace changed before it could be opened",
+			"folder-problem.ts",
+		},
 		"cancelled": {
 			ErrSelectionCancelled,
 			"selection cancelled",
@@ -97,7 +102,7 @@ func TestErrorPhrasesTheFrontendMatchesOn(t *testing.T) {
 		}
 	}
 
-	// Pinned for the reader rather than for a matcher. These three used to sit in
+	// Pinned for the reader rather than for a matcher. These used to sit in
 	// the table above, under a test named for what the frontend matches on, and
 	// the frontend matches on none of them - it composes its own sentence for
 	// that situation instead. Nobody had checked, because only this side was ever
@@ -112,11 +117,6 @@ func TestErrorPhrasesTheFrontendMatchesOn(t *testing.T) {
 			ErrEntryUnverified,
 			"is not what MDWN listed here",
 			"a tree mutation the reader is told was refused",
-		},
-		"openedWorkspaceChanged": {
-			ErrOpenedWorkspaceChanged,
-			"workspace changed before it could be opened",
-			"the folder picker",
 		},
 		"openedFileChanged": {
 			ErrOpenedFileChanged,
@@ -240,8 +240,9 @@ func TestSentinelsTheFrontendComparesForEquality(t *testing.T) {
 	}{
 		"missing":       {ErrMissing, "is no longer on disk", "the offer to write the edit back"},
 		"readOnly":      {ErrReadOnly, "is read-only", "the read-only note and its retry"},
-		"locked":        {ErrLocked, "is open in another program", "the locked note"},
 		"parentMissing": {ErrParentMissing, "parent folder is missing from the workspace", "which folder is named as missing"},
+		// Alone, or followed by a colon and the quoted name of the program.
+		"locked": {ErrLocked, "is open in another program", "the locked note"},
 		// Compared with startsWith, then the remainder is read as an optional
 		// detail after a colon - so the text up to that point is fixed too.
 		"conflict": {ErrConflict, "changed on disk since it was opened", "the conflict prompt"},

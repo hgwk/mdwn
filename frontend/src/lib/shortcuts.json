@@ -27,6 +27,16 @@
     "nativeMenuGroup": 1
   },
   {
+    "command": "open-recent",
+    "label": "Open recent folder",
+    "key": "o",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "File",
+    "nativeMenuLabel": "Open Recent Folder…",
+    "nativeMenuGroup": 1
+  },
+  {
     "command": "quick-open",
     "label": "Quick open",
     "key": "p",
@@ -55,7 +65,7 @@
   },
   {
     "command": "duplicate-document",
-    "label": "Duplicate",
+    "label": "Duplicate document",
     "key": "d",
     "shift": true,
     "nativeMenu": "File",
@@ -72,6 +82,15 @@
     "nativeMenuGroup": 3
   },
   {
+    "command": "reopen-closed-tab",
+    "label": "Reopen closed tab",
+    "key": "t",
+    "shift": true,
+    "nativeMenu": "File",
+    "nativeMenuLabel": "Reopen Closed Tab",
+    "nativeMenuGroup": 3
+  },
+  {
     "command": "toggle-sidebar",
     "label": "Toggle sidebar",
     "key": "\\",
@@ -79,6 +98,25 @@
     "nativeMenu": "View",
     "nativeMenuLabel": "Toggle Sidebar",
     "nativeMenuGroup": 1
+  },
+  {
+    "command": "toggle-outline",
+    "label": "Toggle outline",
+    "key": "\\",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Toggle Outline",
+    "nativeMenuGroup": 1
+  },
+  {
+    "command": "find",
+    "label": "Find and replace",
+    "key": "f",
+    "shift": false,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Find and Replace…",
+    "nativeMenuGroup": 2
   },
   {
     "command": "go-to-heading",
@@ -100,7 +138,7 @@
   },
   {
     "command": "next-tab",
-    "label": "Next tab",
+    "label": "Show next tab",
     "key": "]",
     "shift": true,
     "nativeMenu": "View",
@@ -109,7 +147,7 @@
   },
   {
     "command": "previous-tab",
-    "label": "Previous tab",
+    "label": "Show previous tab",
     "key": "[",
     "shift": true,
     "nativeMenu": "View",
@@ -137,13 +175,70 @@
     "nativeMenuGroup": 4
   },
   {
+    "command": "next-changed-document",
+    "label": "Next changed document",
+    "key": "n",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Next Changed Document",
+    "nativeMenuGroup": 4
+  },
+  {
+    "command": "see-changed-documents",
+    "label": "Mark changed documents as seen",
+    "key": "",
+    "shift": false,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Mark Changed Documents as Seen",
+    "nativeMenuGroup": 4
+  },
+  {
+    "command": "next-change",
+    "label": "Next change",
+    "key": "down",
+    "shift": true,
+    "alt": true,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Next Change",
+    "nativeMenuGroup": 5
+  },
+  {
+    "command": "previous-change",
+    "label": "Previous change",
+    "key": "up",
+    "shift": true,
+    "alt": true,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Previous Change",
+    "nativeMenuGroup": 5
+  },
+  {
+    "command": "compare-changes",
+    "label": "Compare with text before changes",
+    "key": "",
+    "shift": false,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Compare with Text Before Changes",
+    "nativeMenuGroup": 5
+  },
+  {
+    "command": "clear-changes",
+    "label": "Clear change marks",
+    "key": "",
+    "shift": false,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Clear Change Marks",
+    "nativeMenuGroup": 5
+  },
+  {
     "command": "zoom-in",
     "label": "Zoom in",
     "key": "=",
     "shift": false,
     "nativeMenu": "View",
     "nativeMenuLabel": "Zoom In",
-    "nativeMenuGroup": 5
+    "nativeMenuGroup": 6
   },
   {
     "command": "zoom-out",
@@ -152,7 +247,7 @@
     "shift": false,
     "nativeMenu": "View",
     "nativeMenuLabel": "Zoom Out",
-    "nativeMenuGroup": 5
+    "nativeMenuGroup": 6
   },
   {
     "command": "zoom-reset",
@@ -161,7 +256,37 @@
     "shift": false,
     "nativeMenu": "View",
     "nativeMenuLabel": "Actual Size",
-    "nativeMenuGroup": 5
+    "nativeMenuGroup": 6
+  },
+  {
+    "command": "copy-reference",
+    "label": "Copy reference for agent",
+    "key": "c",
+    "shift": true,
+    "alt": true,
+    "nativeMenu": "File",
+    "nativeMenuLabel": "Copy Reference for Agent",
+    "nativeMenuGroup": 6
+  },
+  {
+    "command": "send-reference",
+    "label": "Send reference to terminal",
+    "key": "k",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "File",
+    "nativeMenuLabel": "Send Reference to Terminal…",
+    "nativeMenuGroup": 6
+  },
+  {
+    "command": "print",
+    "label": "Print",
+    "key": "p",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "File",
+    "nativeMenuLabel": "Print…",
+    "nativeMenuGroup": 4
   },
   {
     "command": "open-settings",
@@ -170,6 +295,139 @@
     "shift": false,
     "nativeMenu": "File",
     "nativeMenuLabel": "Settings…",
-    "nativeMenuGroup": 4
+    "nativeMenuGroup": 5
+  },
+  {
+    "command": "bold",
+    "label": "Bold",
+    "key": "b",
+    "shift": false,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Bold",
+    "nativeMenuGroup": 1
+  },
+  {
+    "command": "italic",
+    "label": "Italic",
+    "key": "i",
+    "shift": false,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Italic",
+    "nativeMenuGroup": 1
+  },
+  {
+    "command": "strikethrough",
+    "label": "Strikethrough",
+    "key": "",
+    "shift": false,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Strikethrough",
+    "nativeMenuGroup": 1
+  },
+  {
+    "command": "highlight",
+    "label": "Highlight",
+    "key": "",
+    "shift": false,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Highlight",
+    "nativeMenuGroup": 1
+  },
+  {
+    "command": "inline-code",
+    "label": "Inline code",
+    "key": "",
+    "shift": false,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Inline Code",
+    "nativeMenuGroup": 1
+  },
+  {
+    "command": "link",
+    "label": "Link",
+    "key": "k",
+    "shift": false,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Link",
+    "nativeMenuGroup": 2
+  },
+  {
+    "command": "task",
+    "label": "Task",
+    "key": "l",
+    "shift": false,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Task",
+    "nativeMenuGroup": 2
+  },
+  {
+    "command": "heading-1",
+    "label": "Heading 1",
+    "key": "1",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Heading 1",
+    "nativeMenuGroup": 3
+  },
+  {
+    "command": "heading-2",
+    "label": "Heading 2",
+    "key": "2",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Heading 2",
+    "nativeMenuGroup": 3
+  },
+  {
+    "command": "heading-3",
+    "label": "Heading 3",
+    "key": "3",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Heading 3",
+    "nativeMenuGroup": 3
+  },
+  {
+    "command": "heading-4",
+    "label": "Heading 4",
+    "key": "4",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Heading 4",
+    "nativeMenuGroup": 3
+  },
+  {
+    "command": "heading-5",
+    "label": "Heading 5",
+    "key": "5",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Heading 5",
+    "nativeMenuGroup": 3
+  },
+  {
+    "command": "heading-6",
+    "label": "Heading 6",
+    "key": "6",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Heading 6",
+    "nativeMenuGroup": 3
+  },
+  {
+    "command": "body-text",
+    "label": "Body text",
+    "key": "0",
+    "shift": false,
+    "alt": true,
+    "nativeMenu": "Format",
+    "nativeMenuLabel": "Body Text",
+    "nativeMenuGroup": 3
   }
 ]

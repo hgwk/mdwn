@@ -25,7 +25,7 @@ func documentIsReadOnly(directory *saveDirectory, name string, file *os.File, in
 		return errors.Is(err, os.ErrPermission)
 	}
 	_ = writable.Close()
-	return false
+	return replacingIsForbidden(directory, name)
 }
 
 // A save creates a candidate beside the document. This check must therefore ask

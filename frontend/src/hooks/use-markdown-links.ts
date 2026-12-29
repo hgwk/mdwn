@@ -6,7 +6,7 @@ import {
   refusedLinkMessage,
   type OpenMarkdownLinkDetail,
 } from "@/lib/markdown-link"
-import { dropHeldReveal, holdRevealForNextEditor, requestReveal } from "@/lib/reveal-line"
+import { dropHeldReveal, holdRevealFor, requestReveal } from "@/lib/reveal-line"
 
 export function useMarkdownLinks(
   workspacePath: string | undefined,
@@ -47,7 +47,7 @@ export function useMarkdownLinks(
         if (fragment) requestReveal({ fragment })
         return
       }
-      if (fragment) holdRevealForNextEditor({ fragment })
+      if (fragment) holdRevealFor(target.path, { fragment })
       // Not opened, so the fragment must not reach whichever editor is next.
       void openDocumentRef.current(target.path).catch(() => { if (fragment) dropHeldReveal() })
     }

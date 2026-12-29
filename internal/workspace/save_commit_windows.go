@@ -26,6 +26,10 @@ func commitNewSave(directory *saveDirectory, candidate, target string, candidate
 	return err
 }
 
+// nameForExchange changes nothing here: what a document had goes to a name of
+// its own, and never to the candidate's.
+func nameForExchange(_ *saveDirectory, candidate, _ string) (string, error) { return candidate, nil }
+
 func commitExistingSave(
 	directory *saveDirectory,
 	candidate, target string,
@@ -39,10 +43,7 @@ func commitExistingSave(
 	if err != nil || !matches {
 		return errors.Join(err, errors.New("save candidate changed before commit"), errPreserveSaveArtifacts)
 	}
-	backup, err := temporarySaveName()
-	if err != nil {
-		return err
-	}
+	backup := temporarySaveName()
 	targetPath := filepath.Join(directory.path, target)
 	candidatePath := filepath.Join(directory.path, candidate)
 	backupPath := filepath.Join(directory.path, backup)
@@ -128,10 +129,7 @@ func rollbackWindowsReplacement(
 	}
 	rollbackCopy := candidate
 	if candidateExists {
-		rollbackCopy, err = temporarySaveName()
-		if err != nil {
-			return true, err
-		}
+		rollbackCopy = temporarySaveName()
 	}
 	if err = directory.renameNoReplace(target, rollbackCopy, targetInfo); err != nil {
 		return true, err

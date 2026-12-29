@@ -19,6 +19,14 @@ export function mayComeBack(path: string): boolean {
   return mountRoots.test(path)
 }
 
+/** What choosing a recent folder says when the folder is not there. */
+export function goneFolderMessage(path: string): string {
+  const name = `\u201C${shortenName(pathName(path))}\u201D`
+  return mayComeBack(path)
+    ? `${name} cannot be found. It may be on a drive that is not connected.`
+    : `${name} cannot be found. It may have been moved or deleted, so it is no longer in the recent folders.`
+}
+
 /** What the first screen says when the folder MDWN had open last will not open. */
 export function recentFailureMessage(cause: unknown, recentWorkspace: string | null): string {
   if (!recentWorkspace || !isUnavailableWorkspaceError(cause)) return displayErrorMessage(cause)

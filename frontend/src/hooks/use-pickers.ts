@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-export type Picker = "quickOpen" | "goingToHeading" | "searching" | "commands"
+export type Picker = "quickOpen" | "goingToHeading" | "searching" | "commands" | "openRecent" | "sendingReference"
 
 /** Which choose-by-typing dialog is up, if any. One at a time: opening one is a
     choice of what to look for, and two stacked would split the keyboard. */
@@ -14,6 +14,8 @@ export function usePickers() {
       goingToHeading: showing === "goingToHeading",
       searching: showing === "searching",
       commands: showing === "commands",
+      openRecent: showing === "openRecent",
+      sendingReference: showing === "sendingReference",
     },
     show: (picker: Picker) => setShowing(picker),
     change: (picker: Picker) => (open: boolean) => setShowing(open ? picker : null),

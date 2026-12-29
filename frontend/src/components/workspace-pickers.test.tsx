@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 const reveal = vi.fn()
 const hold = vi.fn()
-vi.mock("@/lib/reveal-line", () => ({ requestRevealLine: (line: number) => reveal(line), holdRevealForNextEditor: (line: number) => hold(line) }))
+vi.mock("@/lib/reveal-line", () => ({ requestRevealLine: (line: number) => reveal(line), holdRevealFor: (path: string, line: number) => hold(path, line) }))
 let chosen: ((path: string, line: number) => void) | null = null
 vi.mock("@/components/search-dialog", () => ({
   SearchDialog: (props: { onChoose: (path: string, line: number) => void }) => { chosen = props.onChoose; return null },
@@ -12,10 +12,10 @@ vi.mock("@/components/search-dialog", () => ({
 
 const { WorkspacePickers } = await import("@/components/workspace-pickers")
 
-const pickers = { showing: null, open: { quickOpen: false, goingToHeading: false, searching: false, commands: false }, show: () => {}, change: () => () => {} }
+const pickers = { showing: null, open: { quickOpen: false, goingToHeading: false, searching: false, commands: false, openRecent: false, sendingReference: false }, show: () => {}, change: () => () => {} }
 
 function show(activePath: string, onOpenDocument = vi.fn(async () => {})) {
-  const view = render(<WorkspacePickers pickers={pickers} entries={[]} activePath={activePath} onOpenDocument={onOpenDocument} content="" onRunCommand={vi.fn()} />)
+  const view = render(<WorkspacePickers pickers={pickers} entries={[]} activePath={activePath} onOpenDocument={onOpenDocument} content="" onRunCommand={vi.fn()} commandListed={() => true} panes={[]} onChoosePane={vi.fn()} />)
   return { view, onOpenDocument }
 }
 
@@ -37,7 +37,7 @@ describe("opening a search result at its line", () => {
     act(() => chosen!("/w/b.md", 3))
 
     expect(onOpenDocument).toHaveBeenCalledWith("/w/b.md")
-    expect(hold).toHaveBeenCalledWith(3)
+    expect(hold).toHaveBeenCalledWith("/w/b.md", 3)
     expect(reveal).not.toHaveBeenCalled()
   })
 })

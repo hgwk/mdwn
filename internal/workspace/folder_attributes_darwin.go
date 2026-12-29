@@ -11,7 +11,9 @@ static int mdwn_folder_attributes(int fd, void *buffer, size_t size) {
 	struct attrlist list = {0};
 	list.bitmapcount = ATTR_BIT_MAP_COUNT;
 	list.commonattr = ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_NAME | ATTR_CMN_DEVID |
-		ATTR_CMN_OBJTYPE | ATTR_CMN_FNDRINFO | ATTR_CMN_FILEID;
+		ATTR_CMN_OBJTYPE | ATTR_CMN_FNDRINFO | ATTR_CMN_FILEID | ATTR_CMN_CRTIME |
+		ATTR_CMN_MODTIME;
+	list.fileattr = ATTR_FILE_DATALENGTH; // not returned for a folder
 	return getattrlistbulk(fd, &list, buffer, size, 0);
 }
 */
@@ -77,12 +79,13 @@ func readFolderAttributes(directory *saveDirectory) (map[string]folderEntryAttri
 // holds, then those attributes in the order of their bits.
 func parseFolderAttributes(record []byte) (string, folderEntryAttributes, bool) {
 	const header = 4 + 5*4 // length, then attribute_set_t
-	const body = 8 + 4 + 4 + 32 + 8
+	const body = 8 + 4 + 4 + 16 + 32 + 8
 	if len(record) < header+body {
 		return "", folderEntryAttributes{}, false
 	}
 	returned := binary.LittleEndian.Uint32(record[4:])
-	wanted := uint32(C.ATTR_CMN_NAME | C.ATTR_CMN_DEVID | C.ATTR_CMN_OBJTYPE | C.ATTR_CMN_FNDRINFO | C.ATTR_CMN_FILEID)
+	wanted := uint32(C.ATTR_CMN_NAME | C.ATTR_CMN_DEVID | C.ATTR_CMN_OBJTYPE | C.ATTR_CMN_FNDRINFO | C.ATTR_CMN_FILEID |
+		C.ATTR_CMN_MODTIME)
 	if returned&wanted != wanted {
 		return "", folderEntryAttributes{}, false
 	}
@@ -99,16 +102,37 @@ func parseFolderAttributes(record []byte) (string, folderEntryAttributes, bool) 
 	at += 4
 	kind := binary.LittleEndian.Uint32(record[at:])
 	at += 4
+	created := ""
+	if returned&C.ATTR_CMN_CRTIME != 0 { // not every volume keeps it
+		if len(record) < header+body+16 {
+			return "", folderEntryAttributes{}, false
+		}
+		seconds := int64(binary.LittleEndian.Uint64(record[at:]))
+		nanoseconds := int64(binary.LittleEndian.Uint64(record[at+8:]))
+		created = createdAt(seconds*1e9 + nanoseconds)
+		at += 16
+	}
+	seconds := int64(binary.LittleEndian.Uint64(record[at:]))
+	nanoseconds := int64(binary.LittleEndian.Uint64(record[at+8:]))
+	stamp := documentStamp{modified: seconds*1e9 + nanoseconds}
+	at += 16
 	finderInfo := record[at : at+32]
 	at += 32
 	inode := binary.LittleEndian.Uint64(record[at:])
+	at += 8
 
 	var mode uint64
 	switch kind {
 	case C.VREG:
+		// Without its size, a save of MDWN's own would look like another program's.
+		if binary.LittleEndian.Uint32(record[4+3*4:])&C.ATTR_FILE_DATALENGTH == 0 || len(record) < at+8 {
+			return "", folderEntryAttributes{}, false
+		}
+		stamp.size = int64(binary.LittleEndian.Uint64(record[at:]))
 		mode = unix.S_IFREG
 	case C.VDIR:
 		mode = unix.S_IFDIR
+		stamp = documentStamp{}
 	default:
 		return "", folderEntryAttributes{}, false
 	}
@@ -118,6 +142,8 @@ func parseFolderAttributes(record []byte) (string, folderEntryAttributes, bool) 
 			// The same identity inspectEntryIdentity makes from a stat.
 			identity: opaqueEntryIdentity("unix", uint64(device), inode, mode),
 			isDir:    mode == unix.S_IFDIR,
+			created:  created,
+			stamp:    stamp,
 		},
 		label: int((flags & 0x000e) >> 1),
 	}, true

@@ -1,0 +1,41 @@
+/* A document on paper. print-document.ts draws the whole of it into .mdwn-print,
+   which waits off the screen, laid out about as wide as a page, and is all that
+   is printed. Everything here depends on it being there, so the window's own
+   styles are untouched the rest of the time. */
+.mdwn-print {
+  position: fixed; top: 0; left: -10000px; width: 37rem; height: 100vh; overflow: hidden;
+  background: white; color: var(--foreground);
+  /* The ground of code and a highlight is part of what is said. */
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+
+/* CodeMirror takes the room above the text for something scrolled past, and left
+   the first heading out for it. */
+.mdwn-print .cm-content { max-width: none; padding: 0 !important; }
+
+/* Paper cannot be scrolled. A drawing is set as small as it takes to be whole.
+   A table is too, down to what is easy to read, and only then are its words
+   taken apart (print-pages.ts). */
+.mdwn-print .cm-md-drawing { overflow: visible; font-size: clamp(0.4rem, calc(35rem / (var(--columns) * 0.6)), 0.875rem); }
+.mdwn-print .cm-md-table .cm-md-table-long { min-width: 0 !important; }
+.mdwn-print .mdwn-break-long .cm-md-table-long { overflow-wrap: anywhere; }
+.mdwn-print .mdwn-tight :is(th, td) { overflow-wrap: anywhere; word-break: normal; }
+
+@media print {
+  html:has(.mdwn-print) { zoom: 1 !important; background: white; }
+  html:has(.mdwn-print), body:has(.mdwn-print) { height: auto !important; overflow: visible !important; background: white !important; }
+  body:has(.mdwn-print) > :not(.mdwn-print) { display: none !important; }
+  .mdwn-print { zoom: 1 !important; position: static; width: auto; height: auto; overflow: visible; }
+  .mdwn-print .cm-editor { display: block !important; height: auto; }
+  .mdwn-print .cm-scroller { display: block !important; overflow: visible; }
+  .mdwn-print .cm-content > :first-child { padding-top: 0 !important; }
+
+  /* Said by its place on the screen or by a press, which paper has neither of. */
+  .mdwn-print :is(.cm-md-comment, .cm-md-fold, .cm-md-html-tags, .cm-layer) { display: none; }
+
+  /* Kept with what it is about, and whole. */
+  .mdwn-print :is(.cm-line, .mdwn-whole, tr, .cm-md-picture, .cm-md-diagram, .cm-md-math-display) { break-inside: avoid; }
+  .mdwn-print .cm-line { orphans: 2; widows: 2; }
+  .mdwn-print .cm-md-table-frame { overflow: visible; }
+  .mdwn-print .cm-md-image { max-height: 90vh; object-fit: contain; object-position: left; }
+}

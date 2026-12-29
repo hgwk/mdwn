@@ -1,5 +1,6 @@
-import { useLayoutEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useState } from "react"
 
+import { loadComparison } from "@/components/comparison-pane"
 import { shortenPath } from "@/lib/display-name"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -33,6 +34,8 @@ export function ComparisonDialog(
   useLayoutEffect(() => {
     setSelected(candidates[0]?.path ?? "")
   }, [open, candidates.length])
+
+  useEffect(() => { if (open) void loadComparison() }, [open])
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()

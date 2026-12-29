@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { HeadingJumpDialog } from "@/components/heading-jump-dialog"
 import { SourceMarkdownEditor } from "@/components/source-markdown-editor"
-import { holdRevealForNextEditor, requestRevealLine } from "@/lib/reveal-line"
+import { holdRevealFor, requestRevealLine } from "@/lib/reveal-line"
 
 const content = "# Intro\n\nsome text\n\n## Setup\n\nmore\n\n## Usage\n\nend\n"
 
@@ -47,8 +47,13 @@ describe("going to a heading", () => {
 
   /** A search result in a document still opening: its editor takes the line. */
   it("puts the caret on a line held for it when it is built", () => {
-    holdRevealForNextEditor(5)
-    const view = render(<SourceMarkdownEditor documentSession={2} content={content} onChange={() => {}} />)
+    holdRevealFor("/w/slow.md", 5)
+    // The one still in front may be built again meanwhile, and leaves it alone.
+    const before = render(<SourceMarkdownEditor documentSession={3} content={content} location={{ workspacePath: "/w", documentPath: "/w/front.md" }} onChange={() => {}} />)
+    const front = EditorView.findFromDOM(before.container.querySelector<HTMLElement>(".cm-content")!)!
+    expect(front.state.selection.main.head).toBe(0)
+    before.unmount()
+    const view = render(<SourceMarkdownEditor documentSession={2} content={content} location={{ workspacePath: "/w", documentPath: "/w/slow.md" }} onChange={() => {}} />)
     const editor = EditorView.findFromDOM(view.container.querySelector<HTMLElement>(".cm-content")!)!
 
     expect(editor.state.doc.lineAt(editor.state.selection.main.head).text).toBe("## Setup")

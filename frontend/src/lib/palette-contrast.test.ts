@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
 const css = readFileSync(fileURLToPath(new URL("../styles/theme.css", import.meta.url)), "utf8")
+/** What Increase Contrast changes, on top of the rest. */
+const raised = `${css}\n${readFileSync(fileURLToPath(new URL("../styles/contrast.css", import.meta.url)), "utf8").replace(/@media[^{]*\{/, "")}`
 const settingsPanel = readFileSync(
   fileURLToPath(new URL("../components/settings-panel.tsx", import.meta.url)), "utf8",
 )
@@ -60,8 +62,8 @@ function contrast(a: string | [number, number, number], b: string | [number, num
 }
 
 /** The last block whose selector matches, the way the cascade resolves it. */
-function tokens(selector: string) {
-  const blocks = [...css.matchAll(/(^|\n)([^{}\n]+)\{([^}]*)\}/g)]
+function tokens(selector: string, sheet = css) {
+  const blocks = [...sheet.matchAll(/(^|\n)([^{}\n]+)\{([^}]*)\}/g)]
   const found = new Map<string, string>()
   for (const [, , heads, body] of blocks) {
     const applies = heads.split(",").map((s) => s.trim()).some((head) => {
@@ -187,7 +189,7 @@ describe("what every palette combination is legible at", () => {
       palette had stopped existing. */
   const detailFor = (option: string) => {
     const found = settingsPanel.match(
-      new RegExp(`value: "${option}"[^}]*detail: "([^"]+)"`),
+      new RegExp(`value: "${option}"[^}]*detail: [^"}]*"([^"]+)"`),
     )
     if (!found) throw new Error(`the settings panel has no ${option} contrast option`)
     return found[1]
@@ -203,5 +205,9 @@ describe("what every palette combination is legible at", () => {
     const measured = contrast(t.get("--background")!, t.get("--foreground")!).toFixed(1)
 
     expect(detailFor(option)).toContain(`${measured}:1 ${theme}`)
+
+    const more = tokens(selector, raised)
+    const withMore = contrast(more.get("--background")!, more.get("--foreground")!).toFixed(1)
+    expect(new RegExp(`contrastRaised = \\{[^}]*${option}: "([^"]+)"`).exec(settingsPanel)?.[1]).toContain(`${withMore}:1 ${theme}`)
   })
 })

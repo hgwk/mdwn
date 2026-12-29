@@ -6,6 +6,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { moveEntryTargets } from "@/lib/move-entry-targets"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
 import { displayErrorMessage } from "@/lib/go-error-message"
+import { useLastShown } from "@/lib/last-shown"
 
 interface MoveEntryDialogProps {
   entry: WorkspaceEntry | null
@@ -17,9 +18,10 @@ interface MoveEntryDialogProps {
 }
 
 export function MoveEntryDialog({ entry, snapshot, onOpenChange, onMove }: MoveEntryDialogProps) {
+  const shown = useLastShown(entry)
   const targets = useMemo(
-    () => entry ? moveEntryTargets(snapshot, entry) : [],
-    [entry, snapshot],
+    () => shown ? moveEntryTargets(snapshot, shown) : [],
+    [shown, snapshot],
   )
   const [targetPath, setTargetPath] = useState("")
   const [refusal, setRefusal] = useState<string | null>(null)
@@ -32,10 +34,11 @@ export function MoveEntryDialog({ entry, snapshot, onOpenChange, onMove }: MoveE
 
   useLayoutEffect(() => {
     requestGeneration.current += 1
-    setTargetPath(targets[0]?.path ?? "")
-    setRefusal(null)
     submittingRef.current = false
     setSubmitting(false)
+    if (!entry) return
+    setTargetPath(targets[0]?.path ?? "")
+    setRefusal(null)
   }, [entry])
 
   useLayoutEffect(() => {
@@ -80,7 +83,7 @@ export function MoveEntryDialog({ entry, snapshot, onOpenChange, onMove }: MoveE
       <DialogContent showCloseButton={!submitting}>
         <form onSubmit={submit}>
           <DialogHeader>
-            <DialogTitle>Move {entry?.isDir ? "Folder" : "Document"}</DialogTitle>
+            <DialogTitle>Move {shown?.isDir ? "Folder" : "Document"}</DialogTitle>
             <DialogDescription>
               {refusal
                 ? <span role="alert" className="break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>

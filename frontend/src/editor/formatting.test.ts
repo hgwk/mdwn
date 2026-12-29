@@ -1,7 +1,8 @@
 import { EditorSelection, EditorState } from "@codemirror/state"
 import { describe, expect, it } from "vitest"
 
-import { insertLink, toggleBold, toggleItalic } from "@/editor/formatting"
+import { toggleBold, toggleItalic } from "@/editor/emphasis"
+import { insertLink } from "@/editor/formatting"
 
 /** A document with the selection written into it: [ and ] mark a range, | a
     caret. Each command runs against a bare state, which is all it touches. */

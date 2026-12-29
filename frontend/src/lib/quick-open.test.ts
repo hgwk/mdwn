@@ -53,4 +53,49 @@ describe("quick open", () => {
     const many = Array.from({ length: QUICK_OPEN_LIMIT + 10 }, (_, index) => file(`n${index}.md`))
     expect(rankDocuments(documentsIn(many), "n")).toHaveLength(QUICK_OPEN_LIMIT)
   })
+
+  /** As VS Code reads a query: each piece on its own, in whichever order. */
+  it("takes words separated by spaces in any order, across name and folder", () => {
+    const items = documentsIn([file("projects/alpha/plan.md"), file("projects/beta/plan.md"), file("alpha.md")])
+    expect(names(rankDocuments(items, "plan alpha"))).toEqual(["projects/alpha/plan.md"])
+    expect(names(rankDocuments(items, "alpha plan"))).toEqual(["projects/alpha/plan.md"])
+  })
+
+  it("scores the best place a word appears, not the first letters that fit", () => {
+    const items = documentsIn([file("p-lab-a-note.md"), file("people-plan.md")])
+    expect(names(rankDocuments(items, "plan"))[0]).toBe("people-plan.md")
+  })
+
+  it("puts a name that is the query ahead of one that only starts with it, however deep", () => {
+    const items = documentsIn([file("planning.md"), file("work/2026/projects/plan.md")])
+    expect(names(rankDocuments(items, "plan"))[0]).toBe("work/2026/projects/plan.md")
+  })
+
+  it("puts a name that starts with the query ahead of one that holds it later", () => {
+    const items = documentsIn([file("a plan.md"), file("plan for the year.md")])
+    expect(names(rankDocuments(items, "plan"))[0]).toBe("plan for the year.md")
+  })
+
+  it("lists equal matches by number", () => {
+    const items = documentsIn([file("b10/day.md"), file("b02/day.md"), file("b1/day.md")])
+    expect(names(rankDocuments(items, "day"))).toEqual(["b1/day.md", "b02/day.md", "b10/day.md"])
+  })
+
+  /** Each syllable changes as it is typed: 회 becomes 횡 before it is 회의. The
+      list went empty at every such step. */
+  it.each(["ㅎ", "호", "회", "횡", "회으", "회의", "회읠", "회의로", "회의록"])("keeps a Hangul name in the list while it is typed: %s", (typed) => {
+    const items = documentsIn([file("회의록.md".normalize("NFD")), file("budget.md")])
+    expect(names(rankDocuments(items, typed)).map((name) => name.normalize("NFC"))).toEqual(["회의록.md"])
+  })
+
+  it("takes only the syllable being typed as unfinished", () => {
+    const items = documentsIn([file("강의.md")])
+    expect(names(rankDocuments(items, "가의"))).toEqual([])
+    expect(names(rankDocuments(items, "가 의"))).toEqual([])
+  })
+
+  it("puts a name holding the syllable typed ahead of one it might become", () => {
+    const items = documentsIn([file("강의.md"), file("휴가 계획.md")])
+    expect(names(rankDocuments(items, "가"))).toEqual(["휴가 계획.md", "강의.md"])
+  })
 })

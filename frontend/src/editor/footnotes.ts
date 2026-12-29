@@ -2,6 +2,7 @@ import { EditorSelection, type EditorState, type Range } from "@codemirror/state
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view"
 
 import { insideCode } from "@/editor/in-code"
+import { textRedraws } from "@/editor/redraw"
 
 /**
  * Footnotes, as Obsidian and GitHub write them: "[^note]" in the text, and
@@ -13,7 +14,7 @@ import { insideCode } from "@/editor/in-code"
  */
 
 // Not after a backslash: "\\[^1]" was escaped to be read as itself.
-const footnote = /(?<!\\)\[\^([^\]\s]+)\](:)?/g
+export const footnote = /(?<!\\)\[\^([^\]\s]+)\](:)?/g
 
 const reference = Decoration.mark({ class: "cm-md-footnote" })
 const note = Decoration.mark({ class: "cm-md-footnote-note" })
@@ -78,7 +79,7 @@ export const liveFootnotes = [
     decorations: DecorationSet
     constructor(view: EditorView) { this.decorations = footnotes(view) }
     update(update: ViewUpdate) {
-      if (update.docChanged || update.selectionSet || update.viewportChanged) this.decorations = footnotes(update.view)
+      if (update.selectionSet || textRedraws(update)) this.decorations = footnotes(update.view)
     }
   }, { decorations: (plugin) => plugin.decorations }),
   EditorView.domEventHandlers({
@@ -94,7 +95,8 @@ export const liveFootnotes = [
       if (revealedLines(view.state).has(line.number) && !event.metaKey && !event.ctrlKey) return false
       // The press lands inside the label, past the hidden "[^", so the footnote
       // is the one on the line that holds the position.
-      const label = [...line.text.matchAll(footnote)]
+      // One in a drawn table stands for no position, and carries its own.
+      const label = drawn.getAttribute("data-footnote") ?? [...line.text.matchAll(footnote)]
         .find((match) => line.from + match.index <= pos && pos < line.from + match.index + match[0].length)?.[1]
       const target = label ? footnoteTarget(view.state, label, toNote) : null
       if (target === null) return false

@@ -37,7 +37,7 @@ func TestSearchFindsEachMatchingLineWithItsNumber(t *testing.T) {
 		"c.md":       "unrelated\n",
 	})
 
-	result, err := service.Search("plan")
+	result, err := service.Search("plan", SearchOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestSearchFindsEachMatchingLineWithItsNumber(t *testing.T) {
 func TestSearchMatchesDecomposedHangulWithAComposedQuery(t *testing.T) {
 	service := searchWorkspace(t, map[string]string{"note.md": norm.NFD.String("회의록 정리\n")})
 
-	result, _ := service.Search("회의")
+	result, _ := service.Search("회의", SearchOptions{})
 	if len(result.Matches) != 1 || result.Matches[0].Text != "회의록 정리" {
 		t.Fatalf("matches: %#v", result.Matches)
 	}
@@ -66,7 +66,7 @@ func TestSearchMatchesDecomposedHangulWithAComposedQuery(t *testing.T) {
 func TestSearchPassesOverADocumentItCannotRead(t *testing.T) {
 	service := searchWorkspace(t, map[string]string{"bad.md": "plan \xff\n", "good.md": "plan\n"})
 
-	result, err := service.Search("plan")
+	result, err := service.Search("plan", SearchOptions{})
 	if err != nil || len(result.Matches) != 1 || result.Matches[0].Name != "good.md" {
 		t.Fatalf("matches: %#v %v", result.Matches, err)
 	}
@@ -75,7 +75,7 @@ func TestSearchPassesOverADocumentItCannotRead(t *testing.T) {
 func TestSearchSaysWhenItStoppedEarly(t *testing.T) {
 	service := searchWorkspace(t, map[string]string{"many.md": strings.Repeat("plan\n", searchMatchLimit+5)})
 
-	result, _ := service.Search("plan")
+	result, _ := service.Search("plan", SearchOptions{})
 	if result.Complete || len(result.Matches) != searchMatchLimit {
 		t.Fatalf("complete=%v matches=%d", result.Complete, len(result.Matches))
 	}
@@ -84,17 +84,26 @@ func TestSearchSaysWhenItStoppedEarly(t *testing.T) {
 	searchBudget = 0
 	defer func() { searchBudget = previous }()
 	time.Sleep(time.Millisecond)
-	result, _ = service.Search("plan")
+	result, _ = service.Search("plan", SearchOptions{})
 	if result.Complete {
 		t.Fatal("a search past its time budget claimed to be complete")
 	}
+}
+
+// Search is one slice of a search, which is all a small workspace takes.
+func (s *Service) Search(query string, options SearchOptions) (SearchResult, error) {
+	search := s.StartSearch(query, options)
+	if _, err := s.ContinueSearch(search); err != nil {
+		return search.Result(), err
+	}
+	return search.Result(), nil
 }
 
 func TestSearchKeepsTheMatchInALongLine(t *testing.T) {
 	line := strings.Repeat("a", 500) + " needle " + strings.Repeat("b", 500)
 	service := searchWorkspace(t, map[string]string{"long.md": line + "\n"})
 
-	result, _ := service.Search("needle")
+	result, _ := service.Search("needle", SearchOptions{})
 	if len(result.Matches) != 1 || !strings.Contains(result.Matches[0].Text, "needle") ||
 		len([]rune(result.Matches[0].Text)) > snippetRunes+2 {
 		t.Fatalf("snippet: %q", result.Matches[0].Text)
@@ -104,7 +113,7 @@ func TestSearchKeepsTheMatchInALongLine(t *testing.T) {
 func TestSearchWithNothingTypedFindsNothing(t *testing.T) {
 	service := searchWorkspace(t, map[string]string{"a.md": "text\n"})
 
-	result, err := service.Search("   ")
+	result, err := service.Search("   ", SearchOptions{})
 	if err != nil || len(result.Matches) != 0 || !result.Complete {
 		t.Fatalf("%#v %v", result, err)
 	}
@@ -126,7 +135,7 @@ func TestSearchShowsTheFirstResultsInTheOrderOfTheTree(t *testing.T) {
 	}
 
 	for range 5 {
-		result, _ := service.Search("plan")
+		result, _ := service.Search("plan", SearchOptions{})
 		var got []string
 		for _, match := range result.Matches {
 			got = append(got, fmt.Sprintf("%s:%d", match.Relative, match.Line))
@@ -144,9 +153,37 @@ func TestSearchFindsAMatchInEveryDocumentOfALargeFolder(t *testing.T) {
 	}
 	service := searchWorkspace(t, files)
 
-	result, _ := service.Search("plan")
+	result, _ := service.Search("plan", SearchOptions{})
 
 	if !result.Complete || len(result.Matches) != 150 {
 		t.Fatalf("complete=%v matches=%d", result.Complete, len(result.Matches))
+	}
+}
+
+// A result is drawn on one line about 36 Hangul syllables wide, and what does
+// not fit is cut off its end. A match further along was found but not visible.
+func TestSearchShowsTheMatchNearTheStartOfItsResult(t *testing.T) {
+	for name, line := range map[string]string{
+		"a line within the limit": strings.Repeat("가", 100) + " 회의록",
+		"a line past the limit":   strings.Repeat("가", 500) + " 회의록 " + strings.Repeat("나", 500),
+		"an indented line":        strings.Repeat(" ", 60) + strings.Repeat("가", 90) + " 회의록",
+	} {
+		service := searchWorkspace(t, map[string]string{"long.md": line + "\n"})
+		result, _ := service.Search("회의록", SearchOptions{})
+		if len(result.Matches) != 1 {
+			t.Fatalf("%s: %#v", name, result.Matches)
+		}
+		before, _, found := strings.Cut(result.Matches[0].Text, "회의록")
+		if !found || len([]rune(before)) > 20 || !strings.HasPrefix(before, "…") {
+			t.Errorf("%s: %q", name, result.Matches[0].Text)
+		}
+	}
+}
+
+func TestSearchShowsAShortLineWhole(t *testing.T) {
+	service := searchWorkspace(t, map[string]string{"a.md": "  - the meeting is on Monday\n"})
+	result, _ := service.Search("monday", SearchOptions{})
+	if len(result.Matches) != 1 || result.Matches[0].Text != "- the meeting is on Monday" {
+		t.Fatalf("%#v", result.Matches)
 	}
 }
