@@ -12,7 +12,7 @@ vi.mock("@/components/search-dialog", () => ({
 
 const { WorkspacePickers } = await import("@/components/workspace-pickers")
 
-const pickers = { showing: null, open: { quickOpen: false, goingToHeading: false, searching: false, commands: false, openRecent: false, sendingReference: false }, show: () => {}, change: () => () => {} }
+const pickers = { showing: null, open: { quickOpen: false, goingToHeading: false, searching: false, commands: false, openRecent: false, sendingReference: false, pastVersions: false }, show: () => {}, change: () => () => {} }
 
 function show(activePath: string, onOpenDocument = vi.fn(async () => {})) {
   const view = render(<WorkspacePickers pickers={pickers} entries={[]} activePath={activePath} onOpenDocument={onOpenDocument} content="" onRunCommand={vi.fn()} commandListed={() => true} panes={[]} onChoosePane={vi.fn()} />)

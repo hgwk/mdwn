@@ -53,6 +53,7 @@ func main() {
 	}
 
 	app := NewApp()
+	app.keepVersions()
 
 	macshell.Install()
 	err := wails.Run(&options.App{

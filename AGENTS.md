@@ -72,6 +72,12 @@ sync, backlinks, graph, or plugin system without explicit approval.
   what the reader, another program and the disk do; run it long after changing how
   a document is saved (`MIXED_USE=1000,3000,150`). `MIXED_USE_STUCK=0`
   leaves out the drive that stops answering and the program that rests while it writes.
+- `internal/versions` keeps past versions in the system's own store (NSFileVersion), told
+  by each save, once it has landed, what it replaced: the reader's own text at most every ten
+  minutes, a text another program wrote every time. It marks its versions and thins only
+  those; others belong to the app that kept them. `main.go` turns it on, so tests leave
+  nothing in the store. Restoring (`use-past-versions.ts`) saves and keeps the text of now
+  first, then is an edit like any other.
 - What is typed while a document the reader chose is on its way goes into a field of its
   own (`components/held-typing.tsx`) and into that document once it has an editor, never
   into the one still in front. A document another program opens waits for the reader to

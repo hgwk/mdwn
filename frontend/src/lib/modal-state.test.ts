@@ -18,6 +18,7 @@ const nothingOpen: ModalSources = {
   searching: false,
   openRecent: false,
   sendingReference: false,
+  pastVersions: false,
 }
 
 /** Window shortcuts used to fire past an open dialog - with New document up,
@@ -43,6 +44,7 @@ describe("whether a modal is in front of the reader", () => {
     searching: { ...nothingOpen, searching: true },
     openRecent: { ...nothingOpen, openRecent: true },
     sendingReference: { ...nothingOpen, sendingReference: true },
+    pastVersions: { ...nothingOpen, pastVersions: true },
   }
 
   // Every source listed has to count on its own - a dialog added to the interface

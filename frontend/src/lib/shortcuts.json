@@ -73,6 +73,15 @@
     "nativeMenuGroup": 2
   },
   {
+    "command": "past-versions",
+    "label": "Past versions",
+    "key": "",
+    "shift": false,
+    "nativeMenu": "File",
+    "nativeMenuLabel": "Past Versions…",
+    "nativeMenuGroup": 2
+  },
+  {
     "command": "close-tab",
     "label": "Close tab",
     "key": "w",

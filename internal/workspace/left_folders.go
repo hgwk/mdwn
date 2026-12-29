@@ -50,6 +50,7 @@ func (s *Service) comeBack() {
 func (s *Service) ContinueFrom(previous *Service, opened *Snapshot) {
 	previous.leave()
 	s.left = previous.left
+	s.replaced = previous.replaced
 	s.comeBack()
 	s.noteOutsideChanges(opened.Tree)
 	s.rememberSnapshot(*opened)

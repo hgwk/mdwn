@@ -35,6 +35,7 @@ export interface AppCommandHandlers {
   onCommandPalette: () => void
   onSave: () => void
   onDuplicate: () => void
+  onPastVersions: () => void
   onCopyReference: () => void
   onSendReference: () => void
   onPrint: () => void
@@ -146,7 +147,7 @@ export function commandIsAvailable(handlers: AppCommandHandlers): boolean {
 }
 
 const withoutAFolder = new Set(["open-folder", "open-recent", "open-settings", "zoom-in", "zoom-out", "zoom-reset"])
-const needsADocument = new Set(["save", "duplicate-document", "close-tab", "find", "go-to-heading", "toggle-outline", "copy-reference", "send-reference", "print"])
+const needsADocument = new Set(["save", "duplicate-document", "past-versions", "close-tab", "find", "go-to-heading", "toggle-outline", "copy-reference", "send-reference", "print"])
 const needsAnotherTab = new Set(["next-tab", "previous-tab"])
 const needsOutsideChanges = new Set(["next-change", "previous-change", "compare-changes", "clear-changes"])
 
@@ -177,6 +178,7 @@ export function commands(handlers: AppCommandHandlers): Record<string, () => voi
     "command-palette": handlers.onCommandPalette,
     save: handlers.onSave,
     "duplicate-document": handlers.onDuplicate,
+    "past-versions": handlers.onPastVersions,
     "copy-reference": handlers.onCopyReference,
     "send-reference": handlers.onSendReference,
     print: handlers.onPrint,

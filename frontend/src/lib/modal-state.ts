@@ -40,6 +40,7 @@ export interface ModalSources {
   searching: boolean
   openRecent: boolean
   sendingReference: boolean
+  pastVersions: boolean
 }
 
 export function aModalIsOpen(sources: ModalSources): boolean {

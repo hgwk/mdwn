@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 var ErrConflict = errors.New("changed on disk since it was opened")
@@ -61,6 +62,7 @@ type Service struct {
 	left            []leftFolder             // open before this one, latest last
 	saved           os.FileInfo              // see LastSaved
 	afterSaveCommit func()
+	replaced        func(path string, before []byte, modified time.Time, after []byte)
 	trashRoot       string
 }
 

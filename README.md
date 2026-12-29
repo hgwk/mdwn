@@ -196,6 +196,13 @@ While another program of yours still has the document open for writing, as `comm
 MDWN waits for it and saves once it is done. After five seconds it says which program that is. It
 cannot see a program on another computer that shares the folder.
 
+**File > Past Versions…** lists what the document held before, to see beside the text of now and to
+restore. MDWN keeps a version when a save replaces a text: about every ten minutes as you type, and
+every time the text was another program's. Hourly ones stay for a day and daily ones for thirty days.
+They are in the version store macOS has for every file, follow a document that is renamed or moved
+on the same disk, and are not in your folder. Restoring keeps the text of now as a version first, and
+undo takes it back. macOS keeps none on some external and network drives.
+
 When a drive does not answer, MDWN says so after five seconds and lets you stop waiting and go back
 to your documents.
 

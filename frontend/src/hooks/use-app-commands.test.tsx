@@ -25,6 +25,7 @@ const noModals = {
   searching: false,
   openRecent: false,
   sendingReference: false,
+  pastVersions: false,
 }
 
 const handlers = (overrides = {}) => ({
@@ -48,6 +49,7 @@ const handlers = (overrides = {}) => ({
   onNextChangedDocument: () => {},
   onSendReference: () => {},
   onPrint: () => {},
+  onPastVersions: () => {},
   onNextChange: () => {},
   onPreviousChange: () => {},
   onCompareChanges: () => {},

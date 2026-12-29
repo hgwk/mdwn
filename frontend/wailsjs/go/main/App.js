@@ -66,6 +66,10 @@ export function KeepRecoveryCopy(arg1, arg2) {
   return window['go']['main']['App']['KeepRecoveryCopy'](arg1, arg2);
 }
 
+export function KeepVersion(arg1) {
+  return window['go']['main']['App']['KeepVersion'](arg1);
+}
+
 export function MoveEntry(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['MoveEntry'](arg1, arg2, arg3, arg4);
 }
@@ -76,6 +80,14 @@ export function OpenFile(arg1) {
 
 export function OpenWorkspace() {
   return window['go']['main']['App']['OpenWorkspace']();
+}
+
+export function PastVersion(arg1, arg2) {
+  return window['go']['main']['App']['PastVersion'](arg1, arg2);
+}
+
+export function PastVersions(arg1) {
+  return window['go']['main']['App']['PastVersions'](arg1);
 }
 
 export function PrintDocument(arg1) {

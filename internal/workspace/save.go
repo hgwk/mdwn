@@ -121,6 +121,9 @@ func (s *Service) Save(path, content, expectedVersion, expectedIdentity string) 
 	s.recordIdentityChange(resolved, previousIdentity, updated.identity)
 	s.knowOwnStamp(resolved, directory, candidateInfo)
 	s.saved = candidateInfo
+	if source != nil && s.replaced != nil {
+		s.replaced(resolved, source.content, source.info.ModTime(), []byte(content))
+	}
 	document = documentFrom(resolved, []byte(content))
 	document.Identity = updated.identity
 	return document, nil

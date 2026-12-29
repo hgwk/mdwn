@@ -4,6 +4,7 @@ import {workspace} from '../models';
 import {control} from '../models';
 import {cli} from '../models';
 import {recovery} from '../models';
+import {versions} from '../models';
 import {terminal} from '../models';
 
 export function ActivateOpenedFile(arg1:string,arg2:string,arg3:string):Promise<workspace.OpenedFile>;
@@ -38,11 +39,17 @@ export function InstallCommand():Promise<cli.Setup>;
 
 export function KeepRecoveryCopy(arg1:string,arg2:recovery.Edit):Promise<string>;
 
+export function KeepVersion(arg1:string):Promise<void>;
+
 export function MoveEntry(arg1:string,arg2:string,arg3:string,arg4:string):Promise<workspace.RenameResult>;
 
 export function OpenFile(arg1:string):Promise<workspace.OpenedFile>;
 
 export function OpenWorkspace():Promise<workspace.OpenedWorkspace>;
+
+export function PastVersion(arg1:string,arg2:string):Promise<string>;
+
+export function PastVersions(arg1:string):Promise<Array<versions.Version>>;
 
 export function PrintDocument(arg1:string):Promise<void>;
 

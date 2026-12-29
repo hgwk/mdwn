@@ -53,7 +53,7 @@ func TestTheFileMenuIsBuiltInTheOrderTheManifestGives(t *testing.T) {
 	got := labels(submenu(t, built, "File"))
 	want := []string{
 		"New Document", "New Folder", "Open Folder…", "Open Recent Folder…", "Quick Open…", "Search in Files…",
-		"---", "Save", "Duplicate Document",
+		"---", "Save", "Duplicate Document", "Past Versions…",
 		"---", "Close Tab", "Reopen Closed Tab",
 		"---", "Copy Reference for Agent", "Send Reference to Terminal…",
 		"---", "Print…",

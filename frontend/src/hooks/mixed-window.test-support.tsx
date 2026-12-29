@@ -47,7 +47,7 @@ export function Window({ editing }: { editing: boolean }) {
     <>
     {question}
     <DocumentPane
-      region={null} workspace={workspace} snapshot={workspace.snapshot} comparison={comparison} recovered={recovered} both={both}
+      region={null} workspace={workspace} snapshot={workspace.snapshot} comparison={comparison} recovered={recovered} both={both} versions={{ comparison: null, busy: false, restore: async () => {}, cancel: () => {} }}
       activeDocument={workspace.documents.find((document) => document.path === workspace.activePath)}
       sidebarOpen outsideChangeCount={0} onCompareChanges={() => {}} onClearChanges={() => {}} note={undefined} onDismissNote={() => {}}
     />

@@ -5,6 +5,7 @@ import { DocumentPane } from "@/components/document-pane"
 import { EmptyWorkspace } from "@/components/empty-workspace"
 import { OutlinePane } from "@/components/outline-pane"
 import { OpenRecentDialog } from "@/components/open-recent-dialog"
+import { PastVersionsDialog } from "@/components/past-versions-dialog"
 import { RecoveryAlert } from "@/components/recovery-alert"
 import { ReferenceNotice } from "@/components/reference-notice"
 import { RecoveryScreen } from "@/components/recovery-screen"
@@ -44,6 +45,7 @@ import { useWorkspaceSession } from "@/hooks/use-workspace-session"
 import { useTrashSupport } from "@/hooks/use-trash-support"
 import { usePrintDocument } from "@/hooks/use-print-document"
 import { awaitedTyping } from "@/lib/unopened-typing"
+import { usePastVersions } from "@/hooks/use-past-versions"
 import { usePickers } from "@/hooks/use-pickers"
 import { useWindowEvents } from "@/hooks/use-window-events"
 
@@ -67,7 +69,8 @@ export function App() {
   const commandGuideVisible = useCommandGuide()
   const pickers = usePickers()
   const { sidebar, sidebarOpen, toggleSidebar, settingsPane, settingsOpen, settingsFocusNonce, openSettings, closeSettings, drawn, reach, outline } = usePanes(() => workspace.reportActionError("There is no room for the outline beside the text. Widen the window, or hide the sidebar or the settings."))
-  const { outsideChangeCount, ...outsideChanges } = useOutsideChanges(comparison.compareWithBefore)
+  const versions = usePastVersions(workspace, () => pickers.show("pastVersions"))
+  const { outsideChangeCount, ...outsideChanges } = useOutsideChanges((content) => { versions.cancel(); comparison.compareWithBefore(content) })
   const {
     createOpen, setCreateOpen, createFolderOpen, setCreateFolderOpen,
     renamingEntry, setRenamingEntry, movingEntry, setMovingEntry,
@@ -87,14 +90,14 @@ export function App() {
   useMarkdownLinks(workspace.snapshot?.path, workspace.activePath, workspace.openDocument, workspace.reportActionError)
 
   useWindowEvents(workspace.openFile, workspace.quitApplication, workspace.unsavedAction !== null)
-  const stopComparing = () => { both.cancel(); recovered.stopComparing(); comparison.stopComparing() }
+  const stopComparing = () => { both.cancel(); versions.cancel(); recovered.stopComparing(); comparison.stopComparing() }
   // The document in front too: a comparison covers it, and its own tab is the way back.
   const toDocument = useRef(stopComparing)
   toDocument.current = stopComparing
   const activateDocument = useCallback((path: string) => { toDocument.current(); workspace.activateDocument(path) }, [workspace.activateDocument])
   const openDocument = useCallback((path: string) => { toDocument.current(); return workspace.openDocument(path) }, [workspace.openDocument])
   const agentNotes = useAgentNotes(activeDocument && workspace.sessionIdForPath(activeDocument.path))
-  useCliCommands(workspace, { comparison: both.comparison ?? recovered.comparison ?? comparison.comparison, stopComparing, compareFiles: (left, right) => { both.cancel(); recovered.stopComparing(); comparison.compareFiles(left, right) } }, agentNotes.keep)
+  useCliCommands(workspace, { comparison: both.comparison ?? versions.comparison ?? recovered.comparison ?? comparison.comparison, stopComparing, compareFiles: (left, right) => { stopComparing(); comparison.compareFiles(left, right) } }, agentNotes.keep)
 
   const navigation = useDocumentNavigation(workspace)
   const { anyChanged, openNextChanged } = useChangedDocumentMarks(workspace)
@@ -127,6 +130,7 @@ export function App() {
     onCommandPalette: () => pickers.show("commands"),
     onSave: () => { if (activeDocument) void workspace.saveDocument(activeDocument.path) },
     onDuplicate: () => { if (activeDocument) void workspace.duplicateDocument(activeDocument.path) },
+    onPastVersions: versions.list,
     onCopyReference: reference.copySelection,
     onSendReference: reference.send,
     onPrint: printing.print,
@@ -224,6 +228,7 @@ export function App() {
           comparison={comparison}
           recovered={recovered}
           both={both}
+          versions={versions}
           sidebarOpen={sidebarOpen}
           outsideChangeCount={outsideChangeCount}
           onCompareChanges={outsideChanges.onCompareChanges}
@@ -234,7 +239,7 @@ export function App() {
         />
 
         {/* Next to its document; the settings keep the edge of the window. */}
-        {outline.shown && activeDocument && !(both.comparison ?? recovered.comparison ?? comparison.comparison) && (
+        {outline.shown && activeDocument && !(both.comparison ?? versions.comparison ?? recovered.comparison ?? comparison.comparison) && (
           <OutlinePane key={workspace.sessionIdForPath(activeDocument.path)} content={activeDocument.content} />
         )}
         {settings}
@@ -257,8 +262,9 @@ export function App() {
         activeLabel={comparison.activeLabel}
         candidates={comparison.candidates}
         onOpenChange={comparison.setPicking}
-        onCompare={comparison.compareWith}
+        onCompare={(path) => { versions.cancel(); comparison.compareWith(path) }}
       />
+      <PastVersionsDialog open={pickers.open.pastVersions} versions={versions.versions} onOpenChange={pickers.change("pastVersions")} onChoose={versions.choose} />
 
       <WorkspaceDialogs
         snapshot={workspace.snapshot}

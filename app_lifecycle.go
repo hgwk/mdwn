@@ -27,6 +27,9 @@ func (a *App) QuitApplication() {
 	a.allowQuit = true
 	a.quitMu.Unlock()
 	a.recovery.Finish()
+	if a.versions != nil {
+		a.versions.Finish(versionPatience)
+	}
 	if !macshell.Quit() {
 		runtime.Quit(a.ctx)
 	}

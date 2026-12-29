@@ -11,6 +11,7 @@ import (
 	"MDWN/internal/diskwatch"
 	"MDWN/internal/printing"
 	"MDWN/internal/recovery"
+	"MDWN/internal/versions"
 	"MDWN/internal/workspace"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -25,6 +26,7 @@ type App struct {
 	launchMu    sync.Mutex
 	launchPaths []string
 	recovery    *recovery.Store
+	versions    *versions.Keeper
 	quitMu      sync.Mutex
 	allowQuit   bool
 	commands    *control.Desk

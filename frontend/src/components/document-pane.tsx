@@ -14,6 +14,7 @@ import { deliverTyping } from "@/lib/held-typing"
 import type { AgentNote } from "@/hooks/use-agent-notes"
 import type { useDocumentComparison } from "@/hooks/use-document-comparison"
 import type { useKeepBoth } from "@/hooks/use-keep-both"
+import type { usePastVersions } from "@/hooks/use-past-versions"
 import type { useRecoveredEdits } from "@/hooks/use-recovered-edits"
 import type { useWorkspace } from "@/hooks/use-workspace"
 import type { DocumentSession, WorkspaceSnapshot } from "@/types"
@@ -28,6 +29,8 @@ interface DocumentPaneProps {
   recovered: Pick<ReturnType<typeof useRecoveredEdits>, "comparison" | "stopComparing">
   /** The reader's edit beside the same with the disk's change in it. */
   both: Pick<ReturnType<typeof useKeepBoth>, "comparison" | "busy" | "keep" | "cancel">
+  /** The text of before beside the text of now. */
+  versions: Pick<ReturnType<typeof usePastVersions>, "comparison" | "busy" | "restore" | "cancel">
   sidebarOpen: boolean
   /** Places marked as changed by another program. */
   outsideChangeCount: number
@@ -43,7 +46,7 @@ interface DocumentPaneProps {
 /** The document in front: its editor, or two documents side by side, with the
     footer under it. */
 export function DocumentPane({
-  region, workspace, snapshot, activeDocument, comparison, recovered, both, sidebarOpen,
+  region, workspace, snapshot, activeDocument, comparison, recovered, both, versions, sidebarOpen,
   outsideChangeCount, onCompareChanges, onClearChanges, preparingToPrint = null, note, onDismissNote,
 }: DocumentPaneProps) {
   // Which open document this is, rather than where it currently lives, so a
@@ -72,7 +75,7 @@ export function DocumentPane({
           onRefused={workspace.reportActionError}
         />
       )}
-      <AgentNoteStrip note={both.comparison ?? compared ? undefined : note} onDismiss={onDismissNote} />
+      <AgentNoteStrip note={both.comparison ?? versions.comparison ?? compared ? undefined : note} onDismiss={onDismissNote} />
       {/* The key rebuilds the editor for a different document - one file's undo
           history and line separator must not reach another - and a rename is
           not a different document. Keyed on the path it was: the reader was
@@ -82,6 +85,12 @@ export function DocumentPane({
           {...both.comparison}
           choice={{ label: "Keep both", busy: both.busy, onChoose: () => void both.keep() }}
           onClose={both.cancel}
+        />
+      ) : versions.comparison ? (
+        <ComparisonPane
+          {...versions.comparison}
+          choice={activeDocument?.readOnly ? undefined : { label: "Restore this version", busy: versions.busy, onChoose: () => void versions.restore() }}
+          onClose={versions.cancel}
         />
       ) : compared ? (
         <ComparisonPane
