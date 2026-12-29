@@ -301,3 +301,8 @@ changing a dependency: the app carries [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTI
 [`frontend/src/lib/shortcuts.json`](frontend/src/lib/shortcuts.json), which the menus, the palette and the
 guide read. `make release-zip` packages the app into `dist/`; the version is `info.productVersion` in
 `wails.json`.
+
+## License
+
+[MIT](LICENSE). The packages the app is built of keep their own licenses, listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
