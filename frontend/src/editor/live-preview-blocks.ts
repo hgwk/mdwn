@@ -152,7 +152,7 @@ export function blockDecorations(
   switch (node.name) {
     case "FencedCode":
     case "CodeBlock":
-      codeLines(state, node, visible, found)
+      codeLines(state, node.node, visible, found)
       // In a quote, its marks stand among the code's lines and are not code.
       for (const mark of node.node.getChildren("QuoteMark")) hideQuoteMark(state, mark, revealed, found)
       return false

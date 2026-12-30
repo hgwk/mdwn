@@ -20,8 +20,12 @@ sync, backlinks, graph, or plugin system without explicit approval.
   fidelity. A byte order mark a file
   begins with is kept in its place by `leading-mark.ts`: nothing the reader does goes
   before it or removes it, and none comes into a file that had none. Whatever reads a
-  document's first line by itself skips it. Anything that hides syntax must reveal it again on the line the caret
-  is on, so what is being written can always be read, and must be measured against
+  document's first line by itself skips it. A document is something to
+  read until the reader puts the caret somewhere in it, and then only that place shows
+  its Markdown. `placed-caret.ts` alone decides this: whatever hides syntax asks it and
+  has no rule of its own, and code that moves the caret for the reader gives the
+  transaction a `userEvent` only when the reader asked to edit there. What hides syntax
+  must keep the row it stood in where it can, so that nothing moves under a press, and must be measured against
   a large file: a caret move and a keystroke each stay inside a frame because only
   the visible range is drawn. Blocks the syntax tree does not know - math, Mermaid
   diagrams, callouts that open folded, `<details>` - are found by reading lines; they

@@ -7,6 +7,7 @@ import { keepKoreanWords } from "@/editor/korean-lines"
 import { linkReferences, type LinkReferences, referencesOf } from "@/editor/link-references"
 import { type QuoteLook, quoteLook } from "@/editor/live-preview-blocks"
 import { katexReady, loaded } from "@/editor/math"
+import { caretChanged, isTouched } from "@/editor/placed-caret"
 import { drawCellText } from "@/editor/table-cell-text"
 
 /**
@@ -96,7 +97,7 @@ class DrawnTable extends WidgetType {
     block.addEventListener("mousedown", (event) => {
       if (event.button !== 0 || onItsOwn(event)) return
       event.preventDefault()
-      view.dispatch({ selection: { anchor: view.posAtDOM(block) + lead.length } })
+      view.dispatch({ selection: { anchor: view.posAtDOM(block) + lead.length }, userEvent: "select.pointer" })
       view.focus()
     })
     return block
@@ -189,8 +190,7 @@ function tablesIn(state: EditorState): TableSpan[] {
 }
 
 function drawn(state: EditorState, tables: TableSpan[]): DecorationSet {
-  const touched = (table: TableSpan) => state.selection.ranges.some((range) => range.from <= table.to && range.to >= table.from)
-  return Decoration.set(tables.filter((table) => !touched(table)).map((table) =>
+  return Decoration.set(tables.filter((table) => !isTouched(state, table.from, table.to)).map((table) =>
     Decoration.replace({ widget: new DrawnTable(table, referencesOf(state)), block: true }).range(table.from, table.to)))
 }
 
@@ -203,7 +203,7 @@ export function liveTables(): Extension {
   })
   const decorations = StateField.define<DecorationSet>({
     create: (state) => drawn(state, state.field(tables)),
-    update: (value, transaction) => transaction.docChanged || transaction.selection || transaction.effects.some((effect) => effect.is(loaded))
+    update: (value, transaction) => transaction.docChanged || caretChanged(transaction) || transaction.effects.some((effect) => effect.is(loaded))
       || transaction.state.field(tables) !== transaction.startState.field(tables, false)
       ? drawn(transaction.state, transaction.state.field(tables))
       : value,

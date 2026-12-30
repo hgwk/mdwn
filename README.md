@@ -29,7 +29,7 @@ mean while you type. The files stay ordinary files: there is no vault, database,
 account, sync, backlink graph or plugin system.
 
 - **Write in one view.** Headings, tables, tasks, code, mathematics, diagrams and
-  pictures are drawn in place; the line you are on shows its Markdown. What you
+  pictures are drawn in place; press a place to edit it right there, in Markdown. What you
   type is what is saved, byte for byte.
 - **Work beside other programs.** What an AI agent or another editor changes on disk
   shows within seconds, marked in the document and the sidebar, and never over an
@@ -100,12 +100,13 @@ Holding Command by itself for a moment shows the shortcuts.
   </picture>
 </p>
 
-Every line but the one being written is drawn as what it means, as in Obsidian's live
-preview:
+A document opens to be read. Press a place, or type, and the line there shows its Markdown to
+be edited; everything else stays drawn as what it means, as in Obsidian's live preview:
 
 - headings, emphasis, `==highlight==`, links, bullets, quotes, rules, and tasks as
   checkboxes that can be pressed;
-- code blocks, highlighted in the language their fence names;
+- code blocks, highlighted in the language their fence names, with the fence shown only while
+  the caret is in the block;
 - tables, with emphasis, code, links, pictures and mathematics in their cells, also
   inside a list item or a quote;
 - callouts (`> [!NOTE]`; `[!NOTE]-` opens folded), footnotes (`[^1]`; pressing one goes

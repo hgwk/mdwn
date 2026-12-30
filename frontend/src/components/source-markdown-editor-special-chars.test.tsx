@@ -27,7 +27,7 @@ describe("characters that would otherwise be invisible", () => {
     // Drawn as U+2424, the symbol for a newline, so there is something to see
     // where there was a space. The line's own text is otherwise untouched.
     expect(marks[0].textContent).toBe("\u2424")
-    expect(text(view.container)).toBe("# Mixed|unix line\u2424mac-crlf|")
+    expect(text(view.container)).toBe("Mixed|unix line\u2424mac-crlf|")
   })
 
   // The bytes themselves are already guarded next door, in the cases that pin no

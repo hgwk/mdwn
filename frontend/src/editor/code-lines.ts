@@ -1,7 +1,9 @@
 import { type EditorState, type Range } from "@codemirror/state"
 import { Decoration } from "@codemirror/view"
+import type { SyntaxNode } from "@lezer/common"
 
 import { ownHeight } from "@/editor/own-height"
+import { isTouched } from "@/editor/placed-caret"
 
 /**
  * The lines of a block of code. One too long for the pane goes on under its own
@@ -19,6 +21,7 @@ const columns = /\S {2,}\S/
 const longest = 20_000
 
 const plain = Decoration.line({ class: "cm-md-codeblock" })
+const hidden = Decoration.replace({})
 const wide = Decoration.mark({ class: "cm-md-wide" })
 
 /** How many columns a line takes, a tab going to the next stop. */
@@ -41,9 +44,28 @@ function codeLine(text: string, tabSize: number) {
   return Decoration.line({ class: "cm-md-codeblock", attributes: { style: `--code-indent: ${indent}` } })
 }
 
+/** Languages that say only that the code is in none. */
+const noLanguage = /^(?:te?xt|plain(?:text)?)$/i
+
+/** The lines a block of code is fenced with stand empty while it is read, as
+    its room above and below, and the first names the language at its end. */
+function hideFences(state: EditorState, block: SyntaxNode, found: Range<Decoration>[]) {
+  const [open, close] = block.getChildren("CodeMark")
+  if (!open) return
+  const line = state.doc.lineAt(open.from)
+  found.push(hidden.range(open.from, line.to))
+  if (close) found.push(hidden.range(close.from, close.to))
+  const info = block.getChild("CodeInfo")
+  const language = info ? state.sliceDoc(info.from, info.to).split(/[\s{]/)[0] : ""
+  if (language && !noLanguage.test(language)) {
+    found.push(Decoration.line({ class: "cm-md-code-language", attributes: { "data-language": language } }).range(line.from))
+  }
+}
+
 export function codeLines(
-  state: EditorState, block: { from: number, to: number }, visible: readonly { from: number, to: number }[], found: Range<Decoration>[],
+  state: EditorState, block: SyntaxNode, visible: readonly { from: number, to: number }[], found: Range<Decoration>[],
 ) {
+  if (!isTouched(state, state.doc.lineAt(block.from).from, state.doc.lineAt(block.to).to)) hideFences(state, block, found)
   const code = block.to - block.from > longest ? "" : state.sliceDoc(block.from, block.to)
   const drawing = boxes.test(code)
   const aligned = drawing || columns.test(code)

@@ -2,6 +2,7 @@ import { EditorSelection, type EditorState, type Range } from "@codemirror/state
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view"
 
 import { insideCode } from "@/editor/in-code"
+import { caretMoved, revealedLines } from "@/editor/placed-caret"
 import { textRedraws } from "@/editor/redraw"
 
 /**
@@ -21,14 +22,6 @@ const note = Decoration.mark({ class: "cm-md-footnote-note" })
 /** On the caret's line: the text at its own size, still Cmd-clickable. */
 const written = Decoration.mark({ class: "cm-md-footnote-written" })
 const hidden = Decoration.replace({})
-
-function revealedLines(state: EditorState): Set<number> {
-  const lines = new Set<number>()
-  for (const range of state.selection.ranges) {
-    for (let line = state.doc.lineAt(range.from).number; line <= state.doc.lineAt(range.to).number; line += 1) lines.add(line)
-  }
-  return lines
-}
 
 function footnotes(view: EditorView): DecorationSet {
   const { state } = view
@@ -79,7 +72,7 @@ export const liveFootnotes = [
     decorations: DecorationSet
     constructor(view: EditorView) { this.decorations = footnotes(view) }
     update(update: ViewUpdate) {
-      if (update.selectionSet || textRedraws(update)) this.decorations = footnotes(update.view)
+      if (caretMoved(update) || textRedraws(update)) this.decorations = footnotes(update.view)
     }
   }, { decorations: (plugin) => plugin.decorations }),
   EditorView.domEventHandlers({

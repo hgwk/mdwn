@@ -4,6 +4,7 @@ import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate
 
 import { FenceTracker } from "@/editor/fences"
 import { frontMatterEnd } from "@/editor/front-matter"
+import { caretChanged, caretMoved, isTouched } from "@/editor/placed-caret"
 import { textRedraws } from "@/editor/redraw"
 
 /**
@@ -41,7 +42,7 @@ const drawn = (state: EditorState, { from, to }: Comment) =>
 /** Whether the caret or a selection is on a line of it. */
 const touched = (state: EditorState, { from, to }: Comment) => {
   const [first, last] = [state.doc.lineAt(from).from, state.doc.lineAt(to).to]
-  return state.selection.ranges.some((range) => range.from <= last && range.to >= first)
+  return isTouched(state, first, last)
 }
 
 const closed = /<!--.*?-->/g
@@ -75,7 +76,7 @@ const oneLine = ViewPlugin.fromClass(class {
   decorations: DecorationSet
   constructor(view: EditorView) { this.decorations = onOneLine(view) }
   update(update: ViewUpdate) {
-    if (update.selectionSet || textRedraws(update)) this.decorations = onOneLine(update.view)
+    if (caretMoved(update) || textRedraws(update)) this.decorations = onOneLine(update.view)
   }
 }, { decorations: (plugin) => plugin.decorations })
 
@@ -142,7 +143,7 @@ const overLinesDrawn = (state: EditorState) =>
 
 const severalLines = StateField.define<DecorationSet>({
   create: overLinesDrawn,
-  update: (value, tr) => (tr.docChanged || tr.selection ? overLinesDrawn(tr.state) : value),
+  update: (value, tr) => (tr.docChanged || caretChanged(tr) ? overLinesDrawn(tr.state) : value),
   provide: (field) => EditorView.decorations.from(field),
 })
 

@@ -39,7 +39,7 @@ describe("an HTML comment", () => {
 
   it("shows on the caret's line", () => {
     const editor = show("before <!-- a note --> after")
-    editor.dispatch({ selection: { anchor: 0 } })
+    editor.dispatch({ selection: { anchor: 0 }, userEvent: "select" })
     expect(lines()).toEqual(["before <!-- a note --> after"])
   })
 
@@ -57,7 +57,7 @@ describe("an HTML comment", () => {
     const doc = "<!--\none\n\ntwo\n-->"
     const editor = show(doc)
     for (const anchor of [0, 6, 9, 11, doc.length]) {
-      editor.dispatch({ selection: { anchor } })
+      editor.dispatch({ selection: { anchor }, userEvent: "select" })
       expect(lines()).toEqual(doc.split("\n"))
     }
     editor.dispatch({ selection: { anchor: editor.state.doc.length } })

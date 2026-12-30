@@ -1,5 +1,5 @@
 import { foldedRanges, syntaxTree } from "@codemirror/language"
-import { type EditorState, type Range, StateField, Transaction } from "@codemirror/state"
+import { type EditorState, type Range, StateField, type Transaction } from "@codemirror/state"
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view"
 
 import { type Disclosure, disclosures, isFolded } from "@/editor/details-fold"
@@ -9,8 +9,8 @@ import { foldChevron } from "@/editor/heading-fold"
 import { attributesOf, htmlLink, htmlPicture, linkAttributes } from "@/editor/html-tags"
 import { htmlMarks } from "@/editor/inline-html"
 import { keepKoreanWords } from "@/editor/korean-lines"
-import { textStart } from "@/editor/leading-mark"
 import { ownHeight } from "@/editor/own-height"
+import { caretChanged, isTouched, placedCaret } from "@/editor/placed-caret"
 
 /**
  * A block of HTML - the centred title and badges a README opens with, a table,
@@ -159,24 +159,14 @@ function shown(state: EditorState, block: HtmlBlock, begins: Map<number, Disclos
   return { html: html + block.html.slice(pos - block.start), to, details }
 }
 
-/** Whether the reader has yet to do anything in the document. It opens with its
-    caret at the top, which nobody put there: a README opens on its title, not
-    on the HTML the title is written in. */
-const untouched = StateField.define<boolean>({
-  create: (state) => state.selection.main.empty && state.selection.main.head <= textStart(state),
-  update: (value, tr) => value && tr.newSelection.main.empty && tr.newSelection.main.head <= textStart(tr.state)
-    && tr.annotation(Transaction.userEvent) === undefined,
-})
-
 function drawn(state: EditorState): DecorationSet {
   const found: Range<Decoration>[] = []
-  const caretIsPlaced = !state.field(untouched)
   let hiddenTo = -1
   const begins = new Map(disclosures(state).map((each) => [each.at, each]))
   for (const block of state.field(blocks)) {
     if (block.from <= hiddenTo) continue
     const { html, to, details } = block.drawn && block.details ? shown(state, block, begins) : { html: block.html, to: block.to, details: [] }
-    if (caretIsPlaced && state.selection.ranges.some((range) => range.from <= to && range.to >= block.from)) continue
+    if (isTouched(state, block.from, to)) continue
     if (block.drawn) {
       hiddenTo = to
       found.push(Decoration.replace({ widget: new DrawnHtml(html, state.facet(documentLocation), details), block: true }).range(block.from, to))
@@ -195,10 +185,9 @@ function drawn(state: EditorState): DecorationSet {
 const decorations = StateField.define<DecorationSet>({
   create: drawn,
   // A tab coming back to the front starts from a state without the field.
-  update: (value, tr) => (tr.docChanged || tr.selection || tr.state.field(blocks) !== tr.startState.field(blocks, false)
-    || tr.state.field(untouched) !== tr.startState.field(untouched, false)
+  update: (value, tr) => (tr.docChanged || caretChanged(tr) || tr.state.field(blocks) !== tr.startState.field(blocks, false)
     || foldedRanges(tr.state) !== foldedRanges(tr.startState) ? drawn(tr.state) : value),
   provide: (field) => EditorView.decorations.from(field),
 })
 
-export const liveHtmlBlocks = [blocks, untouched, decorations]
+export const liveHtmlBlocks = [placedCaret, blocks, decorations]

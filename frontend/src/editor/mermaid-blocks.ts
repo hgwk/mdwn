@@ -2,6 +2,7 @@ import { type EditorState, Facet, type Range, StateEffect, StateField } from "@c
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, WidgetType } from "@codemirror/view"
 
 import { FenceTracker, mayMoveBlocks } from "@/editor/fences"
+import { caretChanged, isTouched } from "@/editor/placed-caret"
 import { atRest, isFlying, scrollRest } from "@/editor/scroll-rest"
 import { prefersMoreContrast } from "@/lib/theme"
 
@@ -192,8 +193,7 @@ interface Drawn { look: string, set: DecorationSet }
 function drawn(state: EditorState, look: string): Drawn {
   const found: Range<Decoration>[] = []
   for (const block of state.field(diagrams)) {
-    const touched = state.selection.ranges.some((range) => range.from <= block.to && range.to >= block.from)
-    if (!touched) found.push(Decoration.replace({ widget: new Diagram(block.code, look), block: true }).range(block.from, block.to))
+    if (!isTouched(state, block.from, block.to)) found.push(Decoration.replace({ widget: new Diagram(block.code, look), block: true }).range(block.from, block.to))
   }
   return { look, set: Decoration.set(found) }
 }
@@ -202,7 +202,7 @@ const decorations = StateField.define<Drawn>({
   create: (state) => drawn(state, state.facet(onPaper) || typeof document === "undefined" ? paper : screenLook()),
   update(value, tr) {
     const look = tr.effects.find((effect) => effect.is(themed))?.value ?? value.look
-    return tr.docChanged || tr.selection || look !== value.look ? drawn(tr.state, look) : value
+    return tr.docChanged || caretChanged(tr) || look !== value.look ? drawn(tr.state, look) : value
   },
   provide: (field) => EditorView.decorations.from(field, ({ set }) => set),
 })

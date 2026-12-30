@@ -13,6 +13,7 @@ import { liveFootnotes } from "@/editor/footnotes"
 import { liveComments } from "@/editor/html-comments"
 import { liveHtmlBlocks } from "@/editor/html-blocks"
 import { liveInlineHtml } from "@/editor/inline-html"
+import { placedCaret } from "@/editor/placed-caret"
 import { liveTags } from "@/editor/tags"
 import { spellcheck } from "@/editor/spellcheck"
 import { liveMath } from "@/editor/math"
@@ -63,8 +64,9 @@ export function markdownWriting(
     tableEnter,
     listContinuation,
     // Markdown drawn as what it means, in the surface that still holds the
-    // text: every byte stays as typed, and the caret's own line always
+    // text: every byte stays as typed, and where the reader puts the caret
     // shows its syntax so what is being written can be read.
+    placedCaret,
     livePreview(),
     liveTables(),
     listIndentation,

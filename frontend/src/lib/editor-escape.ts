@@ -1,5 +1,7 @@
 import type { EditorView } from "@codemirror/view"
 
+import { placeCaret } from "@/editor/placed-caret"
+
 /** indentWithTab is what a Markdown writer wants from Tab, and it is also a
     keyboard trap: Tab indents and Shift+Tab dedents, so neither moves focus.
     Measured in the app - three presses of Tab put six spaces in the document and
@@ -16,6 +18,7 @@ export function leaveEditor(editor: EditorView): boolean {
   const labelledBy = panel?.getAttribute("aria-labelledby")
   const tab = labelledBy ? document.getElementById(labelledBy) : null
   if (!tab) return false
+  editor.dispatch({ effects: placeCaret.of(false) })
   tab.focus()
   return true
 }

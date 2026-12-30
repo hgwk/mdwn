@@ -3,6 +3,7 @@ import { Decoration, type DecorationSet, EditorView, ViewPlugin } from "@codemir
 
 import { FenceTracker, mayMoveBlocks } from "@/editor/fences"
 import { Formula, katexReady, load, loaded } from "@/editor/math"
+import { caretChanged, isTouched } from "@/editor/placed-caret"
 
 /**
  * A display formula over several lines -
@@ -61,8 +62,7 @@ const blocks = StateField.define<MathBlock[]>({
 function drawn(state: EditorState): DecorationSet {
   const found: Range<Decoration>[] = []
   for (const block of state.field(blocks)) {
-    const touched = state.selection.ranges.some((range) => range.from <= block.to && range.to >= block.from)
-    if (!touched) found.push(Decoration.replace({ widget: new Formula(block.tex, true), block: true }).range(block.from, block.to))
+    if (!isTouched(state, block.from, block.to)) found.push(Decoration.replace({ widget: new Formula(block.tex, true), block: true }).range(block.from, block.to))
   }
   return Decoration.set(found)
 }
@@ -71,7 +71,7 @@ const decorations = StateField.define<DecorationSet>({
   create: drawn,
   update(value, tr) {
     const arrived = tr.effects.some((effect) => effect.is(loaded))
-    if (tr.docChanged || tr.selection || arrived) return drawn(tr.state)
+    if (tr.docChanged || caretChanged(tr) || arrived) return drawn(tr.state)
     return value
   },
   provide: (field) => EditorView.decorations.from(field),

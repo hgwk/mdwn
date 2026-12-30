@@ -73,14 +73,13 @@ describe("the live preview", () => {
     expect(lineHolding(editor, "Two hashes")).toBe("Two hashes")
   })
 
-  /** A setext underline is a whole line of syntax. Hiding it left the row behind
-      as an empty one, so a document appeared to gain a blank line it had not
-      been written with - measured in the app. It stays. */
-  it("keeps a setext underline, which is a line of its own", () => {
-    const editor = show("Setext heading\n==============\n\nelsewhere\n")
-
-    expect(lineHolding(editor, "Setext heading")).toBe("Setext heading")
-    expect(lineHolding(editor, "==")).toBe("==============")
+  /** A setext underline is a whole line of syntax. Its row stays, empty, so that
+      nothing moves when the heading is pressed. */
+  it("hides a setext underline until the caret is in its heading", () => {
+    const doc = "Setext heading\n==============\n\nelsewhere\n"
+    expect(shown(show(doc))).toBe("Setext headingelsewhere")
+    view!.dispatch({ selection: { anchor: 3 } })
+    expect(lineHolding(view!, "==")).toBe("==============")
   })
 
   /** ...and the heading's weight belongs to the words, not to the underline. */
@@ -199,14 +198,6 @@ describe("the live preview", () => {
     box.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }))
 
     expect(view.state.doc.toString()).toBe("- [ ] open\n\nelsewhere\n")
-  })
-
-  /** A fenced block is literal text and the fences are part of what it says. */
-  it("leaves a fenced code block exactly as written", () => {
-    const editor = show("```go\nfunc main() {}\n```\n\nelsewhere\n")
-
-    expect(shown(editor)).toContain("```go")
-    expect(shown(editor)).toContain("func main() {}")
   })
 
   /** The marker is what makes it a list, so it is drawn rather than hidden:

@@ -100,6 +100,8 @@ export const sourceTheme = EditorView.theme({
     marginInlineStart: "calc(var(--quote-lead, 0) * 0.6rem)", textIndent: "calc(var(--quote-indent, 0) * -0.6rem)",
   },
   ".cm-md-codeblock": { backgroundColor: "var(--muted)", paddingInlineEnd: "1rem !important", fontFamily: "var(--font-mono)", fontSize: "0.875rem" },
+  ".cm-md-code-language": { position: "relative" },
+  ".cm-md-code-language::before": { content: "attr(data-language)", position: "absolute", insetInlineEnd: "1rem", top: "0", textIndent: "0", color: "var(--muted-foreground)", fontFamily: "var(--font-sans)", fontSize: "0.75rem" },
   ".cm-md-rule": { display: "inline-block", width: "100%", verticalAlign: "middle", borderTop: "1px solid var(--border)" },
   ".cm-md-list-indent": { fontFamily: "var(--font-mono)" },
   ".cm-md-bullet": { color: "var(--muted-foreground)" },

@@ -5,6 +5,7 @@ import type { SyntaxNode } from "@lezer/common"
 
 import { blockDecorations, unlinked } from "@/editor/live-preview-blocks"
 import { linkHint, linkReferences, linkTarget, referencesOf } from "@/editor/link-references"
+import { caretMoved, isTouched, revealedLines } from "@/editor/placed-caret"
 import { textRedraws } from "@/editor/redraw"
 import { character, isAddress } from "@/editor/plain-text"
 import { taskCheckbox } from "@/editor/task-checkbox"
@@ -18,9 +19,8 @@ import { frontMatterEnd, frontMatterLines } from "@/editor/front-matter"
  *  question entirely by only drawing over the text. Every byte stays where the
  *  reader typed it, which the first test in the suite pins.
  *
- *  The syntax the meaning is made of is hidden rather than deleted, and revealed
- *  again on the line the caret is on, so the reader can always see and edit the
- *  Markdown they are actually writing. */
+ *  The syntax the meaning is made of is hidden rather than deleted, and shown
+ *  again on the line the reader puts the caret on: see placed-caret.ts. */
 
 const hidden = Decoration.replace({})
 
@@ -63,9 +63,8 @@ const inlineMark: Record<string, typeof marked.strong | undefined> = {
 }
 
 /** The syntax that carries meaning without being read: the hashes of a heading,
-    the asterisks around bold, the brackets and target of a link. Fence marks are
-    not here - a fenced block is literal text and its fences are part of what it
-    says - so CodeMark is hidden only inside inline code, checked below. */
+    the asterisks around bold, the brackets and target of a link. The marks of a
+    fence are hidden with its block, in code-lines.ts. */
 const hiddenMarks = new Set([
   "HeaderMark", "EmphasisMark", "StrikethroughMark", "LinkMark", "CodeMark", "URL", "LinkLabel", "LinkTitle",
 ])
@@ -80,18 +79,6 @@ class Character extends WidgetType {
     return drawn
   }
   ignoreEvent() { return false }
-}
-
-/** Lines the caret or a selection touches, where nothing is hidden. A reader
-    editing a heading needs to see the hashes they are editing. */
-function revealedLines(state: EditorState): Set<number> {
-  const lines = new Set<number>()
-  for (const range of state.selection.ranges) {
-    const first = state.doc.lineAt(range.from).number
-    const last = state.doc.lineAt(range.to).number
-    for (let line = first; line <= last; line += 1) lines.add(line)
-  }
-  return lines
 }
 
 /** Characters drawn either way of a view with nothing measured in it. */
@@ -117,9 +104,8 @@ const blank = /[ \t]/
  *  character - 9px against the body text beside it in the app - and the one
  *  before a closing hash left the heading ending in a space.
  *
- *  A setext underline is a whole line of syntax, and a line cannot be hidden this
- *  way: the row stays behind as an empty one, so the document appears to have
- *  gained a blank line nobody typed. It is left visible instead. */
+ *  A setext underline is a whole line of syntax, whose row stays behind as an
+ *  empty one, so that nothing moves when the heading is pressed. */
 function hiddenSpan(
   state: EditorState, name: string, parent: string, from: number, to: number,
 ): { from: number; to: number } | null {
@@ -132,7 +118,7 @@ function hiddenSpan(
     return { from: start, to }
   }
   if (name !== "HeaderMark") return { from, to }
-  if (!parent.startsWith("ATXHeading")) return null
+  if (!parent.startsWith("ATXHeading")) return { from, to }
 
   const line = state.doc.lineAt(from)
   if (to >= line.to) {
@@ -172,7 +158,7 @@ function decorations(view: EditorView): DecorationSet {
         // The opening field block is the file's data, drawn as itself.
         if (node.from <= matterEnd) return node.name === "Document"
         // Rules, quotes, bullets, pictures, and code blocks, which are literal
-        // - fences and language included - and are not looked inside.
+        // and are not looked inside.
         if (blockDecorations(view, [{ from, to }], node, revealed, found) === false) return false
 
         // "[words]" is a link only if a reference somewhere defines it, which
@@ -238,9 +224,9 @@ function decorations(view: EditorView): DecorationSet {
         if (node.node.parent?.name === "Link" && !targetOf(node.node.parent)) return
         // A reference's definition is drawn nowhere else, so it is all there.
         if (node.node.parent?.name === "LinkReference") return
-        // Inline code keeps its backticks out of the way; a fence's would be part
-        // of the text, but a fence never reaches here.
-        if (node.name === "CodeMark" && node.node.parent?.name !== "InlineCode") return
+        // A heading written over several lines shows its underline from any of them.
+        const heading = node.node.parent
+        if (heading?.name.startsWith("Setext") && isTouched(view.state, heading.from, heading.to)) return
         if (revealed.has(view.state.doc.lineAt(node.from).number)) return
         const span = hiddenSpan(
           view.state, node.name, node.node.parent?.name ?? "", node.from, node.to,
@@ -262,8 +248,7 @@ export function livePreview(): Extension {
       }
 
       update(update: ViewUpdate) {
-        // Selection too: moving the caret onto a line reveals that line's syntax.
-        if (update.selectionSet || textRedraws(update)) {
+        if (caretMoved(update) || textRedraws(update)) {
           this.decorations = decorations(update.view)
         }
       }

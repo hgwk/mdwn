@@ -37,7 +37,7 @@ describe("mathematics", () => {
     const view = editor(doc)
 
     await expect.poll(() => view.contentDOM.querySelectorAll(".cm-md-math-display .katex").length).toBe(1)
-    view.dispatch({ selection: { anchor: 4 } })
+    view.dispatch({ selection: { anchor: 4 }, userEvent: "select" })
     expect(view.contentDOM.querySelector(".cm-md-math-display")).toBeNull()
     expect(view.state.doc.toString()).toBe(doc)
   })

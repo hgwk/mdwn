@@ -81,7 +81,7 @@ describe("a disclosure", () => {
 
   it("shows its Markdown, still closed, while the caret is on its summary", () => {
     open(doc)
-    view.dispatch({ selection: { anchor: doc.indexOf("More") } })
+    view.dispatch({ selection: { anchor: doc.indexOf("More") }, userEvent: "select" })
     expect(text()).toContain("<summary>More")
     expect(text()).not.toContain("Hidden")
     expect(view.contentDOM.querySelector(".cm-md-fold-closed")).not.toBeNull()

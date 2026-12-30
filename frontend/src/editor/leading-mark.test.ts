@@ -99,8 +99,8 @@ describe("the byte order mark a file begins with", () => {
   })
 
   it.each([
-    ["a heading", "# Title\n\nend", ".cm-md-heading-1", "Title"], ["its fields", "---\na: b\n---\n\nend", ".cm-md-frontmatter", "---"],
-    ["code", "```js\none\n```\n\nend", ".cm-md-codeblock", "```js"],
+    ["a heading", "# Title\n\nend", ".cm-md-heading-1", "Title"], ["its fields", "---\na: b\n---\n\nend", ".cm-md-frontmatter", ""],
+    ["code", "```js\none\n```\n\nend", ".cm-md-codeblock", ""],
   ])("does not keep %s on the first line from being drawn, and is not seen", (_, doc, selector, shown) => {
     open(mark + doc, doc.length + 1)
     expect(headingsIn(mark + doc)).toHaveLength(doc.startsWith("#") ? 1 : 0)

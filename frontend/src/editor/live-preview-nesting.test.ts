@@ -123,8 +123,8 @@ describe("a quote inside a quote", () => {
 
 describe("code in a quote", () => {
   it.each([
-    ["a quote", "> ```sh\n> npm i\n>   npm t\n> ```\n\nend", ["```sh", "npm i", "  npm t", "```"]],
-    ["a quote in a quote", "> > ```\n> > a\n> > ```\n\nend", ["```", "a", "```"]],
+    ["a quote", "> ```sh\n> npm i\n>   npm t\n> ```\n\nend", ["", "npm i", "  npm t", ""]],
+    ["a quote in a quote", "> > ```\n> > a\n> > ```\n\nend", ["", "a", ""]],
     ["a quote, by its indent", ">     a\n>     b\n\nend", ["    a", "    b"]],
   ])("shows no quote mark in %s", (_where, doc, shown) => {
     const editor = show(doc)

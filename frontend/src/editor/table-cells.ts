@@ -62,7 +62,7 @@ function move(view: EditorView, forward: boolean): boolean {
   const current = cells.filter((start) => start <= range.from).length - 1
   const here = forward ? (current + 1 < cells.length ? current + 1 : -1) : current - 1
   if (here >= 0) {
-    view.dispatch({ selection: EditorSelection.cursor(cells[here]), scrollIntoView: true })
+    view.dispatch({ selection: EditorSelection.cursor(cells[here]), scrollIntoView: true, userEvent: "select" })
     return true
   }
   if (!forward) return true
@@ -116,7 +116,7 @@ function cellBelow(view: EditorView): boolean {
     return true
   }
   const cells = cellStarts(state.doc.line(below), table)
-  view.dispatch({ selection: EditorSelection.cursor(cells[Math.min(column, cells.length - 1)]), scrollIntoView: true })
+  view.dispatch({ selection: EditorSelection.cursor(cells[Math.min(column, cells.length - 1)]), scrollIntoView: true, userEvent: "select" })
   return true
 }
 

@@ -17,6 +17,7 @@ import { selectionReport } from "@/editor/selection-report"
 import { foldWhatIsWrittenFolded } from "@/editor/written-folded"
 import { keepDocumentState, showDocument, stateForDocument } from "@/editor/kept-state"
 import { loadOutsideMarking, takeTextFromOutside } from "@/editor/outside-text"
+import { placeCaret } from "@/editor/placed-caret"
 import { readerEdits } from "@/editor/reader-edits"
 
 interface SourceMarkdownEditorProps {
@@ -108,7 +109,9 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
     ]
     // The document as its tab last had it in front, undo history and folds
     // too. If the file has changed since, the effect below brings that in.
-    const { restored, state } = stateForDocument(documentSession, content, extensions)
+    const kept = stateForDocument(documentSession, content, extensions)
+    // It is in front to be read again, wherever its caret was left.
+    const { restored, state } = { ...kept, state: kept.state.update({ effects: placeCaret.of(false) }).state }
     const editor = new EditorView({ parent: host.current, state })
     view.current = editor
     const leaveScreen = documentSession === undefined ? undefined : showDocument(documentSession, editor)

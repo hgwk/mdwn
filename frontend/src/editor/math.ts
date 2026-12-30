@@ -2,6 +2,7 @@ import { type EditorState, type Range, StateEffect } from "@codemirror/state"
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view"
 
 import { insideCode } from "@/editor/in-code"
+import { caretMoved, revealedLines } from "@/editor/placed-caret"
 import { textRedraws } from "@/editor/redraw"
 
 /**
@@ -63,14 +64,6 @@ export class Formula extends WidgetType {
 const display = /^\s*\$\$(.+?)\$\$\s*$/
 export const inlineMath = /(?<![\\$])\$(?=\S)([^$\n]*?[^\s\\])\$(?![\d$])/g
 
-function revealedLines(state: EditorState): Set<number> {
-  const lines = new Set<number>()
-  for (const range of state.selection.ranges) {
-    for (let line = state.doc.lineAt(range.from).number; line <= state.doc.lineAt(range.to).number; line += 1) lines.add(line)
-  }
-  return lines
-}
-
 function formulas(view: EditorView): { set: DecorationSet, any: boolean } {
   const { state } = view
   const revealed = revealedLines(state)
@@ -103,7 +96,7 @@ export const liveMath = ViewPlugin.fromClass(class {
   constructor(view: EditorView) { this.decorations = this.draw(view) }
   update(update: ViewUpdate) {
     const arrived = update.transactions.some((tr) => tr.effects.some((effect) => effect.is(loaded)))
-    if (update.selectionSet || arrived || textRedraws(update)) this.decorations = this.draw(update.view)
+    if (caretMoved(update) || arrived || textRedraws(update)) this.decorations = this.draw(update.view)
   }
   draw(view: EditorView) {
     const { set, any } = formulas(view)
