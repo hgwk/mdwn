@@ -12,7 +12,7 @@ Ask the user before replacing an existing `/Applications/MDWN.app`. Never quit o
 3. Otherwise download `MDWN-<version>-arm64.zip` and its `.sha256` from https://github.com/hgwk/mdwn/releases/latest, and in that folder:
    - `shasum -a 256 -c MDWN-*-arm64.zip.sha256`
    - `ditto -x -k MDWN-*-arm64.zip . && mv MDWN.app /Applications/`
-   - The app is signed ad hoc and not notarized, so macOS blocks it. Tell the user this, and with their agreement run `xattr -dr com.apple.quarantine /Applications/MDWN.app`. Otherwise they can press Open Anyway in System Settings → Privacy & Security.
+   - The app is signed and notarized by Apple. If macOS still blocks it, stop and tell the user: the download may be damaged. Do not remove its quarantine.
 4. Check it: `codesign --verify --strict --deep /Applications/MDWN.app`, then `open /Applications/MDWN.app`.
 5. To have `mdwn` in the terminal, the user can press Install under Settings > Terminal command. From a shell: `mkdir -p ~/.local/bin && ln -s /Applications/MDWN.app/Contents/MacOS/MDWN ~/.local/bin/mdwn`. Do not replace a file or link already there; if it leads to an MDWN.app that is gone, Settings offers Replace. Say so if `~/.local/bin` is not on `PATH`.
 6. Ask the user whether AI agents on this Mac should learn the command. If so: `mdwn skill setup` (undone by `mdwn skill remove`), or Settings > Guide for AI agents.

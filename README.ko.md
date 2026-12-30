@@ -56,20 +56,14 @@
 brew install --cask hgwk/tap/mdwn
 ```
 
-처음 여는 방법은 아래 3번과 같습니다. `mdwn` 명령도 함께 설치됩니다.
+`mdwn` 명령도 함께 설치됩니다.
 
 ### 내려받기
 
 1. [Releases](https://github.com/hgwk/mdwn/releases/latest)에서 `MDWN-<버전>-arm64.zip`을 받아
    압축을 풉니다.
 2. `MDWN.app`을 `/Applications`로 옮깁니다.
-3. 앱을 엽니다. Apple 공증을 받지 않은 앱이라 처음에는 macOS가 막습니다.
-   **시스템 설정 → 개인정보 보호 및 보안**에서 아래로 내려 **그래도 열기**를 누르세요
-   ([Apple 안내](https://support.apple.com/ko-kr/102445)). 터미널에서는 이렇게 합니다.
-
-   ```sh
-   xattr -dr com.apple.quarantine /Applications/MDWN.app
-   ```
+3. 앱을 엽니다. Apple 공증을 받은 앱입니다. 인터넷에서 받은 앱을 열지 처음 한 번만 묻습니다.
 
 받은 파일을 확인하려면 `.sha256` 파일을 zip과 같은 폴더에 두고
 `shasum -a 256 -c MDWN-<버전>-arm64.zip.sha256`을 실행하세요.

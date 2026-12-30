@@ -55,21 +55,15 @@ MDWN needs **macOS 13.3 or later** on **Apple Silicon**.
 brew install --cask hgwk/tap/mdwn
 ```
 
-Then open it as step 3 below says. This adds the `mdwn` command as well.
+This adds the `mdwn` command as well.
 
 ### Download
 
 1. Download `MDWN-<version>-arm64.zip` from
    [Releases](https://github.com/hgwk/mdwn/releases/latest) and unzip it.
 2. Move `MDWN.app` to `/Applications`.
-3. Open it. The app is not notarized by Apple, so macOS blocks it the first
-   time. Go to **System Settings → Privacy & Security**, scroll down and press
-   **Open Anyway** ([Apple's instructions](https://support.apple.com/en-us/102445)).
-   In a terminal, this does the same:
-
-   ```sh
-   xattr -dr com.apple.quarantine /Applications/MDWN.app
-   ```
+3. Open it. The app is signed and notarized by Apple; macOS asks once whether to open
+   what came from the internet.
 
 To check the download first, put the `.sha256` file beside the zip and run
 `shasum -a 256 -c MDWN-<version>-arm64.zip.sha256`.

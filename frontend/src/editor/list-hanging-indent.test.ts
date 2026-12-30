@@ -8,7 +8,7 @@ import { listTextStarts } from "@/editor/list-hanging-indent"
 
 function startsIn(doc: string) {
   const state = EditorState.create({ doc, extensions: markdown({ extensions: [GFM] }) })
-  ensureSyntaxTree(state, doc.length)
+  ensureSyntaxTree(state, doc.length, 5_000)
   return listTextStarts(state, [{ from: 0, to: doc.length }])
     .map(({ line, text }) => doc.slice(text, doc.indexOf("\n", text)).slice(0, 4) + "@" + (text - line))
 }

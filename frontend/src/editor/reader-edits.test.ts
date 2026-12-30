@@ -32,7 +32,8 @@ function editAnywhere(view: EditorView, random: (below: number) => number) {
   view.dispatch({ changes: { from, to, insert: pieces[random(pieces.length)] }, userEvent: "input" })
 }
 
-describe("undo after text from outside, whatever was edited", () => {
+// Hundreds of random edits each: two seconds alone, more than the usual five on a busy computer.
+describe("undo after text from outside, whatever was edited", { timeout: 30_000 }, () => {
   beforeAll(loadOutsideMarking)
 
   it("never brings back twice what the reader took out and the disk put back", () => {
