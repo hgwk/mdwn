@@ -1,4 +1,27 @@
-# MDWN
+<p align="center">
+  <img src="docs/images/icon-192.png" width="96" height="96" alt="MDWN app icon">
+</p>
+
+<h1 align="center">MDWN</h1>
+
+<p align="center">A Markdown editor for macOS that works on the folders you already have.</p>
+
+<p align="center">
+  <a href="https://github.com/hgwk/mdwn/releases/latest"><img src="https://img.shields.io/github/v/release/hgwk/mdwn" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/platform-macOS%2013.3%2B-lightgrey" alt="Platform: macOS 13.3 or later">
+  <img src="https://img.shields.io/badge/arch-Apple%20Silicon-lightgrey" alt="Architecture: Apple Silicon">
+</p>
+
+<p align="center"><b>English</b> · <a href="README.ko.md">한국어</a></p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
+    <img src="docs/images/hero-light.png" width="860" alt="MDWN showing a document called Launch plan: a heading, a note, a table and tasks drawn in place, with the folder in the sidebar">
+  </picture>
+</p>
+
 
 MDWN is a Markdown editor for macOS that works on the folders you already have.
 Open one, and its Markdown files are there to read and write, drawn as what they
@@ -69,6 +92,13 @@ left out of the palette.
 Holding Command by itself for a moment shows the shortcuts.
 
 ### Writing
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/blocks-dark.png">
+    <img src="docs/images/blocks-light.png" width="860" alt="A Mermaid diagram, a formula and a code block drawn in a document">
+  </picture>
+</p>
 
 Every line but the one being written is drawn as what it means, as in Obsidian's live
 preview:
