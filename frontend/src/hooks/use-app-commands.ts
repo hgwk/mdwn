@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react"
 
 import { SetAvailableCommands } from "../../wailsjs/go/main/App"
-import { EventsOn } from "../../wailsjs/runtime/runtime"
+import { BrowserOpenURL, EventsOn } from "../../wailsjs/runtime/runtime"
 import { useCaretInTheText } from "@/hooks/use-caret-in-the-text"
 import { formattingCommands } from "@/editor/formatting"
 import { caretEditor } from "@/lib/front-editor"
@@ -41,6 +41,8 @@ export interface AppCommandHandlers {
   onPrint: () => void
   onNextChange: () => void
   onPreviousChange: () => void
+  onPutBackChange: () => void
+  onKeepChange: () => void
   onCompareChanges: () => void
   onClearChanges: () => void
   onCloseTab: () => void
@@ -146,10 +148,10 @@ export function commandIsAvailable(handlers: AppCommandHandlers): boolean {
   return !handlers.resolvingUnsaved && !aModalIsOpen(handlers.modals)
 }
 
-const withoutAFolder = new Set(["open-folder", "open-recent", "open-settings", "zoom-in", "zoom-out", "zoom-reset"])
+const withoutAFolder = new Set(["open-folder", "open-recent", "open-settings", "new-version", "zoom-in", "zoom-out", "zoom-reset"])
 const needsADocument = new Set(["save", "duplicate-document", "past-versions", "close-tab", "find", "go-to-heading", "toggle-outline", "copy-reference", "send-reference", "print"])
 const needsAnotherTab = new Set(["next-tab", "previous-tab"])
-const needsOutsideChanges = new Set(["next-change", "previous-change", "compare-changes", "clear-changes"])
+const needsOutsideChanges = new Set(["next-change", "previous-change", "put-back-change", "keep-change", "compare-changes", "clear-changes"])
 
 /** Whether the command has something to act on, whatever dialog is up. On the
     first screen Cmd+P raised a switcher that nothing drew, and with it
@@ -190,6 +192,8 @@ export function commands(handlers: AppCommandHandlers): Record<string, () => voi
     "go-forward": handlers.onForward,
     "next-change": handlers.onNextChange,
     "previous-change": handlers.onPreviousChange,
+    "put-back-change": handlers.onPutBackChange,
+    "keep-change": handlers.onKeepChange,
     "compare-changes": handlers.onCompareChanges,
     "clear-changes": handlers.onClearChanges,
     "next-changed-document": handlers.onNextChangedDocument,
@@ -202,5 +206,7 @@ export function commands(handlers: AppCommandHandlers): Record<string, () => voi
     "toggle-sidebar": handlers.onToggleSidebar,
     "toggle-outline": handlers.onToggleOutline,
     "open-settings": handlers.onOpenSettings,
+    // In the browser: MDWN itself never goes to the network.
+    "new-version": () => BrowserOpenURL("https://github.com/hgwk/mdwn/releases/latest"),
   }
 }

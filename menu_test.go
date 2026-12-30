@@ -57,7 +57,7 @@ func TestTheFileMenuIsBuiltInTheOrderTheManifestGives(t *testing.T) {
 		"---", "Close Tab", "Reopen Closed Tab",
 		"---", "Copy Reference for Agent", "Send Reference to Terminal…",
 		"---", "Print…",
-		"---", "Settings…",
+		"---", "Look for a New Version…", "Settings…",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("File menu:\n got %q\nwant %q", got, want)
@@ -93,7 +93,7 @@ func TestTheViewMenuCarriesTheShortcutsFileDoesNot(t *testing.T) {
 	built := applicationMenu(&App{})
 
 	got := labels(submenu(t, built, "View"))
-	want := []string{"Toggle Sidebar", "Toggle Outline", "---", "Find and Replace…", "Go to Heading…", "Command Palette…", "---", "Show Next Tab", "Show Previous Tab", "---", "Back", "Forward", "Next Changed Document", "Mark Changed Documents as Seen", "---", "Next Change", "Previous Change", "Compare with Text Before Changes", "Clear Change Marks", "---", "Zoom In", "Zoom Out", "Actual Size"}
+	want := []string{"Toggle Sidebar", "Toggle Outline", "---", "Find and Replace…", "Go to Heading…", "Command Palette…", "---", "Show Next Tab", "Show Previous Tab", "---", "Back", "Forward", "Next Changed Document", "Mark Changed Documents as Seen", "---", "Next Change", "Previous Change", "Put Back Text Before Change", "Keep Change", "Compare with Text Before Changes", "Clear Change Marks", "---", "Zoom In", "Zoom Out", "Actual Size"}
 	if len(got) != len(want) {
 		t.Fatalf("View menu:\n got %q\nwant %q", got, want)
 	}

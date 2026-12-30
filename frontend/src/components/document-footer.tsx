@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useSelectionCount } from "@/lib/selection-count"
 import { countInPieces, countText } from "@/lib/word-count"
+import { t } from "@/lib/i18n"
 
 interface DocumentFooterProps {
   workspacePath: string
@@ -39,8 +40,8 @@ export function DocumentFooter(
         <div className="ms-auto flex shrink-0 items-center gap-1">
           <span className="me-2 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground @max-lg:hidden" aria-live="off">
             {selected
-              ? `${plural(selected.words, "word")} · ${plural(selected.characters, "character")} selected`
-              : count && `${plural(count.words, "word")} · ${plural(count.characters, "character")}`}
+              ? t("{count} selected", { count: counted(selected) })
+              : count && counted(count)}
           </span>
           <OutsideChanges count={outsideChangeCount} onCompare={onCompareChanges} onClear={onClearChanges} />
           {/* Hidden rather than disabled when there is nothing to compare with,
@@ -53,14 +54,14 @@ export function DocumentFooter(
                     variant="ghost"
                     size="sm"
                     className="px-2"
-                    aria-label="Compare with another open document"
+                    aria-label={t("Compare with another open document")}
                     onClick={onCompare}
                   />
                 }
               >
                 <Columns2 className="text-muted-foreground" />
               </TooltipTrigger>
-              <TooltipContent side="top">Compare documents</TooltipContent>
+              <TooltipContent side="top">{t("Compare documents")}</TooltipContent>
             </Tooltip>
           )}
           <SaveIndicator state={saveState} />
@@ -76,7 +77,7 @@ function OutsideChanges({ count, onCompare, onClear }: { count: number; onCompar
   return (
     <>
       {/* There before it has anything to say, or it would not be announced. */}
-      <span role="status" className="sr-only">{count ? `${plural(count, "change")} made outside MDWN` : ""}</span>
+      <span role="status" className="sr-only">{count ? plural(count, t("{count} change made outside MDWN"), t("{count} changes made outside MDWN")) : ""}</span>
       {count > 0 && (
         <span className="flex items-center">
           <Tooltip>
@@ -84,19 +85,19 @@ function OutsideChanges({ count, onCompare, onClear }: { count: number; onCompar
               render={
                 <Button
                   variant="ghost" size="sm" className="px-2 text-[11px] tabular-nums"
-                  aria-label="Compare with the text before the outside changes" onClick={onCompare}
+                  aria-label={t("Compare with the text before the outside changes")} onClick={onCompare}
                 />
               }
             >
-              {plural(count, "outside change")}
+              {plural(count, t("{count} outside change"), t("{count} outside changes"))}
             </TooltipTrigger>
-            <TooltipContent side="top">Compare with the text before</TooltipContent>
+            <TooltipContent side="top">{t("Compare with the text before")}</TooltipContent>
           </Tooltip>
           <Tooltip>
-            <TooltipTrigger render={<Button variant="ghost" size="sm" className="px-1" aria-label="Clear change marks" onClick={onClear} />}>
+            <TooltipTrigger render={<Button variant="ghost" size="sm" className="px-1" aria-label={t("Clear change marks")} onClick={onClear} />}>
               <X className="text-muted-foreground" />
             </TooltipTrigger>
-            <TooltipContent side="top">Clear change marks</TooltipContent>
+            <TooltipContent side="top">{t("Clear change marks")}</TooltipContent>
           </Tooltip>
         </span>
       )}
@@ -104,9 +105,9 @@ function OutsideChanges({ count, onCompare, onClear }: { count: number; onCompar
   )
 }
 
-function plural(count: number, noun: string): string {
-  return `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`
-}
+const plural = (count: number, one: string, many: string) => t(count === 1 ? one : many, { count: count.toLocaleString() })
+const counted = ({ words, characters }: { words: number; characters: number }) =>
+  `${plural(words, t("{count} word"), t("{count} words"))} · ${plural(characters, t("{count} character"), t("{count} characters"))}`
 
 /** Characters counted in one go: a millisecond or two. */
 const PIECE = 60_000

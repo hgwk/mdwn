@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 /** The same marker that flags the active document reports whether that document
     has reached disk. Every state is a filled square, because an outlined one
@@ -33,7 +34,7 @@ export function SaveIndicator({ state }: { state: string }) {
           !failed && !saving && !edited && "bg-muted-foreground/45",
         )}
       />
-      {state}
+      {t(state)}
     </span>
   )
 }

@@ -5,6 +5,7 @@ import { FenceTracker, mayMoveBlocks } from "@/editor/fences"
 import { caretChanged, isTouched } from "@/editor/placed-caret"
 import { atRest, isFlying, scrollRest } from "@/editor/scroll-rest"
 import { prefersMoreContrast } from "@/lib/theme"
+import { t } from "@/lib/i18n"
 
 /**
  * A fenced block written as ```mermaid drawn as its diagram, as Obsidian
@@ -161,7 +162,7 @@ function render(frame: HTMLElement, code: string, look: string, view: EditorView
       if (!view.state.facet(onPaper)) await new Promise((resolve) => setTimeout(resolve, patience))
       if (isNewest()) {
         frame.className = "cm-md-diagram cm-md-diagram-error"
-        frame.textContent = `The diagram could not be drawn: ${error instanceof Error ? error.message : String(error)}`
+        frame.textContent = t("The diagram could not be drawn: {why}", { why: error instanceof Error ? error.message : String(error) })
       }
     })
     .finally(() => view.requestMeasure())

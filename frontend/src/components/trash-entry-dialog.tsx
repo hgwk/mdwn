@@ -9,6 +9,7 @@ import type { TrashTarget, WorkspaceEntry } from "@/types"
 import { displayErrorMessage } from "@/lib/go-error-message"
 import { countDocuments } from "@/lib/count-documents"
 import { useLastShown } from "@/lib/last-shown"
+import { t } from "@/lib/i18n"
 
 interface TrashEntryDialogProps {
   target: TrashTarget | null
@@ -33,11 +34,11 @@ interface TrashEntryDialogProps {
     an empty folder from one holding only hidden files without walking the very
     entries it skips. */
 function subject(entry: WorkspaceEntry) {
-  if (!entry.isDir) return "The document"
+  if (!entry.isDir) return t("The document")
   const total = countDocuments(entry.children ?? [])
-  if (total === 0) return "The folder"
-  const documents = total === 1 ? "one document" : `${total} documents`
-  return `The folder and everything in it, including ${documents},`
+  if (total === 0) return t("The folder")
+  const documents = t(total === 1 ? "one document" : "{count} documents", { count: total })
+  return t("The folder and everything in it, including {documents},", { documents })
 }
 
 export function TrashEntryDialog({ target, onOpenChange, onTrash, displayName, recoverable }: TrashEntryDialogProps) {
@@ -97,18 +98,18 @@ export function TrashEntryDialog({ target, onOpenChange, onTrash, displayName, r
           {/* A 240 character name ran this title 1515px past the dialog and off the
               window, leaving neither button on screen. */}
           <AlertDialogTitle className="[overflow-wrap:anywhere]">
-            Move “{shortenName(entry?.name ?? "")}” to {displayName}?
+            {t("Move “{name}” to {place}?", { name: shortenName(entry?.name ?? ""), place: displayName })}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {refusal
               ? <span role="alert" className="block min-w-0 text-destructive [overflow-wrap:anywhere]">{refusal}</span>
-              : `${entry ? subject(entry) : "The document"} ${recoverable ? `can be recovered from ${displayName}.` : "will be removed by the operating system."}`}
+              : t(recoverable ? "{subject} can be recovered from {place}." : "{subject} will be removed by the operating system.", { subject: entry ? subject(entry) : t("The document"), place: displayName })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={submitting} render={<Button ref={wayOut} variant="outline" disabled={submitting} />}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={submitting} render={<Button ref={wayOut} variant="outline" disabled={submitting} />}>{t("Cancel")}</AlertDialogCancel>
           <AlertDialogAction disabled={submitting} render={<Button variant="destructive" disabled={submitting} />} onClick={confirm}>
-            {submitting ? "Moving…" : `Move to ${displayName}`}
+            {submitting ? t("Moving…") : t("Move to {place}", { place: displayName })}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

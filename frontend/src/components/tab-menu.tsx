@@ -3,6 +3,7 @@ import type React from "react"
 import { ClipboardSetText } from "../../wailsjs/runtime/runtime"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { copyReference, sendReference } from "@/lib/copy-reference"
+import { t } from "@/lib/i18n"
 
 interface TabMenuProps {
   label: string
@@ -21,19 +22,19 @@ export function TabMenu({ label, path, paths, onClose, onMove, children }: TabMe
   return (
     <ContextMenu>
       <ContextMenuTrigger render={<div className="contents" />}>{children}</ContextMenuTrigger>
-      <ContextMenuContent aria-label={`Actions for ${label}`}>
-        <ContextMenuItem onClick={() => void ClipboardSetText(path)}>Copy Path</ContextMenuItem>
-        <ContextMenuItem onClick={() => copyReference(path)}>Copy Reference for Agent</ContextMenuItem>
-        <ContextMenuItem onClick={() => sendReference(path)}>Send Reference to Terminal…</ContextMenuItem>
+      <ContextMenuContent aria-label={t("Actions for {name}", { name: label })}>
+        <ContextMenuItem onClick={() => void ClipboardSetText(path)}>{t("Copy Path")}</ContextMenuItem>
+        <ContextMenuItem onClick={() => copyReference(path)}>{t("Copy Reference for Agent")}</ContextMenuItem>
+        <ContextMenuItem onClick={() => sendReference(path)}>{t("Send Reference to Terminal…")}</ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem disabled={index === 0} onClick={() => onMove(path, index - 1)}>Move Left</ContextMenuItem>
-        <ContextMenuItem disabled={index === paths.length - 1} onClick={() => onMove(path, index + 2)}>Move Right</ContextMenuItem>
+        <ContextMenuItem disabled={index === 0} onClick={() => onMove(path, index - 1)}>{t("Move Left")}</ContextMenuItem>
+        <ContextMenuItem disabled={index === paths.length - 1} onClick={() => onMove(path, index + 2)}>{t("Move Right")}</ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem onClick={() => void onClose(path)}>Close</ContextMenuItem>
-        <ContextMenuItem disabled={paths.length < 2} onClick={() => void onClose(...paths.filter((each) => each !== path))}>Close Others</ContextMenuItem>
-        <ContextMenuItem disabled={index === paths.length - 1} onClick={() => void onClose(...paths.slice(index + 1))}>Close Tabs to the Right</ContextMenuItem>
+        <ContextMenuItem onClick={() => void onClose(path)}>{t("Close")}</ContextMenuItem>
+        <ContextMenuItem disabled={paths.length < 2} onClick={() => void onClose(...paths.filter((each) => each !== path))}>{t("Close Others")}</ContextMenuItem>
+        <ContextMenuItem disabled={index === paths.length - 1} onClick={() => void onClose(...paths.slice(index + 1))}>{t("Close Tabs to the Right")}</ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem onClick={() => void onClose(...paths)}>Close All</ContextMenuItem>
+        <ContextMenuItem onClick={() => void onClose(...paths)}>{t("Close All")}</ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   )

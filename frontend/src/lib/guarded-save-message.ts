@@ -1,4 +1,5 @@
 import { shortenName, shortenPath, summarizeNames } from "@/lib/display-name"
+import { t } from "@/lib/i18n"
 
 /** What the reader is told when they chose Save in the unsaved-changes prompt
  *  and the save did not succeed, so the action they asked for did not happen.
@@ -28,8 +29,8 @@ import { shortenName, shortenPath, summarizeNames } from "@/lib/display-name"
  *  happened at the time stays true.
  */
 export function guardedSaveFailureMessage(names: readonly string[]): string {
-  if (!names.length) return "Nothing was changed."
-  return `Nothing was changed. Left unsaved: ${summarizeNames(names)}`
+  if (!names.length) return t("Nothing was changed.")
+  return `${t("Nothing was changed.")} ${t("Left unsaved: {names}", { names: summarizeNames(names) })}`
 }
 
 /** What the reader is told when a guarded action was refused because the guard
@@ -50,8 +51,8 @@ export function guardedSaveFailureMessage(names: readonly string[]): string {
  */
 export function actionBusyMessage(promptWasOpen: boolean): string {
   return promptWasOpen
-    ? "Nothing was started while another prompt was waiting for an answer."
-    : "Nothing was started while another action was still running."
+    ? t("Nothing was started while another prompt was waiting for an answer.")
+    : t("Nothing was started while another action was still running.")
 }
 
 /** What the reader is told when Discard was refused because the state it was
@@ -68,13 +69,16 @@ export function actionBusyMessage(promptWasOpen: boolean): string {
  *  the reader dismisses it. */
 export function discardRefusedMessage(reason: "replaced" | "no-baseline", name?: string): string {
   if (reason === "no-baseline") {
-    return "Nothing was discarded, because MDWN had no saved version to go back to."
+    return t("Nothing was discarded, because MDWN had no saved version to go back to.")
   }
-  const named = name ? `\u201C${shortenName(name)}\u201D` : "The document"
-  return `Nothing was discarded, because ${named} was closed and opened again while the prompt was open.`
+  return name
+    ? t("Nothing was discarded, because “{name}” was closed and opened again while the prompt was open.", { name: shortenName(name) })
+    : t("Nothing was discarded, because the document was closed and opened again while the prompt was open.")
 }
 
-const didNotHappen = { rename: "renamed", move: "moved", duplicate: "duplicated" } as const
+const didNotHappen = {
+  rename: t("Nothing was renamed."), move: t("Nothing was moved."), duplicate: t("Nothing was duplicated."),
+} as const
 
 /** What the reader is told when a save failure stopped an action before it began.
  *
@@ -96,7 +100,7 @@ const didNotHappen = { rename: "renamed", move: "moved", duplicate: "duplicated"
 export function actionBlockedMessage(
   action: keyof typeof didNotHappen, labels: readonly string[],
 ): string {
-  const outcome = `Nothing was ${didNotHappen[action]}.`
+  const outcome = didNotHappen[action]
   if (!labels.length) return outcome
-  return `${outcome} Left unsaved: ${summarizeNames(labels, 3, shortenPath)}`
+  return `${outcome} ${t("Left unsaved: {names}", { names: summarizeNames(labels, 3, shortenPath) })}`
 }

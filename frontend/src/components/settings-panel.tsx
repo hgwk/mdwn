@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { XIcon } from "lucide-react"
 
 import { PaneResizeHandle } from "@/components/pane-resize-handle"
+import { SettingsLanguage } from "@/components/settings-language"
 import { SettingsCommandLine } from "@/components/settings-command-line"
 import { SettingsChoice } from "@/components/settings-choice"
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,7 @@ import { readSpellcheck, storeSpellcheck } from "@/editor/spellcheck"
 import { useLineWidth } from "@/lib/line-width"
 import { isMac } from "@/lib/platform"
 import { type Comfort, prefersMoreContrast, type ThemeMode } from "@/lib/theme"
+import { t } from "@/lib/i18n"
 
 interface SettingsPanelProps {
   /** The widest the panel can be drawn right now, which the room decides. */
@@ -38,6 +40,11 @@ interface SettingsPanelProps {
 const contrastRaised = {
   normal: "19.1:1 light · 16.4:1 dark",
   soft: "17.9:1 light · 14.9:1 dark",
+}
+
+const inWords = (measured: string) => {
+  const [light, , , dark] = measured.split(" ")
+  return t("{light} light · {dark} dark", { light, dark })
 }
 
 function onContrastChange(changed: () => void) {
@@ -101,7 +108,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
   return (
     <aside
       ref={panel}
-      aria-label="Settings"
+      aria-label={t("Settings")}
       tabIndex={-1}
       style={{ width: drawnWidth }}
       className="mdwn-settings relative flex min-w-[232px] flex-col border-s bg-sidebar font-sans text-sidebar-foreground outline-none"
@@ -112,12 +119,12 @@ export function SettingsPanel(props: SettingsPanelProps) {
       }}
     >
       <header className="flex items-center justify-between gap-2 border-b px-3 py-2">
-        <h2 className="text-xs font-medium">Settings</h2>
+        <h2 className="text-xs font-medium">{t("Settings")}</h2>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          aria-label="Close settings"
+          aria-label={t("Close settings")}
           onClick={props.onClose}
         >
           <XIcon />
@@ -128,62 +135,64 @@ export function SettingsPanel(props: SettingsPanelProps) {
         {/* Not every key is on the menu bar - the editor's usual editing ones
             are not - so this claims it only for the commands. */}
         <p className="text-[11px] leading-5 text-muted-foreground">
-          What MDWN remembers between sessions. The commands MDWN adds are on the menu bar, beside the shortcut that runs them.
-          The editor answers the usual editing keys as well, and {findShortcut} for find and replace.
+          {t("What MDWN remembers between sessions. The commands MDWN adds are on the menu bar, beside the shortcut that runs them. The editor answers the usual editing keys as well, and {keys} for find and replace.", { keys: findShortcut })}
         </p>
 
+        {/* First, for whoever cannot read the rest. */}
+        <SettingsLanguage />
+
         <SettingsChoice
-          label="Theme"
-          hint="Following the system keeps the window near the brightness of the room, which is the largest thing you can do for reading comfort."
+          label={t("Theme")}
+          hint={t("Following the system keeps the window near the brightness of the room, which is the largest thing you can do for reading comfort.")}
           value={props.themeMode}
           onChange={props.onThemeMode}
           options={[
-            { value: "system", label: "Follow the system" },
-            { value: "light", label: "Light" },
-            { value: "dark", label: "Dark" },
+            { value: "system", label: t("Follow the system") },
+            { value: "light", label: t("Light") },
+            { value: "dark", label: t("Dark") },
           ]}
         />
         <SettingsChoice
-          label="Contrast"
-          hint="Softer eases the glare of text against its background, on either theme. Both settings stay well inside what is legible."
+          label={t("Contrast")}
+          hint={t("Softer eases the glare of text against its background, on either theme. Both settings stay well inside what is legible.")}
           value={props.comfort}
           onChange={props.onComfort}
           options={[
-            { value: "normal", label: "Normal", detail: moreContrast ? contrastRaised.normal : "16.4:1 light · 14.2:1 dark" },
-            { value: "soft", label: "Softer", detail: moreContrast ? contrastRaised.soft : "12.6:1 light · 10.6:1 dark" },
+            { value: "normal", label: t("Normal"), detail: inWords(moreContrast ? contrastRaised.normal : "16.4:1 light · 14.2:1 dark") },
+            { value: "soft", label: t("Softer"), detail: inWords(moreContrast ? contrastRaised.soft : "12.6:1 light · 10.6:1 dark") },
           ]}
         />
 
         <SettingsChoice
-          label="Line width"
-          hint="A readable column keeps the eye's way back to the next line short. Filling the pane suits wide tables and long code."
+          label={t("Line width")}
+          hint={t("A readable column keeps the eye's way back to the next line short. Filling the pane suits wide tables and long code.")}
           value={lineWidth}
           onChange={setLineWidth}
           options={[
-            { value: "readable", label: "Readable column" },
-            { value: "full", label: "Fill the pane" },
+            { value: "readable", label: t("Readable column") },
+            { value: "full", label: t("Fill the pane") },
           ]}
         />
 
         <SettingsChoice
-          label="Spelling"
-          hint="The system's spelling check underlines words it does not know. Names, paths and code are underlined too, which is why it starts off."
+          label={t("Spelling")}
+          hint={t("The system's spelling check underlines words it does not know. Names, paths and code are underlined too, which is why it starts off.")}
           value={spelling ? "check" : "off"}
           onChange={(value) => { setSpelling(value === "check"); storeSpellcheck(value === "check") }}
           options={[
-            { value: "off", label: "Don't check" },
-            { value: "check", label: "Check spelling" },
+            { value: "off", label: t("Don't check") },
+            { value: "check", label: t("Check spelling") },
           ]}
         />
 
         <SettingsChoice
-          label="Pasted pictures"
-          hint="Where a picture pasted or dropped into a document is saved. The folder is made beside the document the first time it is needed."
+          label={t("Pasted pictures")}
+          hint={t("Where a picture pasted or dropped into a document is saved. The folder is made beside the document the first time it is needed.")}
           value={picturePlace}
           onChange={(place) => { setPicturePlace(place); storePicturePlace(place) }}
           options={[
-            { value: "beside", label: "Beside the document" },
-            { value: "assets", label: "In an assets folder" },
+            { value: "beside", label: t("Beside the document") },
+            { value: "assets", label: t("In an assets folder") },
           ]}
         />
 
@@ -191,19 +200,16 @@ export function SettingsPanel(props: SettingsPanelProps) {
 
         {/* Said once, here, rather than only when a reader runs into it. */}
         <section className="grid gap-2">
-          <h3 className="text-xs font-medium">What MDWN leaves alone</h3>
+          <h3 className="text-xs font-medium">{t("What MDWN leaves alone")}</h3>
           <ul className="grid gap-1 text-[11px] leading-5 text-muted-foreground">
-            <li>Symbolic links are neither shown nor followed. The footer counts the ones it passed over.</li>
+            <li>{t("Symbolic links are neither shown nor followed. The footer counts the ones it passed over.")}</li>
             <li>
-              Anything whose name begins with a dot is left where it is: not shown, not counted, and a
-              folder like .git is not looked inside. It is also not a name MDWN will create.
+              {t("Anything whose name begins with a dot is left where it is: not shown, not counted, and a folder like .git is not looked inside. It is also not a name MDWN will create.")}
             </li>
             <li>
-              A document larger than 64 MB is not opened.
-              Below that limit size still costs: a twenty megabyte document pauses for about three
-              seconds at a time while it is edited.
+              {t("A document larger than 64 MB is not opened. Below that limit size still costs: a twenty megabyte document pauses for about three seconds at a time while it is edited.")}
             </li>
-            <li>Files that are not UTF-8 text are refused rather than rewritten.</li>
+            <li>{t("Files that are not UTF-8 text are refused rather than rewritten.")}</li>
           </ul>
         </section>
       </div>
@@ -215,12 +221,13 @@ export function SettingsPanel(props: SettingsPanelProps) {
           value and the real width come from one place. The range stays what the
           reader may set. */}
       <PaneResizeHandle
-        label="Resize settings"
+        label={t("Resize settings")}
         edge="end"
         width={drawnWidth}
         range={{ minimum: settingsWidthRange.minimum, maximum: props.widthMaximum }}
         onPointerDown={pane.beginResize}
         onResizeBy={pane.adjust}
+        onReset={pane.reset}
       />
     </aside>
   )

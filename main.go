@@ -55,7 +55,7 @@ func main() {
 	app := NewApp()
 	app.keepVersions()
 
-	macshell.Install()
+	macshell.Install(menuWords(macshell.Language()))
 	err := wails.Run(&options.App{
 		Title:     "MDWN",
 		Width:     1280,

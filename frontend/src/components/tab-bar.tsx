@@ -8,6 +8,7 @@ import { useChangedDocuments } from "@/lib/changed-documents"
 import { cn } from "@/lib/utils"
 import { tabLabels } from "@/lib/document-labels"
 import type { DocumentSession } from "@/types"
+import { t } from "@/lib/i18n"
 
 export const DOCUMENT_PANEL_ID = "document-editor-panel"
 
@@ -151,7 +152,7 @@ export function TabBar({ documents, activePath, onActivate, onClose, onMove }: T
       className="flex min-w-0 flex-1 self-stretch overflow-x-auto [&::-webkit-scrollbar]:h-[3px] [&::-webkit-scrollbar-thumb]:border-0"
       role="tablist"
       {...drag.strip}
-      aria-label="Open documents"
+      aria-label={t("Open documents")}
     >
       {documents.map((document, index) => {
         const active = activePath === document.path
@@ -187,7 +188,7 @@ export function TabBar({ documents, activePath, onActivate, onClose, onMove }: T
               // visible label stays inside the name, so speaking the label still
               // reaches the tab.
               aria-label={document.dirty || changed.has(document.path)
-                ? `${labels[index]}${document.dirty ? ", unsaved changes" : ""}${changed.has(document.path) ? ", changed outside MDWN" : ""}` : undefined}
+                ? `${labels[index]}${document.dirty ? t(", unsaved changes") : ""}${changed.has(document.path) ? t(", changed outside MDWN") : ""}` : undefined}
               aria-selected={active}
               aria-controls={DOCUMENT_PANEL_ID}
               aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
@@ -207,7 +208,7 @@ export function TabBar({ documents, activePath, onActivate, onClose, onMove }: T
               <button
                 type="button"
                 className="absolute inset-0 grid place-items-center opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
-                aria-label={`Close ${labels[index]}`}
+                aria-label={t("Close {name}", { name: labels[index] })}
                 // The roving tabIndex covered the tabs but not these, so every
                 // open document added a stop: eight open documents put ten stops
                 // in the header. A tab and its close are one stop together.

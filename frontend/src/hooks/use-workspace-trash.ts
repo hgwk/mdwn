@@ -13,6 +13,7 @@ import type { ReportOperationFailure } from "@/lib/operation-failure"
 import { isSameOrDescendant } from "@/lib/remap-path"
 import { findWorkspaceEntry, workspaceEntries } from "@/lib/workspace-snapshot"
 import type { TrashTarget, WorkspaceEntry, WorkspaceSnapshot } from "@/types"
+import { t } from "@/lib/i18n"
 
 interface WorkspaceTrashOptions {
   sessions: Pick<ReturnType<typeof useDocumentSessions>, "documentsRef" | "removeDocuments">
@@ -74,7 +75,7 @@ export function useWorkspaceTrash({
       ? findWorkspaceEntry(workspaceEntries(originalSnapshot), path)
       : null
     if (originalSnapshot && originalSnapshot.path !== path && !originalEntry) {
-      const cause = new Error("The item is no longer in this workspace.")
+      const cause = new Error(t("The item is no longer in this workspace."))
       setOperationError(cause.message)
       throw cause
     }
@@ -82,12 +83,12 @@ export function useWorkspaceTrash({
       const current = snapshotRef.current
       const unchanged = workspaceGeneration.current === workspaceAtStart
         && current?.path === originalSnapshot?.path
-      if (!unchanged) throw new Error("The workspace changed before the item could be moved to Trash.")
+      if (!unchanged) throw new Error(t("The workspace changed before the item could be moved to Trash."))
     }
     await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
     try { assertCurrentWorkspace() } catch (cause) { reportGuardFailure(cause); throw cause }
     return runGuarded(
-    { title: "Save changes before moving to Trash?", description: "Open documents inside this item have unsaved changes." },
+    { title: t("Save changes before moving to Trash?"), description: t("Open documents inside this item have unsaved changes.") },
     (document) => isSameOrDescendant(document.path, path),
     async (begin) => {
       // An edit still here is one the reader has just chosen to let go.
@@ -102,7 +103,7 @@ export function useWorkspaceTrash({
           throw new GuardedSaveFailure(guardedSaveFailureMessage(edited.map(({ name }) => name)), edited.map((document) => document.path))
         }
         begin()
-        const moved = requireApplied(await TrashEntry(path, expectedIdentity), "Move to Trash")
+        const moved = requireApplied(await TrashEntry(path, expectedIdentity), t("Move to Trash"))
         assertCurrentWorkspace()
         return moved
       })

@@ -9,7 +9,7 @@ export function useSettingsPaneWidth(): PaneWidth {
   return usePaneWidth({
     storageKey: "mdwn.settings-width",
     range: settingsWidthRange,
-    defaultWidth: 288,
+    defaultWidth: () => 288,
     edge: "end",
   })
 }

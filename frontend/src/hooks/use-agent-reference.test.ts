@@ -68,7 +68,7 @@ it("asks for the panes only when sending, and sends what was selected then to th
 
   selectedLines.mockReturnValue({ first: 9, last: 9 })
   await act(async () => hook.current.sendTo(codex))
-  expect(go.SendReference).toHaveBeenCalledWith("tmux", "%3", "/w/a.md", 2, 3)
+  expect(go.SendReference).toHaveBeenCalledWith("tmux", "%3", "/w/a.md", 2, 3, "")
   expect(hook.current.notice).toContain("“codex”")
   expect(hook.current.notice).toContain("Press Return there")
 
@@ -112,5 +112,5 @@ it("sends the whole of what a menu names, once it is on disk", async () => {
   expect(saveDocument).toHaveBeenCalledWith("/w/b.md")
   expect(showPanes).toHaveBeenCalledOnce()
   await act(async () => hook.current.sendTo(codex))
-  expect(go.SendReference).toHaveBeenCalledWith("tmux", "%3", "/w/b.md", 0, 0)
+  expect(go.SendReference).toHaveBeenCalledWith("tmux", "%3", "/w/b.md", 0, 0, "")
 })

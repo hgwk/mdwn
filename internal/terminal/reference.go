@@ -3,8 +3,8 @@
 // on the input line of one of them.
 //
 // Nothing here presses Enter. A line break typed into a shell runs what is on
-// the line, so only a reference is ever typed, and one holding a line break or
-// any other control character is refused.
+// the line, so only a reference is ever typed, with the words the reader wrote to
+// go with it, and one holding a line break or any other control character is refused.
 package terminal
 
 import (
@@ -80,6 +80,12 @@ func inWords(first, last int) string {
 		return fmt.Sprintf(" line %d", first)
 	}
 	return fmt.Sprintf(" lines %d-%d", first, last)
+}
+
+// WithNote puts what the reader wrote after a reference, all on one line: a line
+// break typed into a terminal sends what is before it.
+func WithNote(reference, note string) string {
+	return strings.TrimSpace(reference + " " + strings.Join(strings.Fields(norm.NFC.String(note)), " "))
 }
 
 // typeable refuses what a terminal would act on rather than show.

@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react"
 
 import { pathName } from "@/lib/remap-path"
+import { t } from "@/lib/i18n"
 
 /** Most documents are there before this, and a notice would only flicker. */
 const SLOW_MS = 500
 
 /** Which document is on its way, over the foot of the one still in front - or
     what else is being done with one that takes its time. */
-export function OpeningNotice({ path, doing = "Opening", after = SLOW_MS }: { path: string | null; doing?: string; after?: number }) {
+export function OpeningNotice({ path, doing = t("Opening"), after = SLOW_MS }: { path: string | null; doing?: string; after?: number }) {
   const [slow, setSlow] = useState<string | null>(null)
   useEffect(() => {
     if (!path) return

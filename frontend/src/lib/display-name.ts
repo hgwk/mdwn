@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n"
+
 /** A name shown back to the reader is their own text and has no length. In the
     running app a 240 character name made the trash prompt's title run 1515px past
     the dialog and off the window, leaving neither button on screen. The Go
@@ -27,5 +29,5 @@ export function shortenPath(path: string): string {
 export function summarizeNames(names: readonly string[], shown = 3, shorten = shortenName): string {
   const visible = names.slice(0, shown).map(shorten)
   const remainder = names.length - visible.length
-  return visible.join(", ") + (remainder > 0 ? `, and ${remainder} more` : "")
+  return remainder > 0 ? t("{names}, and {count} more", { names: visible.join(", "), count: remainder }) : visible.join(", ")
 }

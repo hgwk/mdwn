@@ -5,6 +5,7 @@ import { shortenName, shortenPath } from "@/lib/display-name"
 import { recentFirst } from "@/hooks/use-recent-documents"
 import { documentsIn, type QuickOpenItem, rankDocuments } from "@/lib/quick-open"
 import type { WorkspaceEntry } from "@/types"
+import { t } from "@/lib/i18n"
 
 interface QuickOpenDialogProps {
   open: boolean
@@ -31,12 +32,12 @@ export function QuickOpenDialog({ open, entries, recent = [], onOpenChange, onOp
   return (
     <PickerDialog
       open={open}
-      title="Quick Open"
-      description="Type part of a document's name, then press Enter to open it."
-      fieldLabel="Document name"
-      placeholder="Open a document…"
-      listLabel="Documents"
-      emptyText="No document matches."
+      title={t("Quick Open")}
+      description={t("Type part of a document's name, then press Enter to open it.")}
+      fieldLabel={t("Document name")}
+      placeholder={t("Open a document…")}
+      listLabel={t("Documents")}
+      emptyText={t("No document matches.")}
       items={items}
       rank={rankItems}
       onOpenChange={onOpenChange}

@@ -16,6 +16,7 @@ import type { ThemeMode } from "@/lib/theme"
 import { countDocuments } from "@/lib/count-documents"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
 import { collapseAllFolders } from "@/lib/collapse-folders"
+import { t } from "@/lib/i18n"
 
 interface WorkspaceSidebarProps {
   /** The widest the sidebar can be drawn right now, which the room decides.
@@ -44,6 +45,7 @@ interface WorkspaceSidebarProps {
   trashDisplayName: string
   onResizeStart: (event: React.PointerEvent) => void
   onResizeBy: (delta: number) => void
+  onResizeReset: () => void
 }
 
 function indexEntries(entries: WorkspaceEntry[], result = new Map<string, WorkspaceEntry>()) {
@@ -79,6 +81,7 @@ export function WorkspaceSidebar({
   trashDisplayName,
   onResizeStart,
   onResizeBy,
+  onResizeReset,
 }: WorkspaceSidebarProps) {
   const emptyNote = useRef<HTMLParagraphElement>(null)
   // Hiding the sidebar takes whatever row the reader was on out of the page, and
@@ -103,13 +106,13 @@ export function WorkspaceSidebar({
   }, [favoritePaths, snapshot.tree])
 
   return (
-    <aside ref={pane} aria-label="Workspace" className="mdwn-sidebar relative flex shrink-0 flex-col border-e bg-sidebar font-sans text-sidebar-foreground" style={{ width }}>
+    <aside ref={pane} aria-label={t("Workspace")} className="mdwn-sidebar relative flex shrink-0 flex-col border-e bg-sidebar font-sans text-sidebar-foreground" style={{ width }}>
       <div className="flex min-h-0 flex-1 flex-col">
-        <SectionLabel>Favorites</SectionLabel>
+        <SectionLabel>{t("Favorites")}</SectionLabel>
         {favorites.length > 0 ? (
-          <FileTree entries={favorites} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onRenameTo={onRenameTo} onTrash={onTrash} onMoveRequest={onMoveRequest} onMove={onMove} onSetLabel={onSetLabel} onSetIcon={onSetIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} sidebarWidth={width} ariaLabel="Favorite documents and folders" collapsed />
+          <FileTree entries={favorites} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onRenameTo={onRenameTo} onTrash={onTrash} onMoveRequest={onMoveRequest} onMove={onMove} onSetLabel={onSetLabel} onSetIcon={onSetIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} sidebarWidth={width} ariaLabel={t("Favorite documents and folders")} collapsed />
         ) : (
-          <p className="px-4 pb-4 leading-5 text-muted-foreground">Star a document or folder to keep it here.</p>
+          <p className="px-4 pb-4 leading-5 text-muted-foreground">{t("Star a document or folder to keep it here.")}</p>
         )}
         <Separator />
         {/* Creating acts on this tree, so the controls sit on its heading. The
@@ -117,14 +120,14 @@ export function WorkspaceSidebar({
         <SectionLabel
           actions={
             <>
-              <IconAction label="New document" onClick={onNewDocument}><FilePlus /></IconAction>
-              <IconAction label="New folder" onClick={onNewFolder}><FolderPlus /></IconAction>
-              <IconAction label="Sort by date modified" pressed={order === "modified"} onClick={toggleOrder}><ClockArrowDown /></IconAction>
-              <IconAction label="Collapse all folders" onClick={collapseAllFolders}><ChevronsDownUp /></IconAction>
+              <IconAction label={t("New document")} onClick={onNewDocument}><FilePlus /></IconAction>
+              <IconAction label={t("New folder")} onClick={onNewFolder}><FolderPlus /></IconAction>
+              <IconAction label={t("Sort by date modified")} pressed={order === "modified"} onClick={toggleOrder}><ClockArrowDown /></IconAction>
+              <IconAction label={t("Collapse all folders")} onClick={collapseAllFolders}><ChevronsDownUp /></IconAction>
             </>
           }
         >
-          Documents
+          {t("Documents")}
         </SectionLabel>
         <ManyChangedDocuments />
         {/* Favorites explains itself when empty; this section did not, so a folder
@@ -137,10 +140,10 @@ export function WorkspaceSidebar({
              on the empty document panel. role=note because that is what it is -
              not a control, and not a tree with nothing in it. */
           <p ref={emptyNote} role="note" tabIndex={-1} className="px-4 pb-4 leading-5 text-muted-foreground outline-none">
-            No .md or .markdown documents here.
+            {t("No .md or .markdown documents here.")}
           </p>
         )}
-        <FileTree entries={documents} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onRenameTo={onRenameTo} onTrash={onTrash} onMoveRequest={onMoveRequest} onMove={onMove} onSetLabel={onSetLabel} onSetIcon={onSetIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} emptyFocus={() => emptyNote.current} rootDropPath={snapshot.path} rootDropIdentity={snapshot.identity ?? ""} sidebarWidth={width} ariaLabel="Workspace documents" grow />
+        <FileTree entries={documents} activePath={activePath} favoritePaths={favoritePaths} onOpen={onOpenDocument} onToggleFavorite={onToggleFavorite} onRename={onRename} onRenameTo={onRenameTo} onTrash={onTrash} onMoveRequest={onMoveRequest} onMove={onMove} onSetLabel={onSetLabel} onSetIcon={onSetIcon} onResetIcon={onResetIcon} trashSupported={trashSupported} trashDisplayName={trashDisplayName} emptyFocus={() => emptyNote.current} rootDropPath={snapshot.path} rootDropIdentity={snapshot.identity ?? ""} sidebarWidth={width} ariaLabel={t("Workspace documents")} grow />
       </div>
       <Separator />
       {/* “which folder, how many documents” belongs in one line. Splitting the
@@ -153,7 +156,7 @@ export function WorkspaceSidebar({
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label="Open a different folder"
+                  aria-label={t("Open a different folder")}
                   className="min-w-0 shrink justify-start gap-2 font-medium"
                   onClick={onOpenWorkspace}
                 />
@@ -162,7 +165,7 @@ export function WorkspaceSidebar({
               <FolderOpen className="size-3 shrink-0" />
               <span className="truncate">{snapshot.name}</span>
             </TooltipTrigger>
-            <TooltipContent side="top">Open a different folder</TooltipContent>
+            <TooltipContent side="top">{t("Open a different folder")}</TooltipContent>
           </Tooltip>
           {/* Allowed to give way. It used to refuse to shrink or wrap at all,
               which at the narrowest sidebar - 196px - ran it sixteen pixels past
@@ -174,13 +177,13 @@ export function WorkspaceSidebar({
               name stays readable. The name is the part that says where you are,
               and this line is the only place in the window that carries it. */}
           <span className="min-w-0 shrink-[4] truncate text-muted-foreground">
-            · {total} {total === 1 ? "document" : "documents"}
+            · {t(total === 1 ? "{count} document" : "{count} documents", { count: total })}
             {/* The scan passes symbolic links over on purpose - neither displayed
                 nor followed - and said nothing about it, so a note a reader can
                 see in Finder was simply absent here. Counted where the documents
                 are already counted, and silent when there are none to report. */}
             {skippedLinks > 0 && (
-              <> · {skippedLinks} {skippedLinks === 1 ? "symbolic link" : "symbolic links"} skipped</>
+              <> · {t(skippedLinks === 1 ? "{count} symbolic link skipped" : "{count} symbolic links skipped", { count: skippedLinks })}</>
             )}
             {/* A folder the account cannot read is not allowed to fail the scan of
                 every other folder, and the row it leaves behind expands to nothing
@@ -188,7 +191,7 @@ export function WorkspaceSidebar({
                 empty folder. Counted apart from the links above: those are passed
                 over on purpose and this one is not. */}
             {unreadableFolders > 0 && (
-              <> · {unreadableFolders} {unreadableFolders === 1 ? "folder" : "folders"} could not be read</>
+              <> · {t(unreadableFolders === 1 ? "{count} folder could not be read" : "{count} folders could not be read", { count: unreadableFolders })}</>
             )}
             {/* Neither a real file nor a real folder - a named pipe, a socket, a
                 device. The scan has to pass these over: it opens every document it
@@ -196,19 +199,20 @@ export function WorkspaceSidebar({
                 stopped the workspace opening at all. Said apart from the links
                 above, because a pipe is not a link. */}
             {skippedEntries > 0 && (
-              <> · {skippedEntries} {skippedEntries === 1 ? "entry is not a file or folder" : "entries are not files or folders"}</>
+              <> · {t(skippedEntries === 1 ? "{count} entry is not a file or folder" : "{count} entries are not files or folders", { count: skippedEntries })}</>
             )}
           </span>
         </div>
         <ThemeToggle mode={themeMode} onCycle={onCycleTheme} />
       </footer>
       <PaneResizeHandle
-        label="Resize sidebar"
+        label={t("Resize sidebar")}
         edge="start"
         width={width}
         range={{ minimum: sidebarWidthRange.minimum, maximum: widthMaximum }}
         onPointerDown={onResizeStart}
         onResizeBy={onResizeBy}
+        onReset={onResizeReset}
       />
     </aside>
   )

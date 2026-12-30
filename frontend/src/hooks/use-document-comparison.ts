@@ -6,6 +6,7 @@ import { useComparedFiles } from "@/hooks/use-compared-files"
 import { tabLabels } from "@/lib/document-labels"
 import { pathName } from "@/lib/remap-path"
 import type { DocumentSession } from "@/types"
+import { t } from "@/lib/i18n"
 
 /** A file read from disk to be compared, open or not. */
 export interface ComparedFile { path: string; content: string; gone?: boolean }
@@ -104,7 +105,7 @@ export function useDocumentComparison(
     comparison = { left, right }
   } else if (before && itself) {
     comparison = {
-      left: { label: `${labelFor(itself.path)}, before it changed`, content: before.content, path: itself.path, otherVersion: true },
+      left: { label: t("{name}, before it changed", { name: labelFor(itself.path) }), content: before.content, path: itself.path, otherVersion: true },
       right: sideOf(itself),
     }
   } else if (showing && left && right) comparison = { left: sideOf(left), right: sideOf(right) }

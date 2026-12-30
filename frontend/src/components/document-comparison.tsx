@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 
 import { Button } from "@/components/ui/button"
 import { createComparison, type Comparison, type ComparisonSide } from "@/editor/create-comparison"
+import { t } from "@/lib/i18n"
 
 interface DocumentComparisonProps {
   left: ComparisonSide
@@ -51,7 +52,7 @@ export function DocumentComparison({ left, right, onClose, choice }: DocumentCom
 
   return (
     <section
-      aria-label={`Comparing ${left.label} with ${right.label}`}
+      aria-label={t("Comparing {left} with {right}", { left: left.label, right: right.label })}
       className="flex min-h-0 flex-1 flex-col"
       // Escape is how every other surface here is left, and the panes are
       // read-only so nothing in them wants the key.
@@ -67,14 +68,14 @@ export function DocumentComparison({ left, right, onClose, choice }: DocumentCom
         {[left, right].map(({ label, gone }, side) => (
           <span key={side} className="flex min-w-0 flex-1 py-2">
             <span className="truncate" title={label}>{label}</span>
-            {gone && <span className="shrink-0 whitespace-pre text-foreground"> – no longer on disk</span>}
+            {gone && <span className="shrink-0 whitespace-pre text-foreground"> – {t("no longer on disk")}</span>}
           </span>
         ))}
         {choice && (
           <Button variant="outline" size="xs" className="text-foreground" disabled={choice.busy} onClick={choice.onChoose}>{choice.label}</Button>
         )}
-        <Button variant="ghost" size="sm" className="shrink-0 px-2" aria-label={choice ? undefined : "Stop comparing"} onClick={onClose}>
-          {choice ? "Cancel" : "Done"}
+        <Button variant="ghost" size="sm" className="shrink-0 px-2" aria-label={choice ? undefined : t("Stop comparing")} onClick={onClose}>
+          {choice ? t("Cancel") : t("Done")}
         </Button>
       </header>
       <div

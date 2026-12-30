@@ -1,5 +1,6 @@
 import { isSameOrDescendant, relativePathSegments } from "@/lib/remap-path"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
+import { t } from "@/lib/i18n"
 
 export interface MoveEntryTarget {
   path: string
@@ -32,7 +33,7 @@ export function moveEntryTargets(
     targets.push({
       path: snapshot.path,
       identity: snapshot.identity ?? "",
-      label: `${snapshot.name} — workspace root`,
+      label: t("{name} — workspace root", { name: snapshot.name }),
     })
   }
   const visit = (entries: WorkspaceEntry[]) => {

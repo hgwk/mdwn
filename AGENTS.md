@@ -60,7 +60,7 @@ sync, backlinks, graph, or plugin system without explicit approval.
   No command edits a document, and `current` never returns a document's text. The
   guide agents read is `internal/cli/skill_text.go`; change it with the commands.
 - `internal/terminal` types a reference to a document on the input line of a rex
-  or tmux pane. It never presses Enter and never types a document's text: a line
+  or tmux pane. It adds the note the reader wrote to go with it. It never presses Enter and never types a document's text: a line
   break typed into a shell runs what is there.
 - `internal/recovery` keeps copies of edits whose save was stopped - a second time, where
   another program has the file open - or that have been on no disk for six seconds, of
@@ -98,6 +98,8 @@ sync, backlinks, graph, or plugin system without explicit approval.
   still to write would go to the file taken away. `open_for_writing_darwin.go` in
   `internal/workspace` looks just before the exchange, and `use-file-held-elsewhere.ts`
   holds the edit until the program is done.
+- `outside-review.ts` puts one change from outside back. That is the reader's own edit, so
+  undo and saving treat it as one; the lines it writes are those its mark carries.
 - `use-unfinished-files.ts` tells a file still being written from one that was changed.
   Whatever takes disk text into an open document without an edit goes through its
   `fromDisk`.
@@ -121,6 +123,14 @@ sync, backlinks, graph, or plugin system without explicit approval.
   kept from CodeMirror's own print switch meanwhile.
 - `use-conflict-on-disk.ts` keeps a question about a changed file by what the file holds
   now; the number of lines it says will go is counted from that.
+- Every text the reader sees goes through `t` or `tn` (`frontend/src/lib/i18n.ts`) as a whole
+  sentence in English, which is its key in `frontend/src/locales/`; add the Korean and the
+  Japanese with it. `locales.test.ts` fails on one that is missing, left over or not wrapped.
+  The Go side always speaks English, which classifiers and the `mdwn` command read; what
+  reaches the reader is translated by `backendMessage`, so a new message there needs its words
+  under `backend`. Native menus are put together by their English titles and translated last
+  (`internal/macshell/language_darwin.m`). The system keeps the language chosen for the app,
+  and it stays the same until the app is opened again.
 - Design tokens and primitives come from the shadcn preset recorded in
   `frontend/components.json`. Do not duplicate those tokens elsewhere.
 - `frontend/src/lib/shortcuts.json` is the shortcut manifest used by the

@@ -1,5 +1,6 @@
 import { shortenName } from "@/lib/display-name"
 import { displayErrorMessage, rawErrorMessage, readGoQuotedName } from "@/lib/go-error-message"
+import { t } from "@/lib/i18n"
 
 export type DocumentSaveIssueKind =
   | "conflict"
@@ -51,8 +52,8 @@ export function attachVerifiedDisk(
     return {
       path: issue.path,
       kind: "generic",
-      message: "The current file could not be verified, so MDWN will not overwrite it.",
-      detail: "Close and reopen the document, or check access to its folder.",
+      message: t("The current file could not be verified, so MDWN will not overwrite it."),
+      detail: t("Close and reopen the document, or check access to its folder."),
     }
   }
   return {

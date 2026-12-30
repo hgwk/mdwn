@@ -4,6 +4,7 @@ import { loadComparison } from "@/components/comparison-pane"
 import { shortenPath } from "@/lib/display-name"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { t } from "@/lib/i18n"
 
 export interface ComparisonCandidate {
   path: string
@@ -49,19 +50,19 @@ export function ComparisonDialog(
       <DialogContent>
         <form onSubmit={submit}>
           <DialogHeader>
-            <DialogTitle>Compare Documents</DialogTitle>
+            <DialogTitle>{t("Compare Documents")}</DialogTitle>
             {/* The label is a reader-supplied name. Shortened, it is still up
                 to 48 glyphs with no break in it, which widened this dialog's
                 content past its own frame and clipped Compare off it - the
                 shape the trash prompt's title hit first. */}
             <DialogDescription className="[overflow-wrap:anywhere]">
               {candidates.length
-                ? `Choose the document to put beside “${shortenPath(activeLabel)}”.`
-                : "Open a second document to compare this one with."}
+                ? t("Choose the document to put beside “{name}”.", { name: shortenPath(activeLabel) })
+                : t("Open a second document to compare this one with.")}
             </DialogDescription>
           </DialogHeader>
           <label className="my-5 grid gap-2 text-xs font-medium" htmlFor="comparison-other">
-            Compare With
+            {t("Compare With")}
             <select
               id="comparison-other"
               name="other-document"
@@ -76,8 +77,8 @@ export function ComparisonDialog(
             </select>
           </label>
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
-            <Button type="submit" disabled={!candidates.length}>Compare</Button>
+            <DialogClose render={<Button type="button" variant="outline" />}>{t("Cancel")}</DialogClose>
+            <Button type="submit" disabled={!candidates.length}>{t("Compare")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

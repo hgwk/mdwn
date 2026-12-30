@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react"
 import { ShowCharacterPalette } from "../../wailsjs/go/main/App"
 import { displayErrorMessage } from "@/lib/go-error-message"
 import { lastGrapheme } from "@/lib/grapheme"
+import { t } from "@/lib/i18n"
 
 /** Choosing a folder's icon where the folder is.
  *
@@ -61,7 +62,7 @@ export function TreeRowIcon({
     <>
       <input
         ref={field}
-        aria-label={`Icon for ${name}`}
+        aria-label={t("Icon for {name}", { name })}
         aria-describedby={refusal ? refusalId : undefined}
         aria-invalid={refusal ? true : undefined}
         aria-busy={pending || undefined}

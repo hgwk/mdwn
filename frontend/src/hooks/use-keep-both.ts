@@ -6,6 +6,7 @@ import type { useWorkspace } from "@/hooks/use-workspace"
 import type { DocumentSaveIssue } from "@/lib/document-save-issue"
 import { linesOnlyOnDisk } from "@/lib/lines-only-on-disk"
 import type { MergedChanges, OverlappingChanges } from "@/lib/merge-changes"
+import { t } from "@/lib/i18n"
 
 type Workspace = Pick<ReturnType<typeof useWorkspace>,
   "saveIssue" | "saveIssueBusy" | "documentsRef" | "activePath" | "activateDocument" | "keepBoth">
@@ -66,8 +67,8 @@ export function useKeepBoth(workspace: Workspace) {
   }, [current, keepBoth, merged])
 
   const comparison: ComparedPair | null = showing && current ? {
-    left: { label: "Your version", content: current.mine, path: current.issue.path },
-    right: { label: "Both changes together", content: merged.text, path: current.issue.path, otherVersion: true },
+    left: { label: t("Your version"), content: current.mine, path: current.issue.path },
+    right: { label: t("Both changes together"), content: merged.text, path: current.issue.path, otherVersion: true },
   } : null
   return {
     offer: !told?.outcome ? null : "overlapLine" in told.outcome ? told.outcome : "ready" as const,

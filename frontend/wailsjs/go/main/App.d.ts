@@ -4,6 +4,7 @@ import {workspace} from '../models';
 import {control} from '../models';
 import {cli} from '../models';
 import {recovery} from '../models';
+import {main} from '../models';
 import {versions} from '../models';
 import {terminal} from '../models';
 
@@ -14,6 +15,8 @@ export function ActivateOpenedWorkspace(arg1:string,arg2:string):Promise<workspa
 export function AgentReference(arg1:string,arg2:number,arg3:number):Promise<string>;
 
 export function AnswerCommand(arg1:number,arg2:control.Answer):Promise<void>;
+
+export function ChooseLanguage(arg1:string):Promise<void>;
 
 export function CommandDocumentClosed(arg1:number,arg2:string):Promise<boolean>;
 
@@ -40,6 +43,10 @@ export function InstallCommand():Promise<cli.Setup>;
 export function KeepRecoveryCopy(arg1:string,arg2:recovery.Edit):Promise<string>;
 
 export function KeepVersion(arg1:string):Promise<void>;
+
+export function Language():Promise<string>;
+
+export function LanguageChoice():Promise<main.ChosenLanguage>;
 
 export function MoveEntry(arg1:string,arg2:string,arg3:string,arg4:string):Promise<workspace.RenameResult>;
 
@@ -89,7 +96,7 @@ export function SaveImage(arg1:string,arg2:string,arg3:string,arg4:boolean):Prom
 
 export function SearchWorkspace(arg1:string,arg2:workspace.SearchOptions):Promise<workspace.SearchResult>;
 
-export function SendReference(arg1:string,arg2:string,arg3:string,arg4:number,arg5:number):Promise<void>;
+export function SendReference(arg1:string,arg2:string,arg3:string,arg4:number,arg5:number,arg6:string):Promise<void>;
 
 export function SetAvailableCommands(arg1:Array<string>):Promise<void>;
 

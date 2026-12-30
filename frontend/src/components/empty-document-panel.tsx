@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 
 import { isMac } from "@/lib/platform"
 import { shortcutKeys, shortcuts } from "@/lib/shortcuts"
+import { t } from "@/lib/i18n"
 
 const keysFor = (command: string) => shortcutKeys(shortcuts.find((entry) => entry.command === command)!, isMac)
 
@@ -25,10 +26,10 @@ export function EmptyDocumentPanel({ sidebarOpen, noDocuments = false }: { sideb
     <div className="grid flex-1 place-items-center">
       <p ref={host} role="note" tabIndex={-1} className="px-6 text-center text-[11px] text-muted-foreground outline-none">
         {noDocuments
-          ? `This folder has no Markdown documents yet · ${newDocumentKeys} makes one`
+          ? t("This folder has no Markdown documents yet · {keys} makes one", { keys: newDocumentKeys })
           : sidebarOpen
-          ? "Choose a document from the sidebar"
-          : `Show the sidebar to choose a document · ${toggleSidebarKeys}`}
+          ? t("Choose a document from the sidebar")
+          : t("Show the sidebar to choose a document · {keys}", { keys: toggleSidebarKeys })}
       </p>
     </div>
   )

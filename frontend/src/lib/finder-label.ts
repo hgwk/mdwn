@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n"
+
 export const finderLabels = [
   { value: 0, name: "None", color: "transparent" },
   { value: 1, name: "Gray", color: "var(--finder-gray)" },
@@ -16,5 +18,5 @@ export function finderLabelColor(label: number) {
 /** What a row's star, colour bar and mark show, for a reader who hears the row. */
 export function rowMarks(favorite: boolean, label: number, changed = "") {
   const name = label > 0 && finderLabels.find((item) => item.value === label)?.name
-  return `${favorite ? ", Favorite" : ""}${name ? `, ${name} label` : ""}${changed && `, ${changed}`}`
+  return `${favorite ? t(", Favorite") : ""}${name ? t(", {color} label", { color: t(name) }) : ""}${changed && `, ${changed}`}`
 }

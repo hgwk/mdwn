@@ -11,6 +11,7 @@ void mdwnInstallShell(void) {
                     [[NSNotificationCenter defaultCenter] removeObserver:observer];
                     observer = nil;
                     mdwnFinishMenus([NSApp mainMenu]);
+                    mdwnTranslateMenus([NSApp mainMenu]);
                     mdwnLetTheSystemWait();
                     // Wails centres its window from a block already waiting on
                     // this queue. Behind it, or the centre is what is kept.

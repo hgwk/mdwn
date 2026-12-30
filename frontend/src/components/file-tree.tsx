@@ -15,6 +15,7 @@ import { moveTreeLevel, onFileKeyDown, onRowKeyDown } from "@/components/tree-ro
 import { defaultSidebarWidth, indentDepth, indentStep, nameOffset, nestingGuides, rowInset } from "@/components/tree-row-geometry"
 import { useChangedDocuments } from "@/lib/changed-documents"
 import { useCollapseAll } from "@/lib/collapse-folders"
+import { t } from "@/lib/i18n"
 
 interface FileTreeProps {
   entries: WorkspaceEntry[]
@@ -166,7 +167,7 @@ function FileRow({ entry, active, favorite, changed, tabbable, depth, sidebarWid
         {(active || entry.label > 0) && <span className="absolute inset-y-0 start-0 w-0.5" style={{ background: entry.label > 0 ? color : "var(--spine)" }} />}
         {renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={active} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={tabbable ? 0 : -1} onKeyDown={(event) => onFileKeyDown(event, !active, () => setRenaming(true))} className={cn("flex min-w-0 flex-1 items-center gap-2.5 pe-3 text-left", active && "font-medium")} style={{ paddingInlineStart: nameOffset(depth, sidebarWidth) }} onClick={() => void actions.onOpen(entry.path)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
           <span className="truncate" title={entry.name}>{entry.name.replace(/\.(md|markdown)$/i, "")}</span>
-          <span className="sr-only">{rowMarks(favorite, entry.label, changed ? "changed outside MDWN" : "")}</span>
+          <span className="sr-only">{rowMarks(favorite, entry.label, changed ? t("changed outside MDWN") : "")}</span>
           {changed && <ChangedMark className="ms-auto" />}
           {favorite && <Star className={cn("size-3 shrink-0 fill-current", !changed && "ms-auto")} />}
         </button>}
@@ -243,7 +244,7 @@ function Directory({ entry, activePath, favoritePaths, depth, collapsed, tabbabl
           {pickingIcon ? <TreeRowIcon name={entry.name} depth={depth} onCommit={async (icon) => { await actions.onSetIcon(entry.path, icon, entry.identity ?? ""); returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} onCancel={() => { returnFocusToRenamedRow(entry.identity ?? ""); setPickingIcon(false) }} /> : renaming ? <TreeRowName name={entry.name} depth={depth} onCommit={async (next) => { await actions.onRenameTo(entry, next); returnFocusToRenamedRow(entry.identity ?? ""); setRenaming(false) }} onCancel={() => setRenaming(false)} /> : <button type="button" role="treeitem" aria-level={depth + 1} aria-selected={false} aria-expanded={open} data-tree-row data-tree-row-path={entry.path} data-tree-row-identity={entry.identity} tabIndex={holdsTabStop ? 0 : -1} onKeyDown={handleKeyDown} className={cn("flex min-w-0 flex-1 items-center gap-2 pe-3 text-left", holdsActive && "font-medium")} style={{ paddingInlineStart: rowInset + indentDepth(depth, sidebarWidth) * indentStep }} onClick={() => setOpen((value) => !value)} onDoubleClick={(event) => { event.preventDefault(); setRenaming(true) }}>
             <ChevronDown className={cn("size-3 shrink-0 text-muted-foreground transition-transform duration-150", open && "rotate-180")} />
             <span className="truncate" title={entry.name}>{entry.name}</span>
-            <span className="sr-only">{rowMarks(favorite, entry.label, hidesChanged ? "holds documents changed outside MDWN" : "")}</span>
+            <span className="sr-only">{rowMarks(favorite, entry.label, hidesChanged ? t("holds documents changed outside MDWN") : "")}</span>
             {hidesChanged && <ChangedMark className="ms-auto" />}
             {favorite && <Star className={cn("size-3 shrink-0 fill-current", !hidesChanged && "ms-auto")} />}
           </button>}

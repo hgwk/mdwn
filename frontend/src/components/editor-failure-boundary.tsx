@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from "react"
 
 import { shortenPath } from "@/lib/display-name"
+import { t } from "@/lib/i18n"
 
 /**
  * The pane a document is drawn in, kept from taking the app with it.
@@ -32,7 +33,7 @@ export class EditorFailureBoundary extends Component<
     if (!this.state.failed) return this.props.children
     return (
       <div role="status" className="grid min-h-0 flex-1 place-items-center px-6 text-center text-[11px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">
-        “{shortenPath(this.props.label)}” could not be shown. Nothing was written to it. Close its tab to carry on.
+        {t("“{name}” could not be shown. Nothing was written to it. Close its tab to carry on.", { name: shortenPath(this.props.label) })}
       </div>
     )
   }

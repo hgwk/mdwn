@@ -1,5 +1,6 @@
 import { documentPathSegments } from "@/lib/document-path"
 import { relativePathSegments } from "@/lib/remap-path"
+import { t } from "@/lib/i18n"
 
 /** Finder's path bar, in the footer that already carries the open document's
     state. Nothing else in the window says where the document lives: the tree and
@@ -22,7 +23,7 @@ export function DocumentPath({ workspacePath, documentPath }: { workspacePath: s
           which invited an action this surface does not have and never had - there
           is nothing in this footer to open it with, as the note above says. It
           states where the document is instead. */}
-      <span className="sr-only">Document location: {fullSegments.join(" / ")}</span>
+      <span className="sr-only">{t("Document location: {path}", { path: fullSegments.join(" / ") })}</span>
       {/* The folders as one run rather than one span each. Shrunk separately they
           each collapsed to nothing while their separators stayed, so a narrow
           window showed "› › the-name.md" - arrows pointing at what had been

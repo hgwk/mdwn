@@ -6,7 +6,7 @@ import { SettingsPanel } from "@/components/settings-panel"
 import { settingsWidthRange } from "@/hooks/use-settings-width"
 import { toggleVariants } from "@/components/ui/toggle"
 
-const stubPane = { width: 288, beginResize: () => {}, adjust: () => {} }
+const stubPane = { width: 288, beginResize: () => {}, adjust: () => {}, reset: () => {} }
 
 function show(overrides: Partial<Parameters<typeof SettingsPanel>[0]> = {}) {
   const props = {
@@ -272,7 +272,7 @@ describe("the settings separator when there is not room for the whole panel", ()
       <SettingsPanel
         focusNonce={1} onClose={() => {}} themeMode="system" onThemeMode={() => {}}
         comfort="normal" onComfort={() => {}}
-        pane={{ width: 300, beginResize: () => {}, adjust: () => {} }} drawnWidth={232} widthMaximum={420}
+        pane={{ width: 300, beginResize: () => {}, adjust: () => {}, reset: () => {} }} drawnWidth={232} widthMaximum={420}
       />,
     )
 
@@ -286,7 +286,7 @@ describe("the settings separator when there is not room for the whole panel", ()
       <SettingsPanel
         focusNonce={1} onClose={() => {}} themeMode="system" onThemeMode={() => {}}
         comfort="normal" onComfort={() => {}}
-        pane={{ width: 300, beginResize: () => {}, adjust: () => {} }} drawnWidth={232} widthMaximum={420}
+        pane={{ width: 300, beginResize: () => {}, adjust: () => {}, reset: () => {} }} drawnWidth={232} widthMaximum={420}
       />,
     )
 

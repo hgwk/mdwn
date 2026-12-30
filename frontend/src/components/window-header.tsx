@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Wordmark } from "@/components/wordmark"
 import { trafficLightInset } from "@/lib/platform"
 import type { DocumentSession } from "@/types"
+import { t } from "@/lib/i18n"
 
 interface WindowHeaderProps {
   sidebarOpen: boolean
@@ -35,14 +36,14 @@ export function WindowHeader({
               variant="ghost"
               size="icon-sm"
               className="ms-1 shrink-0"
-              aria-label={sidebarOpen ? "Hide the sidebar" : "Show the sidebar"}
+              aria-label={sidebarOpen ? t("Hide the sidebar") : t("Show the sidebar")}
               onClick={onToggleSidebar}
             />
           }
         >
           {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
         </TooltipTrigger>
-        <TooltipContent side="bottom">{sidebarOpen ? "Hide the sidebar" : "Show the sidebar"}</TooltipContent>
+        <TooltipContent side="bottom">{sidebarOpen ? t("Hide the sidebar") : t("Show the sidebar")}</TooltipContent>
       </Tooltip>
       <TabBar
         documents={documents}

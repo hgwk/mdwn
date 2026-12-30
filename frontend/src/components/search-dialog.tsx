@@ -7,6 +7,7 @@ import { onSearchOptionKey, SearchOptionToggles } from "@/components/search-opti
 import { shortenPath } from "@/lib/display-name"
 import { displayErrorMessage } from "@/lib/go-error-message"
 import { markedText, type MatchOptions } from "@/lib/marked-text"
+import { t } from "@/lib/i18n"
 
 interface SearchDialogProps {
   open: boolean
@@ -69,20 +70,20 @@ export function SearchDialog({ open, onOpenChange, onChoose, finalFocus, selecte
 
   // Without this, words that are in such a document would seem to be nowhere.
   const passedOver = notDownloadedNote(answer?.notDownloaded)
-  const nothing = answer?.complete === false ? "Not every document was searched. None so far holds that."
-    : passedOver ? "No document searched holds that." : "No document holds that."
+  const nothing = answer?.complete === false ? t("Not every document was searched. None so far holds that.")
+    : passedOver ? t("No document searched holds that.") : t("No document holds that.")
 
   return (
     <PickerDialog
       open={open}
-      title="Search in Files"
-      description="Type words to find in every document, then press Enter to open the one chosen at that line."
-      fieldLabel="Search in files"
-      placeholder="Search in files…"
-      listLabel="Matching lines"
-      emptyText={!words ? "Type to search every document." : pending ? "Searching…" : answer?.failure
+      title={t("Search in Files")}
+      description={t("Type words to find in every document, then press Enter to open the one chosen at that line.")}
+      fieldLabel={t("Search in files")}
+      placeholder={t("Search in files…")}
+      listLabel={t("Matching lines")}
+      emptyText={!words ? t("Type to search every document.") : pending ? t("Searching…") : answer?.failure
         ?? joined(nothing, passedOver)}
-      note={joined(answer?.complete === false && `Showing the first ${items.length} matches.`, passedOver)}
+      note={joined(answer?.complete === false && t("Showing the first {count} matches.", { count: items.length }), passedOver)}
       items={items}
       pending={pending}
       rank={keepOrder}
@@ -102,7 +103,7 @@ export function SearchDialog({ open, onOpenChange, onChoose, finalFocus, selecte
 
 function notDownloadedNote(count = 0) {
   if (!count) return ""
-  return count === 1 ? "1 document not downloaded was not searched." : `${count} documents not downloaded were not searched.`
+  return t(count === 1 ? "1 document not downloaded was not searched." : "{count} documents not downloaded were not searched.", { count })
 }
 
 const joined = (...sentences: (string | false)[]) => sentences.filter(Boolean).join(" ")

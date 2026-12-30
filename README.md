@@ -49,6 +49,14 @@ MDWN needs **macOS 13.3 or later** on **Apple Silicon**.
 > Read https://raw.githubusercontent.com/hgwk/mdwn/master/llms.txt and install MDWN on this Mac.
 > ```
 
+### Homebrew
+
+```sh
+brew install --cask hgwk/tap/mdwn
+```
+
+Then open it as step 3 below says. This adds the `mdwn` command as well.
+
 ### Download
 
 1. Download `MDWN-<version>-arm64.zip` from
@@ -180,7 +188,8 @@ date modified, and close every folder. A new document can go straight into a fol
 `notes/today`, and a missing folder is made.
 
 `Cmd+Shift+D` duplicates the open document, and `Cmd+\` hides or shows the sidebar. With two
-documents open, the button in the footer shows them side by side.
+documents open, the button in the footer shows them side by side. Drag the sidebar's edge to
+resize it; double-click the edge for the usual width.
 
 Right-click a row to rename, move or colour it, show it in Finder, copy its path or move it
 to the Trash, which always asks. A colour is the Finder's own label, and a folder can be
@@ -210,6 +219,8 @@ write it again.
 - The margin marks what changed in an open document: a solid bar for added lines, a hatched one
   for changed lines, a wedge where lines were removed. The footer counts them; press the count to
   compare with the text before. `Cmd+Option+Shift+Down` and `Up` go from one to the next.
+  Press a mark to see what was there, then put that one change back or keep it. Putting back is an
+  edit of yours: it is saved, and undo takes it back.
 - A changed or added document has a hollow diamond in the sidebar and on its tab until you open
   it. `Cmd+Option+N` opens the next one, and View > Mark Changed Documents as Seen clears them all.
   When more than 50 changed, one line says how many.
@@ -253,7 +264,11 @@ normally are never copied.
 
 ### Settings
 
-`Cmd+,` opens the settings beside the document: theme, contrast, line width, spelling, where pasted
+MDWN speaks English, Korean and Japanese. It follows the system, or the language chosen in its
+settings, from the next time it opens. **MDWN > Look for a New Version…** opens the releases page in
+your browser; the app itself never goes to the network.
+
+`Cmd+,` opens the settings beside the document: language, theme, contrast, line width, spelling, where pasted
 pictures go, the terminal command and the guide for AI agents. MDWN follows the system's light or
 dark setting, and its Reduce Motion and Increase Contrast. Spelling starts off, because names and
 code are underlined as well; nothing is corrected on its own. `Cmd+=`, `Cmd+-` and `Cmd+0` size the
@@ -308,7 +323,7 @@ anything a shell would act on, is put in double quotes. Claude Code attaches tho
 lines; Codex takes the reference as text. `mdwn '/notes/plan.md#L12-20'`
 opens the same place, without the `@`. Send Reference to Terminal
 (`Cmd+Option+K`) puts the same reference on the input line of an open rex or tmux
-pane. Both are also in the menu of a tab, a document or a folder, for the whole of
+pane, and a note to go with it, such as "make this shorter", when you write one. Both are also in the menu of a tab, a document or a folder, for the whole of
 it. MDWN never presses Return there, and never sends the text itself. The
 document is saved first, so the line numbers are the ones on disk.
 

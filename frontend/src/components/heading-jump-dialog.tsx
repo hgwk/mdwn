@@ -3,6 +3,7 @@ import { useMemo } from "react"
 import { PickerDialog } from "@/components/picker-dialog"
 import { headingsIn } from "@/lib/headings"
 import { rankDocuments } from "@/lib/quick-open"
+import { t } from "@/lib/i18n"
 
 interface HeadingJumpDialogProps {
   open: boolean
@@ -20,7 +21,7 @@ export function HeadingJumpDialog({ open, content, onOpenChange, onJump, finalFo
   // list nobody is looking at would be waste.
   const items = useMemo(() => (open ? headingsIn(content) : []).map((heading) => ({
     id: String(heading.line),
-    label: heading.text || "(empty heading)",
+    label: heading.text || t("(empty heading)"),
     name: heading.text,
     relative: heading.text,
     depth: heading.level - 1,
@@ -30,12 +31,12 @@ export function HeadingJumpDialog({ open, content, onOpenChange, onJump, finalFo
   return (
     <PickerDialog
       open={open}
-      title="Go to Heading"
-      description="Type part of a heading, then press Enter to move to it."
-      fieldLabel="Heading"
-      placeholder="Go to a heading…"
-      listLabel="Headings"
-      emptyText={items.length ? "No heading matches." : "This document has no headings."}
+      title={t("Go to Heading")}
+      description={t("Type part of a heading, then press Enter to move to it.")}
+      fieldLabel={t("Heading")}
+      placeholder={t("Go to a heading…")}
+      listLabel={t("Headings")}
+      emptyText={items.length ? t("No heading matches.") : t("This document has no headings.")}
       items={items}
       rank={rankAll}
       onOpenChange={onOpenChange}

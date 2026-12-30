@@ -6,6 +6,7 @@ import {
 import type { cli } from "../../wailsjs/go/models"
 import { Button } from "@/components/ui/button"
 import { displayErrorMessage } from "@/lib/go-error-message"
+import { backendMessage, t, tn } from "@/lib/i18n"
 
 const COMMAND = "/.local/bin/mdwn"
 
@@ -76,38 +77,36 @@ export function SettingsCommandLine() {
 
   return (
     <>
-      <Part label="Terminal command">
+      <Part label={t("Terminal command")}>
         <p>
-          <Code>mdwn</Code> opens documents here from a terminal, and lets AI agents show you one and see what you
-          have selected. It is a link to this app. Nothing is written until you press a button.
+          {tn("{command} opens documents here from a terminal, and lets AI agents show you one and see what you have selected. It is a link to this app. Nothing is written until you press a button.", { command: <Code>mdwn</Code> })}
         </p>
         <div data-outcome tabIndex={-1} className="outline-none">
-          <Where name="Link" path={short(command.path)} state={commandState(setup, short)} />
+          <Where name={t("Link")} path={short(command.path)} state={commandState(setup, short)} />
         </div>
-        {setup.warning && <p>{setup.warning}</p>}
+        {setup.warning && <p>{backendMessage(setup.warning)}</p>}
         {refused("command")}
         <div className="flex flex-wrap gap-2">
-          {command.state === "missing" && <Action label="Install command" busy={busy} onPress={() => change("command", InstallCommand)}>Install</Action>}
-          {command.state === "leads to an app that is gone" && <Action label="Replace command" busy={busy} onPress={() => change("command", ReplaceCommand)}>Replace</Action>}
-          {command.state === "installed" && <Action label="Remove command" busy={busy} onPress={() => change("command", RemoveCommand)}>Remove</Action>}
-          <Action label="Check in a terminal" busy={busy} onPress={() => run("terminal", async () => setTerminal(await CommandInTerminal()))}>Check in a terminal</Action>
+          {command.state === "missing" && <Action label={t("Install command")} busy={busy} onPress={() => change("command", InstallCommand)}>{t("Install")}</Action>}
+          {command.state === "leads to an app that is gone" && <Action label={t("Replace command")} busy={busy} onPress={() => change("command", ReplaceCommand)}>{t("Replace")}</Action>}
+          {command.state === "installed" && <Action label={t("Remove command")} busy={busy} onPress={() => change("command", RemoveCommand)}>{t("Remove")}</Action>}
+          <Action label={t("Check in a terminal")} busy={busy} onPress={() => run("terminal", async () => setTerminal(await CommandInTerminal()))}>{t("Check in a terminal")}</Action>
         </div>
-        <p role="status">{terminal ? inTerminal(terminal, command, short) : "The check runs your shell and its startup files, to see where it looks for commands."}</p>
+        <p role="status">{terminal ? inTerminal(terminal, command, short) : t("The check runs your shell and its startup files, to see where it looks for commands.")}</p>
         {refused("terminal")}
       </Part>
 
-      <Part label="Guide for AI agents">
+      <Part label={t("Guide for AI agents")}>
         <p>
-          A short file that tells Claude Code and other agents on this computer when to use <Code>mdwn</Code>, and a link
-          to it for each agent that keeps its own folder. The same as <Code>mdwn skill setup</Code>.
+          {tn("A short file that tells Claude Code and other agents on this computer when to use {command}, and a link to it for each agent that keeps its own folder. The same as {setup}.", { command: <Code>mdwn</Code>, setup: <Code>mdwn skill setup</Code> })}
         </p>
-        <ul data-outcome tabIndex={-1} aria-label="Files of the guide" className="grid gap-2 outline-none">
-          {guide.map((place) => <li key={place.path}><Where name={place.name} path={short(place.path)} state={guideState[place.state] ?? place.state} /></li>)}
+        <ul data-outcome tabIndex={-1} aria-label={t("Files of the guide")} className="grid gap-2 outline-none">
+          {guide.map((place) => <li key={place.path}><Where name={t(place.name)} path={short(place.path)} state={guideState[place.state] ?? place.state} /></li>)}
         </ul>
         {refused("guide")}
         <div className="flex flex-wrap gap-2">
-          {!complete && <Action label={here ? "Update guide" : "Add guide"} busy={busy} onPress={() => change("guide", SetUpAgentGuide)}>{here ? "Update" : "Add"}</Action>}
-          {here && <Action label="Remove guide" busy={busy} onPress={() => change("guide", RemoveAgentGuide)}>Remove</Action>}
+          {!complete && <Action label={here ? t("Update guide") : t("Add guide")} busy={busy} onPress={() => change("guide", SetUpAgentGuide)}>{here ? t("Update") : t("Add")}</Action>}
+          {here && <Action label={t("Remove guide")} busy={busy} onPress={() => change("guide", RemoveAgentGuide)}>{t("Remove")}</Action>}
         </div>
       </Part>
     </>
@@ -116,27 +115,27 @@ export function SettingsCommandLine() {
 
 /** What is there, and what a press would do about it. */
 const guideState: Record<string, string> = {
-  missing: "Not there. Adding writes it.",
-  installed: "There.",
-  "installed, from another version": "There, from another version. Updating rewrites it.",
-  "not used here": "This agent is not used here, so nothing is written.",
-  "not ours": "Not written by MDWN, so it is left alone.",
+  missing: t("Not there. Adding writes it."),
+  installed: t("There."),
+  "installed, from another version": t("There, from another version. Updating rewrites it."),
+  "not used here": t("This agent is not used here, so nothing is written."),
+  "not ours": t("Not written by MDWN, so it is left alone."),
 }
 
 function commandState({ command, binary, leadsTo }: cli.Setup, short: (path: string) => string) {
-  if (command.state === "missing") return `Not there. Installing links it to ${short(binary)}.`
-  if (command.state === "installed") return "Leads to this app."
-  if (command.state === "leads to an app that is gone") return `Leads to ${short(leadsTo)}, where MDWN no longer is. Replacing links it to ${short(binary)}.`
+  if (command.state === "missing") return t("Not there. Installing links it to {app}.", { app: short(binary) })
+  if (command.state === "installed") return t("Leads to this app.")
+  if (command.state === "leads to an app that is gone") return t("Leads to {old}, where MDWN no longer is. Replacing links it to {app}.", { old: short(leadsTo), app: short(binary) })
   return leadsTo
-    ? `Leads to ${short(leadsTo)}, not to this app, so it is left alone. Delete it yourself to install this one.`
-    : "A file MDWN did not make is there, so it is left alone."
+    ? t("Leads to {old}, not to this app, so it is left alone. Delete it yourself to install this one.", { old: short(leadsTo) })
+    : t("A file MDWN did not make is there, so it is left alone.")
 }
 
 function inTerminal({ onPath, runs }: cli.TerminalCommand, command: cli.Place, short: (path: string) => string) {
-  if (runs && runs !== command.path) return `A new terminal runs ${short(runs)} instead.`
-  if (runs) return "A new terminal finds it."
-  if (onPath) return "A new terminal looks in ~/.local/bin."
-  return "A new terminal does not look in ~/.local/bin. Add this line to your shell's startup file: export PATH=\"$HOME/.local/bin:$PATH\""
+  if (runs && runs !== command.path) return t("A new terminal runs {path} instead.", { path: short(runs) })
+  if (runs) return t("A new terminal finds it.")
+  if (onPath) return t("A new terminal looks in ~/.local/bin.")
+  return t("A new terminal does not look in ~/.local/bin. Add this line to your shell's startup file: export PATH=\"$HOME/.local/bin:$PATH\"")
 }
 
 function Part({ label, children }: { label: string; children: ReactNode }) {

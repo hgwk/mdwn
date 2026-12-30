@@ -1,3 +1,5 @@
+import { backendMessage, t } from "@/lib/i18n"
+
 export interface AppliedOutcome {
   applied: boolean
   warning?: string
@@ -10,7 +12,7 @@ export function requireApplied<T extends AppliedOutcome>(
   result: T | null | undefined,
   action: string,
 ): T {
-  if (result?.applied === true) return result
+  if (result?.applied === true) return result.warning ? { ...result, warning: backendMessage(result.warning) } : result
   const warning = result?.warning?.trim()
-  throw new Error(`${action} was not applied.${warning ? ` ${warning}` : ""}`)
+  throw new Error(`${t("{action} was not applied.", { action })}${warning ? ` ${backendMessage(warning)}` : ""}`)
 }

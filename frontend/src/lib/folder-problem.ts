@@ -1,13 +1,14 @@
 import { shortenName } from "@/lib/display-name"
 import { readGoQuotedName } from "@/lib/go-quoted-name"
+import { t } from "@/lib/i18n"
 
-const gone = (name: string) => `${name} cannot be found. It may have been moved or deleted, or be on a drive that is not connected.`
+const gone = (name: string) => t("{name} cannot be found. It may have been moved or deleted, or be on a drive that is not connected.", { name })
 
 const plainly: Record<string, (name: string) => string> = {
   "workspace folder is unavailable": gone,
   "workspace folder is missing": gone,
-  "workspace folder was replaced": (name) => `${name} is no longer the folder that was opened: another has taken its place. Open it again to go on.`,
-  "workspace changed before it could be opened": (name) => `${name} changed before it could be opened. Open it again.`,
+  "workspace folder was replaced": (name) => t("{name} is no longer the folder that was opened: another has taken its place. Open it again to go on.", { name }),
+  "workspace changed before it could be opened": (name) => t("{name} changed before it could be opened. Open it again.", { name }),
 }
 
 /**
@@ -23,9 +24,9 @@ export function folderProblem(message: string): string | null {
     if (!quoted) return null
     const name = `"${shortenName(quoted.name)}"`
     const cause = rest.slice(quoted.end).trim()
-    if (cause === "is not a folder") return `${name} is not a folder.`
+    if (cause === "is not a folder") return t("{name} is not a folder.", { name })
     if (cause === ": permission denied") {
-      return `MDWN is not allowed to read ${name}. Check its permissions in Finder, or allow MDWN in System Settings > Privacy & Security > Files and Folders.`
+      return t("MDWN is not allowed to read {name}. Check its permissions in Finder, or allow MDWN in System Settings > Privacy & Security > Files and Folders.", { name })
     }
     return cause ? null : say(name)
   }

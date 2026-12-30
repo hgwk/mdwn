@@ -15,7 +15,7 @@ function dispatch(type: string, clientX: number) {
 const options = {
   storageKey: "mdwn.test-pane",
   range: { minimum: 100, maximum: 400 },
-  defaultWidth: 200,
+  defaultWidth: () => 200,
 } as const
 
 /** A pane against the right edge of the window grows as the pointer goes left,

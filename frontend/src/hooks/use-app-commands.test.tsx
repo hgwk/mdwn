@@ -52,6 +52,8 @@ const handlers = (overrides = {}) => ({
   onPastVersions: () => {},
   onNextChange: () => {},
   onPreviousChange: () => {},
+  onPutBackChange: () => {},
+  onKeepChange: () => {},
   onCompareChanges: () => {},
   onClearChanges: () => {},
   onCloseTab: () => {},
@@ -147,7 +149,7 @@ describe("what the menus are told", () => {
 
   it("leaves out what needs a folder on the first screen", () => {
     expect(told({ workspaceOpen: false, documentOpen: false, openTabs: 0 }))
-      .toEqual(["open-folder", "open-recent", "zoom-in", "zoom-out", "zoom-reset", "open-settings"])
+      .toEqual(["open-folder", "open-recent", "zoom-in", "zoom-out", "zoom-reset", "new-version", "open-settings"])
   })
 
   it("leaves out what needs a document while none is open", () => {
@@ -166,7 +168,7 @@ describe("what the menus are told", () => {
 
   it("leaves out going through outside changes while there are none", () => {
     const names = told({ outsideChangeCount: 0 })
-    for (const command of ["next-change", "previous-change", "compare-changes", "clear-changes"])
+    for (const command of ["next-change", "previous-change", "put-back-change", "keep-change", "compare-changes", "clear-changes"])
       expect(names).not.toContain(command)
   })
 

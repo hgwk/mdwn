@@ -323,6 +323,25 @@ export namespace control {
 
 }
 
+export namespace main {
+	
+	export class ChosenLanguage {
+	    language: string;
+	    available: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ChosenLanguage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.language = source["language"];
+	        this.available = source["available"];
+	    }
+	}
+
+}
+
 export namespace recovery {
 	
 	export class Copy {

@@ -11,6 +11,7 @@ import {
   type DocumentSaveIssue,
 } from "@/lib/document-save-issue"
 import type { DocumentSession } from "@/types"
+import { t } from "@/lib/i18n"
 
 export interface Conflict {
   path: string
@@ -220,8 +221,8 @@ export function useDocumentRecovery(options: RecoveryOptions) {
           const disk = await ReadDocument(path)
           if (!isCurrent()) return false
           publishConflict({
-            path, kind: "conflict", message: "A file exists at this path again.",
-            detail: "A file exists there again.",
+            path, kind: "conflict", message: t("A file exists at this path again."),
+            detail: t("A file exists there again."),
           }, disk)
           return false
         } catch (readCause) {

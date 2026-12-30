@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { displayErrorMessage } from "@/lib/go-error-message"
+import { t } from "@/lib/i18n"
 
 /** Renaming in place, where the name already is.
  *
@@ -64,7 +65,7 @@ export function TreeRowName({
     <input
       ref={field}
       defaultValue={name}
-      aria-label={`Rename ${name}`}
+      aria-label={t("Rename {name}", { name })}
       aria-describedby={refusal ? refusalId : undefined}
       aria-invalid={refusal ? true : undefined}
       aria-busy={pending || undefined}

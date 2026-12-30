@@ -1,6 +1,7 @@
 import { shortenName } from "@/lib/display-name"
 import { displayErrorMessage, rawErrorMessage } from "@/lib/go-error-message"
 import { pathName } from "@/lib/remap-path"
+import { t } from "@/lib/i18n"
 
 const unavailable = "workspace folder is unavailable"
 
@@ -21,17 +22,17 @@ export function mayComeBack(path: string): boolean {
 
 /** What choosing a recent folder says when the folder is not there. */
 export function goneFolderMessage(path: string): string {
-  const name = `\u201C${shortenName(pathName(path))}\u201D`
+  const name = shortenName(pathName(path))
   return mayComeBack(path)
-    ? `${name} cannot be found. It may be on a drive that is not connected.`
-    : `${name} cannot be found. It may have been moved or deleted, so it is no longer in the recent folders.`
+    ? t("“{name}” cannot be found. It may be on a drive that is not connected.", { name })
+    : t("“{name}” cannot be found. It may have been moved or deleted, so it is no longer in the recent folders.", { name })
 }
 
 /** What the first screen says when the folder MDWN had open last will not open. */
 export function recentFailureMessage(cause: unknown, recentWorkspace: string | null): string {
   if (!recentWorkspace || !isUnavailableWorkspaceError(cause)) return displayErrorMessage(cause)
-  const name = `\u201C${shortenName(pathName(recentWorkspace))}\u201D`
+  const name = shortenName(pathName(recentWorkspace))
   return mayComeBack(recentWorkspace)
-    ? `${name}, the folder open last time, cannot be found. It may be on a drive that is not connected.`
-    : `${name}, the folder open last time, cannot be found. It may have been moved or deleted.`
+    ? t("“{name}”, the folder open last time, cannot be found. It may be on a drive that is not connected.", { name })
+    : t("“{name}”, the folder open last time, cannot be found. It may have been moved or deleted.", { name })
 }

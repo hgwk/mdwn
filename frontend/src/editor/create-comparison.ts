@@ -7,6 +7,7 @@ import { EditorView, highlightSpecialChars } from "@codemirror/view"
 import { koreanLines } from "@/editor/korean-lines"
 import { inkHighlightStyle, sourceTheme } from "@/editor/source-theme"
 import { markdownSyntax } from "@/editor/markdown-syntax"
+import { t } from "@/lib/i18n"
 
 export interface Comparison {
   /** Brings each side to its text as it is now, where the reader is in it. */
@@ -97,7 +98,7 @@ export function createComparison(
   // without being focusable, nor say what it is without a name.
   const scroller = parent.querySelector<HTMLElement>(".cm-mergeView")
   scroller?.setAttribute("tabindex", "0")
-  scroller?.setAttribute("aria-label", `Comparison of ${left.label} and ${right.label}`)
+  scroller?.setAttribute("aria-label", t("Comparison of {left} and {right}", { left: left.label, right: right.label }))
 
   return {
     update: (leftContent, rightContent) => {

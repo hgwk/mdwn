@@ -18,6 +18,7 @@ import { actionErrorForSaveIssue } from "@/lib/operation-failure"
 import { pathName, relativePathSegments } from "@/lib/remap-path"
 import { patchWorkspaceEntryIdentity, typedForIn } from "@/lib/workspace-snapshot"
 import type { WorkspaceSnapshot } from "@/types"
+import { t } from "@/lib/i18n"
 export type { Conflict } from "@/hooks/use-document-sessions"
 export type { UnsavedAction } from "@/hooks/use-unsaved-guard"
 export function useWorkspace(onDocumentMoved?: (from: string, to: string) => void) {
@@ -73,7 +74,7 @@ export function useWorkspace(onDocumentMoved?: (from: string, to: string) => voi
       await runWorkspaceOperation(async () => {
         const selected = await OpenWorkspace()
         await runGuarded(
-          { title: "Save changes before switching folders?", description: "Unsaved changes will otherwise be discarded." },
+          { title: t("Save changes before switching folders?"), description: t("Unsaved changes will otherwise be discarded.") },
           () => true,
           async (begin) => {
             begin()
@@ -103,7 +104,7 @@ export function useWorkspace(onDocumentMoved?: (from: string, to: string) => voi
     setOperationError, reportGuardFailure, runWorkspaceOperation, runGuarded,
   })
   const quitApplication = useCallback(() => runGuarded(
-    { title: "Save changes before quitting?", description: "Unsaved changes will otherwise be discarded." },
+    { title: t("Save changes before quitting?"), description: t("Unsaved changes will otherwise be discarded.") },
     () => true,
     async (begin) => { begin(); return QuitApplication() },
     // A log out is not left waiting on a drive that may never answer.

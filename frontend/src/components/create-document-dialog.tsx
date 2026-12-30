@@ -11,6 +11,7 @@ import { whenNoSyllableIsOpen } from "@/lib/reader-typing"
 import { documentFileName } from "@/lib/refuse-open-name"
 import { displayErrorMessage } from "@/lib/go-error-message"
 import { refusedField, useFocusAfterRefusal } from "@/lib/field-refusal"
+import { t } from "@/lib/i18n"
 
 interface CreateDocumentDialogProps {
   open: boolean
@@ -83,21 +84,21 @@ export function CreateDocumentDialog({ open, workspacePath, onOpenChange, onCrea
       <DialogContent showCloseButton={!submitting} finalFocus={() => (created.current && frontEditor()?.contentDOM) || focusToReturnTo()}>
         <form onSubmit={submit}>
           <DialogHeader>
-            <DialogTitle>New document</DialogTitle>
+            <DialogTitle>{t("New document")}</DialogTitle>
             <DialogDescription>
               {refusal
                 ? <span id={refusalId} role="alert" className="block min-w-0 break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>
-                : "Creates the file in this workspace. Type a folder in front, as in notes/today, to put it there; a missing folder is made. MDWN adds .md if you leave the extension off."}
+                : t("Creates the file in this workspace. Type a folder in front, as in notes/today, to put it there; a missing folder is made. MDWN adds .md if you leave the extension off.")}
             </DialogDescription>
           </DialogHeader>
-          <Input ref={field} {...refusedField(refusal, refusalId)} className="my-5 min-w-0" name="document-name" aria-label="Document name" autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="notes.md" />
+          <Input ref={field} {...refusedField(refusal, refusalId)} className="my-5 min-w-0" name="document-name" aria-label={t("Document name")} autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="notes.md" />
           {submitting && <HeldTyping path={`${workspacePath}/${documentFileName(name.trim())}`} onRefused={onRefused} onTyped={(text) => {
             typed.current += text
             if (created.current) deliverTyping(created.current, typed.current)
           }} />}
           <DialogFooter>
-            <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
-            <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? "Creating…" : "Create"}</Button>
+            <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>{t("Cancel")}</DialogClose>
+            <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? t("Creating…") : t("Create")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

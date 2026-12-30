@@ -10,7 +10,7 @@ function show(edge: "start" | "end", onResizeBy = vi.fn()) {
   render(
     <PaneResizeHandle
       label="Resize it" edge={edge} width={200} range={range}
-      onPointerDown={() => undefined} onResizeBy={onResizeBy}
+      onPointerDown={() => undefined} onResizeBy={onResizeBy} onReset={() => {}}
     />,
   )
   return { handle: screen.getByRole("separator"), onResizeBy }

@@ -1,5 +1,6 @@
 import { shortenName } from "@/lib/display-name"
 import { formatAbsolutePath, parseAbsolutePath, pathSegments, relativePathSegments } from "@/lib/remap-path"
+import { t } from "@/lib/i18n"
 
 export const OPEN_MARKDOWN_LINK_EVENT = "mdwn:open-markdown-link"
 
@@ -85,5 +86,5 @@ export function decodeMarkdownFragment(encodedFragment: string): string | null {
     once before by a name that was really a path, and the scheme at the start is
     what makes a link refused, so the front is the identifying end here. */
 export function refusedLinkMessage(href: string): string {
-  return `\u201C${shortenName(href)}\u201D is not a link MDWN opens: it follows Markdown documents in this workspace, web addresses and email addresses.`
+  return t("“{link}” is not a link MDWN opens: it follows Markdown documents in this workspace, web addresses and email addresses.", { link: shortenName(href) })
 }

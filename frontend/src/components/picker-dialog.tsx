@@ -40,6 +40,8 @@ interface PickerDialogProps<Item extends PickerItem> {
   renderLabel?: (item: Item) => ReactNode
   /** A line under the list, such as that it is not everything. */
   note?: string
+  /** Drawn at the foot, given what takes the choice as Enter in the field does. */
+  footer?: (chooseActive: () => void) => ReactNode
   /** Where the focus goes when it closes, when not where it came from. */
   finalFocus?: () => HTMLElement | null
 }
@@ -162,6 +164,7 @@ export function PickerDialog<Item extends PickerItem>(props: PickerDialogProps<I
         </ul>
         {!results.length && <p role="status" className="px-2 py-1.5 text-muted-foreground">{props.emptyText}</p>}
         {results.length > 0 && props.note && <p className="px-2 py-1.5 text-[11px] text-muted-foreground">{props.note}</p>}
+        {props.footer?.(() => choose(results[active]))}
       </DialogContent>
     </Dialog>
   )

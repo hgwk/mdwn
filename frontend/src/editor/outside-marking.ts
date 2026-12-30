@@ -2,9 +2,12 @@ import type { EditorState } from "@codemirror/state"
 import { EditorView, layer, type LayerMarker, RectangleMarker, ViewPlugin, type ViewUpdate } from "@codemirror/view"
 
 import { type OutsideChange, outsideChanges, outsideChangesField, setOutsideChanges } from "@/editor/outside-changes"
+import { outsideReview, reviewChange } from "@/editor/outside-review"
 import { tellOutsideChangeCount } from "@/lib/outside-change-count"
+import { t } from "@/lib/i18n"
 
 export { outsideChanges, outsideChangesField, takeOutsideText, textBeforeOutsideChanges } from "@/editor/outside-changes"
+export { keepChange, putBackChange } from "@/editor/outside-review"
 
 /**
  * The marks in the margin, as VS Code and JetBrains draw them beside a changed
@@ -19,7 +22,23 @@ export { outsideChanges, outsideChangesField, takeOutsideText, textBeforeOutside
 /** From the content's edge, whose own margin holds the fold chevron too. */
 const MARGIN_LEFT = 22
 
-type Drawn = { kind: OutsideChange["kind"]; top: number; bottom: number }
+type Drawn = { kind: OutsideChange["kind"]; top: number; bottom: number; at: number }
+
+/** A mark that can be pressed, and knows where the change it stands for begins. */
+class Mark extends RectangleMarker {
+  constructor(readonly at: number, name: string, left: number, top: number, height: number) { super(name, left, top, null, height) }
+  eq(other: Mark) { return other.at === this.at && super.eq(other) }
+  draw() {
+    const drawn = super.draw()
+    drawn.dataset.change = String(this.at)
+    return drawn
+  }
+  update(drawn: HTMLElement, before: Mark) {
+    if (!super.update(drawn, before)) return false
+    drawn.dataset.change = String(this.at)
+    return true
+  }
+}
 
 function drawnMarks(view: EditorView): Drawn[] {
   const { doc } = view.state
@@ -39,8 +58,8 @@ function drawnMarks(view: EditorView): Drawn[] {
     }
     const at = mark.above ? first.top : first.bottom
     drawn.push(kind === "deleted"
-      ? { kind, top: at, bottom: at, block: -1 }
-      : { kind, top: first.top, bottom: last.bottom, block: last.from })
+      ? { kind, top: at, bottom: at, at: mark.from, block: -1 }
+      : { kind, top: first.top, bottom: last.bottom, at: mark.from, block: last.from })
   }
   return drawn
 }
@@ -56,9 +75,9 @@ function markers(view: EditorView): readonly LayerMarker[] {
   const left = view.contentDOM.getBoundingClientRect().left - scroller.left
     + (view.scrollDOM.scrollLeft + MARGIN_LEFT) * view.scaleX
   const start = view.documentTop - scroller.top + view.scrollDOM.scrollTop * view.scaleY
-  return drawn.map(({ kind, top, bottom }) => kind === "deleted"
-    ? new RectangleMarker("cm-outside-deleted", left, start + top - WEDGE / 2 * view.scaleY, null, WEDGE * view.scaleY)
-    : new RectangleMarker(`cm-outside-${kind}`, left, start + top, null, bottom - top))
+  return drawn.map(({ kind, top, bottom, at }) => kind === "deleted"
+    ? new Mark(at, "cm-outside-deleted", left, start + top - WEDGE / 2 * view.scaleY, WEDGE * view.scaleY)
+    : new Mark(at, `cm-outside-${kind}`, left, start + top, bottom - top))
 }
 
 const marksChanged = (update: ViewUpdate) => outsideChanges(update.startState) !== outsideChanges(update.state)
@@ -69,13 +88,18 @@ const theme = EditorView.theme({
   ".cm-outside-modified": {
     backgroundImage: "repeating-linear-gradient(-45deg, var(--finder-blue) 0 3px, transparent 3px 5px)",
   },
-  ".cm-outside-deleted": {
-    width: "7px", backgroundColor: "var(--finder-red)", clipPath: "polygon(0 0, 100% 50%, 0 100%)",
+  ".cm-outside-deleted": { width: "7px" },
+  ".cm-outside-deleted::after": {
+    content: '""', position: "absolute", inset: "0", backgroundColor: "var(--finder-red)", clipPath: "polygon(0 0, 100% 50%, 0 100%)",
   },
+  // Wide enough to press.
+  ".cm-outside-changes > *": { cursor: "pointer" },
+  ".cm-outside-changes > *::before": { content: '""', position: "absolute", inset: "-3px -5px -3px -14px" },
 })
 
 /** Everything that draws and counts the marks, installed with the first ones. */
 export const marking = [
+  outsideReview,
   layer({
     above: true,
     class: "cm-outside-changes",
@@ -83,11 +107,26 @@ export const marking = [
     update: (update) => update.docChanged || update.viewportChanged || marksChanged(update),
   }),
   ViewPlugin.fromClass(class {
-    constructor(readonly view: EditorView) { tellOutsideChangeCount(view, outsideChanges(view.state).length) }
+    constructor(readonly view: EditorView) {
+      tellOutsideChangeCount(view, outsideChanges(view.state).length)
+      view.scrollDOM.addEventListener("mousedown", this.press, true)
+    }
+    /** A mark stands beside the text and not in it, so its press is heard here. */
+    press = (event: MouseEvent) => {
+      const at = event.button === 0 && event.target instanceof Element ? event.target.closest<HTMLElement>("[data-change]")?.dataset.change : undefined
+      if (at === undefined) return
+      event.preventDefault()
+      event.stopPropagation()
+      this.view.dispatch({ effects: reviewChange.of(Number(at)) })
+      this.view.focus()
+    }
     update(update: ViewUpdate) {
       if (marksChanged(update)) tellOutsideChangeCount(this.view, outsideChanges(update.state).length)
     }
-    destroy() { tellOutsideChangeCount(this.view, null) }
+    destroy() {
+      this.view.scrollDOM.removeEventListener("mousedown", this.press, true)
+      tellOutsideChangeCount(this.view, null)
+    }
   }),
   theme,
 ]
@@ -106,19 +145,23 @@ export function goToOutsideChange(view: EditorView, direction: 1 | -1) {
   view.dispatch({
     selection: { anchor: marks[index].from },
     effects: [
+      reviewChange.of(marks[index].from),
       EditorView.scrollIntoView(marks[index].from, { y: "center" }),
-      EditorView.announce.of(`Change ${index + 1} of ${marks.length}: ${description(marks[index], view.state)}.`),
+      EditorView.announce.of(t("Change {index} of {count}: {what}.", { index: index + 1, count: marks.length, what: description(marks[index], view.state) })),
     ],
   })
   view.focus()
 }
 
-const verbs = { added: "added", modified: "changed", deleted: "removed" }
+const descriptions = {
+  added: [t("1 line added"), t("{count} lines added")], modified: [t("1 line changed"), t("{count} lines changed")],
+  deleted: [t("1 line removed"), t("{count} lines removed")],
+}
 
 function description(mark: OutsideChange, state: EditorState): string {
   const lines = mark.kind === "deleted" ? mark.before.length
     : state.doc.lineAt(mark.to).number - state.doc.lineAt(mark.from).number + 1
-  return `${lines} line${lines === 1 ? "" : "s"} ${verbs[mark.kind]}`
+  return t(descriptions[mark.kind][lines === 1 ? 0 : 1], { count: lines })
 }
 
 /** The reader has seen them. What changes next is told from here on. */

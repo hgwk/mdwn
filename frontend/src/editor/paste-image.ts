@@ -3,6 +3,8 @@ import { EditorView } from "@codemirror/view"
 import { SaveImage } from "../../wailsjs/go/main/App"
 import { documentLocation } from "@/editor/document-location"
 import { readPicturePlace } from "@/editor/picture-place"
+import { displayErrorMessage } from "@/lib/go-error-message"
+import { t } from "@/lib/i18n"
 
 /** The picture types the workspace draws, by the type the clipboard names. */
 const extensions: Record<string, string> = {
@@ -45,7 +47,7 @@ async function embed(view: EditorView, documentPath: string, pictures: File[], a
       const path = await SaveImage(documentPath, extensions[picture.type], await base64Of(picture), readPicturePlace() === "assets")
       lines.push(`![](${path})`)
     } catch (error) {
-      refused()?.(`The picture could not be saved: ${error instanceof Error ? error.message : String(error)}`)
+      refused()?.(t("The picture could not be saved: {why}", { why: displayErrorMessage(error) }))
     }
   }
   if (!lines.length) return
@@ -53,7 +55,7 @@ async function embed(view: EditorView, documentPath: string, pictures: File[], a
   // The pictures are in the folder all the same, and the reader is told where,
   // rather than left with files nothing links to and no word of them.
   if (!view.dom.isConnected || view.state.readOnly) {
-    refused()?.(`The picture was saved but not linked, because the document changed first: ${lines.join(" ")}`)
+    refused()?.(t("The picture was saved but not linked, because the document changed first: {links}", { links: lines.join(" ") }))
     return
   }
   // Typing while the files were written moved what "at" pointed to; the caret

@@ -15,6 +15,7 @@ import { displayErrorMessage } from "@/lib/go-error-message"
 import { PATIENCE_MS, readerIsTyping } from "@/lib/reader-typing"
 import { keepUnopened, withSentence } from "@/lib/unopened-typing"
 import { typedForIn } from "@/lib/workspace-snapshot"
+import { t } from "@/lib/i18n"
 
 type Sessions = ReturnType<typeof useDocumentSessions>
 type RunWorkspaceOperation = <T>(operation: () => Promise<T>) => Promise<T>
@@ -146,7 +147,7 @@ export function useWorkspaceDocuments(options: WorkspaceDocumentOptions) {
         if (snapshotRef.current && (asked.behind || readerIsTyping())) return undefined
         asked.ended()
         return runGuarded(
-          { title: "Save changes before opening this file?", description: "Opening it will switch to a different folder." },
+          { title: t("Save changes before opening this file?"), description: t("Opening it will switch to a different folder.") },
           () => true,
           async (begin) => {
             begin()
@@ -213,7 +214,7 @@ export function useWorkspaceDocuments(options: WorkspaceDocumentOptions) {
       if (!settled || sessions.isGone(path)) {
         try {
           await runGuarded(
-            { title: "Close without saving?", description: "" },
+            { title: t("Close without saving?"), description: "" },
             closing,
             async () => drop(),
           )
@@ -241,7 +242,7 @@ export function useWorkspaceDocuments(options: WorkspaceDocumentOptions) {
     }
     try {
       await runGuarded(
-        { title: `Close ${paths.length} documents without saving?`, description: "" },
+        { title: t("Close {count} documents without saving?", { count: paths.length }), description: "" },
         closing,
         async () => {
           clickedOrder.current = clickedOrder.current.filter((open) => !paths.includes(open))

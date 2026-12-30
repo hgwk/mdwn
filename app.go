@@ -9,6 +9,7 @@ import (
 
 	"MDWN/internal/control"
 	"MDWN/internal/diskwatch"
+	"MDWN/internal/macshell"
 	"MDWN/internal/printing"
 	"MDWN/internal/recovery"
 	"MDWN/internal/versions"
@@ -55,7 +56,7 @@ func (a *App) startup(ctx context.Context) {
 
 func (a *App) OpenWorkspace() (workspace.OpenedWorkspace, error) {
 	path, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Open Markdown Folder",
+		Title: words(macshell.Language()).say("Open Markdown Folder"),
 	})
 	if err != nil {
 		return workspace.OpenedWorkspace{}, err

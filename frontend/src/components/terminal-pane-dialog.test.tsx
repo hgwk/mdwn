@@ -20,5 +20,16 @@ it("lists every pane with where it is, and finds one by its session", () => {
   fireEvent.change(field, { target: { value: "notes" } })
   expect(screen.getAllByRole("option")[0].textContent).toBe("clauderex · notes · bbbbbb")
   fireEvent.keyDown(field, { key: "Enter" })
-  expect(onChoose).toHaveBeenCalledWith(panes[1])
+  expect(onChoose).toHaveBeenCalledWith(panes[1], "")
+})
+
+it("sends a note along, by Enter in it, and not while a syllable is being composed", () => {
+  const onChoose = vi.fn()
+  render(<TerminalPaneDialog open panes={panes} onOpenChange={() => {}} onChoose={onChoose} finalFocus={() => null} />)
+  const note = screen.getByLabelText("Note to send with the reference")
+  fireEvent.change(note, { target: { value: "줄여 줘" } })
+  fireEvent.keyDown(note, { key: "Enter", keyCode: 229 })
+  expect(onChoose).not.toHaveBeenCalled()
+  fireEvent.keyDown(note, { key: "Enter" })
+  expect(onChoose).toHaveBeenCalledWith(panes[0], "줄여 줘")
 })

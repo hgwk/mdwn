@@ -1,6 +1,7 @@
 import { GFM, type MarkdownExtension } from "@lezer/markdown"
 
 import { pastTheMark } from "@/editor/leading-mark"
+import { t } from "@/lib/i18n"
 
 const tilde = 126
 const single = { resolve: "Strikethrough", mark: "StrikethroughMark" }

@@ -18,6 +18,7 @@ import { documentFileName, folderOfPath, refuseOpenName } from "@/lib/refuse-ope
 import type { Opening } from "@/hooks/use-opening-document"
 import { displayErrorMessage } from "@/lib/go-error-message"
 import { actionBlockedMessage } from "@/lib/guarded-save-message"
+import { t } from "@/lib/i18n"
 
 type Sessions = ReturnType<typeof useDocumentSessions>
 type RunWorkspaceOperation = <T>(operation: () => Promise<T>) => Promise<T>
@@ -79,7 +80,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
   const createDocument = useCallback(async (parent: string, name: string) => {
     return runWorkspaceOperation(async () => {
       refuseOpenName(sessions.documentsRef.current, parent, documentFileName(name))
-      const result = requireApplied(await CreateDocument(parent, name), "Document creation")
+      const result = requireApplied(await CreateDocument(parent, name), t("Document creation"))
       setSnapshot(result.workspace)
       sessions.replaceDocuments((current) => [...current, { ...result.document, dirty: false }])
       setActivePath(result.document.path)
@@ -98,13 +99,13 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
         const entry = snapshot
           ? findWorkspaceEntry(workspaceEntries(snapshot), path)
           : null
-        const identity = requireEntryIdentity(entry?.identity, "Document duplication")
+        const identity = requireEntryIdentity(entry?.identity, t("Document duplication"))
         if (!(await sessions.settleMatching((entry) => entry.path === path))) {
           setOperationError(actionBlockedMessage("duplicate", []), [path])
           return
         }
         const result = requireApplied(
-          await DuplicateDocument(path, identity), "Document duplication",
+          await DuplicateDocument(path, identity), t("Document duplication"),
         )
         setSnapshot(result.workspace)
         // Open already when its file had gone and the copy was given its name: the
@@ -133,7 +134,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
     let relatedPaths: string[] = []
     let appliedWarning: string | undefined
     try {
-      const identity = requireEntryIdentity(expectedIdentity, "Rename")
+      const identity = requireEntryIdentity(expectedIdentity, t("Rename"))
       const isDir = Boolean(snapshotRef.current && findWorkspaceEntry(workspaceEntries(snapshotRef.current), path)?.isDir)
       refuseOpenName(sessions.documentsRef.current, folderOfPath(path), isDir ? name : documentFileName(name, /\.[^.]*$/.exec(path)?.[0]), path)
       const matches = (document: { path: string }) => isSameOrDescendant(document.path, path)
@@ -143,7 +144,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
         throw new Error(blockedBy(blocking, snapshotRef.current?.path, "rename"))
       }
       resume = await sessions.suspendAndWaitForSaves(sessions.documentsRef.current.filter(matches).map((document) => document.path))
-      const result = requireApplied(await RenameEntry(path, name, identity), "Rename")
+      const result = requireApplied(await RenameEntry(path, name, identity), t("Rename"))
       appliedWarning = result.warning
       applyPathChange(result)
       relatedPaths = sessions.documentsRef.current
@@ -157,7 +158,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
         .map((document) => document.path)
       const warning = combineWarnings(
         result.warning,
-        saved ? null : "The item was renamed, but an edit inside it could not be saved.",
+        saved ? null : t("The item was renamed, but an edit inside it could not be saved."),
       )
       setOperationError(warning, blocking.length ? blocking : relatedPaths, {
         retryWorkspace: Boolean(result.warning),
@@ -174,7 +175,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
   }), [applyPathChange, runWorkspaceOperation, sessions.documentsRef, sessions.settleMatching, sessions.suspendAndWaitForSaves, setOperationError])
   const createFolder = useCallback(async (parent: string, name: string) => {
     await runWorkspaceOperation(async () => {
-      const result = requireApplied(await CreateFolder(parent, name), "Folder creation")
+      const result = requireApplied(await CreateFolder(parent, name), t("Folder creation"))
       setSnapshot(result.workspace)
       setOperationError(result.warning ?? null, [result.path], {
         retryWorkspace: Boolean(result.warning),
@@ -197,8 +198,8 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
     let relatedPaths: string[] = []
     let appliedWarning: string | undefined
     try {
-      const identity = requireEntryIdentity(expectedIdentity, "Move")
-      const targetIdentity = requireEntryIdentity(expectedTargetIdentity, "Move target")
+      const identity = requireEntryIdentity(expectedIdentity, t("Move"))
+      const targetIdentity = requireEntryIdentity(expectedTargetIdentity, t("Move target"))
       refuseOpenName(sessions.documentsRef.current, targetFolder, pathName(path), path)
       const matches = (document: { path: string }) => isSameOrDescendant(document.path, path)
       if (!(await sessions.settleMatching(matches))) {
@@ -208,7 +209,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
       }
       resume = await sessions.suspendAndWaitForSaves(sessions.documentsRef.current.filter(matches).map((document) => document.path))
       const result = requireApplied(
-        await MoveEntry(path, targetFolder, identity, targetIdentity), "Move",
+        await MoveEntry(path, targetFolder, identity, targetIdentity), t("Move"),
       )
       appliedWarning = result.warning
       applyPathChange(result)
@@ -223,7 +224,7 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
         .map((document) => document.path)
       const warning = combineWarnings(
         result.warning,
-        saved ? null : "The item was moved, but an edit inside it could not be saved.",
+        saved ? null : t("The item was moved, but an edit inside it could not be saved."),
       )
       setOperationError(warning, blocking.length ? blocking : relatedPaths, {
         retryWorkspace: Boolean(result.warning),
@@ -246,9 +247,9 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
   const setFinderLabel = useCallback(async (path: string, label: number, expectedIdentity: string) => {
     try {
       await runWorkspaceOperation(async () => {
-        const identity = requireEntryIdentity(expectedIdentity, "Label change")
+        const identity = requireEntryIdentity(expectedIdentity, t("Label change"))
         const outcome: EntryMutationResult = requireApplied(
-          await SetFinderLabel(path, label, identity), "Label change",
+          await SetFinderLabel(path, label, identity), t("Label change"),
         )
         setSnapshot(outcome.workspace)
         setOperationError(outcome.warning ?? null, [outcome.path], {
@@ -263,9 +264,9 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
   }, [runWorkspaceOperation, setOperationError, setSnapshot])
   const setFolderIcon = useCallback(async (path: string, icon: string, expectedIdentity: string) => {
     await runWorkspaceOperation(async () => {
-      const identity = requireEntryIdentity(expectedIdentity, "icon change")
+      const identity = requireEntryIdentity(expectedIdentity, t("icon change"))
       const outcome: EntryMutationResult = requireApplied(
-        await SetFolderIcon(path, icon, identity), "icon change",
+        await SetFolderIcon(path, icon, identity), t("icon change"),
       )
       setSnapshot(outcome.workspace)
       setOperationError(outcome.warning ?? null, [outcome.path], {
@@ -276,9 +277,9 @@ export function useWorkspaceEntryActions(options: EntryActionOptions) {
   const resetFinderIcon = useCallback(async (path: string, expectedIdentity: string) => {
     try {
       await runWorkspaceOperation(async () => {
-        const identity = requireEntryIdentity(expectedIdentity, "Finder icon reset")
+        const identity = requireEntryIdentity(expectedIdentity, t("Finder icon reset"))
         const outcome: EntryMutationResult = requireApplied(
-          await ResetFinderIcon(path, identity), "Finder icon reset",
+          await ResetFinderIcon(path, identity), t("Finder icon reset"),
         )
         setSnapshot(outcome.workspace)
         setOperationError(outcome.warning ?? null, [outcome.path], {

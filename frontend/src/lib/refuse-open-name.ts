@@ -1,5 +1,6 @@
 import { shortenName } from "@/lib/display-name"
 import { formatAbsolutePath, isSameOrDescendant, parseAbsolutePath, pathName } from "@/lib/remap-path"
+import { t } from "@/lib/i18n"
 
 /** Refuses a name in a folder that a document open here already has. The disk
     refuses a name that is taken, but a document whose file another program
@@ -11,7 +12,7 @@ export function refuseOpenName(open: readonly { path: string }[], folder: string
   if (!parent) return
   const target = formatAbsolutePath(parent, [...parent.segments, name.trim()])
   const taken = open.find(({ path }) => isSameOrDescendant(path, target) && !(from && isSameOrDescendant(path, from)))
-  if (taken) throw new Error(`“${shortenName(pathName(taken.path))}” is open here. Close it first, or choose another name.`)
+  if (taken) throw new Error(t("“{name}” is open here. Close it first, or choose another name.", { name: shortenName(pathName(taken.path)) }))
 }
 
 /** A document's name as the backend makes it of what was typed. */

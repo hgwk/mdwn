@@ -20,12 +20,12 @@ func (a *App) TerminalPanes() []terminal.Pane {
 	return terminal.Find().List()
 }
 
-// SendReference types a reference on a pane's input line and does not press
-// Enter. It takes what to refer to rather than text, so nothing else can be sent.
-func (a *App) SendReference(program, pane, path string, first, last int) error {
+// SendReference types a reference on a pane's input line, with what the reader
+// wrote to go with it, and does not press Enter.
+func (a *App) SendReference(program, pane, path string, first, last int, note string) error {
 	reference, err := a.AgentReference(path, first, last)
 	if err != nil {
 		return err
 	}
-	return terminal.Find().Type(program, pane, reference)
+	return terminal.Find().Type(program, pane, terminal.WithNote(reference, note))
 }

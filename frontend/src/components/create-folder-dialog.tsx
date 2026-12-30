@@ -5,6 +5,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input"
 import { displayErrorMessage } from "@/lib/go-error-message"
 import { refusedField, useFocusAfterRefusal } from "@/lib/field-refusal"
+import { t } from "@/lib/i18n"
 
 interface CreateFolderDialogProps {
   open: boolean
@@ -66,17 +67,17 @@ export function CreateFolderDialog({ open, parent, onOpenChange, onCreate }: Cre
       <DialogContent showCloseButton={!submitting}>
         <form onSubmit={submit}>
           <DialogHeader>
-            <DialogTitle>New folder</DialogTitle>
+            <DialogTitle>{t("New folder")}</DialogTitle>
             <DialogDescription>
               {refusal
                 ? <span id={refusalId} role="alert" className="block min-w-0 break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>
-                : "Create an ordinary folder in this workspace."}
+                : t("Create an ordinary folder in this workspace.")}
             </DialogDescription>
           </DialogHeader>
-          <Input ref={field} {...refusedField(refusal, refusalId)} className="my-5 min-w-0" name="folder-name" aria-label="Folder name" autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder="Folder name" />
+          <Input ref={field} {...refusedField(refusal, refusalId)} className="my-5 min-w-0" name="folder-name" aria-label={t("Folder name")} autoComplete="off" autoFocus disabled={submitting} value={name} onChange={(event) => { setName(event.target.value); setRefusal(null) }} placeholder={t("Folder name")} />
           <DialogFooter>
-            <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
-            <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? "Creating…" : "Create"}</Button>
+            <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>{t("Cancel")}</DialogClose>
+            <Button type="submit" disabled={!name.trim() || submitting}>{submitting ? t("Creating…") : t("Create")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

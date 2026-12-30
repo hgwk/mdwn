@@ -1,4 +1,5 @@
 import { EditorState, type Extension } from "@codemirror/state"
+import { t } from "@/lib/i18n"
 
 /**
  * What CodeMirror says aloud as matches are gone to and replaced, in the words
@@ -10,9 +11,9 @@ import { EditorState, type Extension } from "@codemirror/state"
  */
 export function searchPhrases(): Extension {
   return EditorState.phrases.of({
-    "current match": "Current match",
-    "replaced $ matches": "Replaced $ matches",
-    "replaced match on line $": "Replaced the match on line $",
-    "on line": "on line",
+    "current match": t("Current match"),
+    "replaced $ matches": t("Replaced $ matches"),
+    "replaced match on line $": t("Replaced the match on line $"),
+    "on line": t("on line"),
   })
 }

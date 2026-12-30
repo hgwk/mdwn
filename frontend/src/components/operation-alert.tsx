@@ -2,6 +2,7 @@ import { X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { useFocusWhileWorking } from "@/lib/field-refusal"
+import { t } from "@/lib/i18n"
 
 interface OperationAlertProps {
   message: string | null
@@ -31,14 +32,14 @@ export function OperationAlert({
         </span>
         {retryable && (
           <Button ref={retryList} size="xs" variant="outline" disabled={busy} onClick={onRetry}>
-            {busy ? "Refreshing…" : "Retry folder list"}
+            {busy ? t("Refreshing…") : t("Retry folder list")}
           </Button>
         )}
-        <Button size="icon-xs" variant="ghost" aria-label="Dismiss action error" disabled={busy} onClick={onDismiss}>
+        <Button size="icon-xs" variant="ghost" aria-label={t("Dismiss action error")} disabled={busy} onClick={onDismiss}>
           <X />
         </Button>
       </div>
-      {busy && <span role="status" aria-live="polite" className="sr-only">Refreshing the folder list.</span>}
+      {busy && <span role="status" aria-live="polite" className="sr-only">{t("Refreshing the folder list.")}</span>}
     </>
   )
 }

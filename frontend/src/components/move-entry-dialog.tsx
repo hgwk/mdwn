@@ -7,6 +7,7 @@ import { moveEntryTargets } from "@/lib/move-entry-targets"
 import type { WorkspaceEntry, WorkspaceSnapshot } from "@/types"
 import { displayErrorMessage } from "@/lib/go-error-message"
 import { useLastShown } from "@/lib/last-shown"
+import { t } from "@/lib/i18n"
 
 interface MoveEntryDialogProps {
   entry: WorkspaceEntry | null
@@ -83,15 +84,15 @@ export function MoveEntryDialog({ entry, snapshot, onOpenChange, onMove }: MoveE
       <DialogContent showCloseButton={!submitting}>
         <form onSubmit={submit}>
           <DialogHeader>
-            <DialogTitle>Move {shown?.isDir ? "Folder" : "Document"}</DialogTitle>
+            <DialogTitle>{t(shown?.isDir ? "Move Folder" : "Move Document")}</DialogTitle>
             <DialogDescription>
               {refusal
                 ? <span role="alert" className="break-words text-destructive [overflow-wrap:anywhere]">{refusal}</span>
-                : targets.length ? "Choose a destination folder." : "No other destination folder is available."}
+                : targets.length ? t("Choose a destination folder.") : t("No other destination folder is available.")}
             </DialogDescription>
           </DialogHeader>
           <label className="my-5 grid gap-2 text-xs font-medium" htmlFor="move-entry-target">
-            Destination Folder
+            {t("Destination Folder")}
             <select
               ref={destination}
               id="move-entry-target"
@@ -108,9 +109,9 @@ export function MoveEntryDialog({ entry, snapshot, onOpenChange, onMove }: MoveE
             </select>
           </label>
           <DialogFooter>
-            <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>Cancel</DialogClose>
+            <DialogClose disabled={submitting} render={<Button type="button" variant="outline" disabled={submitting} />}>{t("Cancel")}</DialogClose>
             <Button type="submit" disabled={!targetPath || submitting}>
-              {submitting ? "Moving…" : "Move"}
+              {submitting ? t("Moving…") : t("Move")}
             </Button>
           </DialogFooter>
         </form>

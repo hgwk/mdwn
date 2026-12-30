@@ -43,7 +43,7 @@ export function outsideChanges(state: EditorState): readonly OutsideChange[] {
 }
 
 /** What is left of a mark after the reader's own edit, where it now is. */
-function afterEdit(mark: OutsideChange, changes: ChangeSet, before: Text): OutsideChange[] {
+export function afterEdit(mark: OutsideChange, changes: ChangeSet, before: Text): OutsideChange[] {
   if (mark.kind === "deleted") {
     if (mark.above) return [mark]
     const at = changes.mapPos(mark.from, 1)

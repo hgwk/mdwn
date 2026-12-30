@@ -4,11 +4,12 @@ import { Toggle } from "@/components/ui/toggle"
 import type { MatchOptions } from "@/lib/marked-text"
 import { isMac } from "@/lib/platform"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 /** The keys are VS Code's and Zed's. */
 const choices = [
-  { option: "matchCase", label: "Match Case", mark: "Aa", code: "KeyC", key: "C" },
-  { option: "wholeWord", label: "Match Whole Word", mark: "ab", code: "KeyW", key: "W" },
+  { option: "matchCase", label: t("Match Case"), mark: "Aa", code: "KeyC", key: "C" },
+  { option: "wholeWord", label: t("Match Whole Word"), mark: "ab", code: "KeyW", key: "W" },
 ] as const
 
 const toggled = (options: MatchOptions, option: keyof MatchOptions) => ({ ...options, [option]: !options[option] })

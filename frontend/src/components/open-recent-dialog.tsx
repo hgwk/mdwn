@@ -4,6 +4,7 @@ import { PickerDialog, type PickerItem } from "@/components/picker-dialog"
 import { shortenName, shortenPath } from "@/lib/display-name"
 import { rankDocuments } from "@/lib/quick-open"
 import { pathName } from "@/lib/remap-path"
+import { t } from "@/lib/i18n"
 
 interface OpenRecentDialogProps {
   open: boolean
@@ -16,8 +17,8 @@ interface OpenRecentDialogProps {
 
 type Item = PickerItem & { name: string; relative: string }
 
-const other: Item = { id: "other", label: "Open another folder…", name: "", relative: "" }
-const clearing: Item = { id: "clear", label: "Clear recent folders", name: "", relative: "" }
+const other: Item = { id: "other", label: t("Open another folder…"), name: "", relative: "" }
+const clearing: Item = { id: "clear", label: t("Clear recent folders"), name: "", relative: "" }
 
 /** The folders opened before, by typing part of a name or its path. */
 export function OpenRecentDialog({ open, folders, onOpenChange, onOpen, onOpenOther, onClear }: OpenRecentDialogProps) {
@@ -29,12 +30,12 @@ export function OpenRecentDialog({ open, folders, onOpenChange, onOpen, onOpenOt
   return (
     <PickerDialog
       open={open}
-      title="Open Recent"
-      description="Type part of a folder's name, then press Enter to open it."
-      fieldLabel="Folder name"
-      placeholder="Open a recent folder…"
-      listLabel="Recent folders"
-      emptyText={folders.length ? "No folder matches." : "No recent folders."}
+      title={t("Open Recent")}
+      description={t("Type part of a folder's name, then press Enter to open it.")}
+      fieldLabel={t("Folder name")}
+      placeholder={t("Open a recent folder…")}
+      listLabel={t("Recent folders")}
+      emptyText={folders.length ? t("No folder matches.") : t("No recent folders.")}
       items={items}
       rank={rankFolders}
       onOpenChange={onOpenChange}

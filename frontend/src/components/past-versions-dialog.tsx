@@ -3,6 +3,7 @@ import { useMemo } from "react"
 import type { versions } from "../../wailsjs/go/models"
 import { PickerDialog, type PickerItem } from "@/components/picker-dialog"
 import { versionTime } from "@/lib/version-time"
+import { t } from "@/lib/i18n"
 
 interface PastVersionsDialogProps {
   open: boolean
@@ -17,12 +18,12 @@ export function PastVersionsDialog({ open, versions, onOpenChange, onChoose }: P
   return (
     <PickerDialog
       open={open}
-      title="Past Versions"
-      description="Choose a version to see it beside the text of now."
-      fieldLabel="Date or time"
-      placeholder="Compare with a past version…"
-      listLabel="Past versions"
-      emptyText={versions.length ? "No version matches." : "No past versions yet. MDWN keeps one as you edit."}
+      title={t("Past Versions")}
+      description={t("Choose a version to see it beside the text of now.")}
+      fieldLabel={t("Date or time")}
+      placeholder={t("Compare with a past version…")}
+      listLabel={t("Past versions")}
+      emptyText={versions.length ? t("No version matches.") : t("No past versions yet. MDWN keeps one as you edit.")}
       items={items}
       rank={matching}
       onOpenChange={onOpenChange}

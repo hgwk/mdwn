@@ -10,6 +10,7 @@ import { insideTable, tableCommands } from "@/editor/table-edit"
 import { isMac } from "@/lib/platform"
 import { rankDocuments } from "@/lib/quick-open"
 import { shortcutKeys, shortcuts } from "@/lib/shortcuts"
+import { t } from "@/lib/i18n"
 
 interface CommandPaletteProps {
   open: boolean
@@ -45,8 +46,11 @@ const inEditor = (run: (view: EditorView) => boolean) => () => {
  */
 export function CommandPaletteDialog({ open, onOpenChange, onRunCommand, listed }: CommandPaletteProps) {
   const items = useMemo<Item[]>(() => {
-    const item = (id: string, label: string, run: () => void, keys?: string): Item =>
-      ({ id, label, detail: keys, name: label, relative: label, run })
+    const item = (id: string, label: string, run: () => void, keys?: string): Item => {
+      // By its English name as well, which is the one in every guide.
+      const said = t(label)
+      return { id, label: said, detail: keys, name: said, relative: said === label ? label : `${said} ${label}`, run }
+    }
     // Asked again as the palette opens and closes, which is what open is here for.
     const editor = frontEditor()
     const inText = editor ? [
@@ -71,12 +75,12 @@ export function CommandPaletteDialog({ open, onOpenChange, onRunCommand, listed 
   return (
     <PickerDialog
       open={open}
-      title="Command Palette"
-      description="Type part of a command's name, then press Enter to run it."
-      fieldLabel="Command"
-      placeholder="Run a command…"
-      listLabel="Commands"
-      emptyText="No command matches."
+      title={t("Command Palette")}
+      description={t("Type part of a command's name, then press Enter to run it.")}
+      fieldLabel={t("Command")}
+      placeholder={t("Run a command…")}
+      listLabel={t("Commands")}
+      emptyText={t("No command matches.")}
       items={items}
       // All of them: the list is short, and a command cut from it is not found.
       rank={(list, query) => rankDocuments(list, query, list.length)}

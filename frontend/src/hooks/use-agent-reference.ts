@@ -9,6 +9,7 @@ import { shortenName } from "@/lib/display-name"
 import { selectedLines } from "@/lib/front-editor"
 import { displayErrorMessage } from "@/lib/go-error-message"
 import { pathName } from "@/lib/remap-path"
+import { t } from "@/lib/i18n"
 
 type Workspace = Pick<ReturnType<typeof useWorkspace>, "activePath" | "saveDocument" | "reportActionError">
 
@@ -56,12 +57,12 @@ export function useAgentReference(workspace: Workspace, showPanes: () => void) {
 
   const onDisk = useCallback(async (path: string) => {
     if (await latest.current.workspace.saveDocument(path)) return
-    throw new Error(`“${shortenName(pathName(path))}” has changes that are not on disk, so a reference would lead to other text. Save it first.`)
+    throw new Error(t("“{name}” has changes that are not on disk, so a reference would lead to other text. Save it first.", { name: shortenName(pathName(path)) }))
   }, [])
 
   const put = useCallback(async (path: string, { first, last } = whole) => {
     const reference = await AgentReference(path, first, last)
-    if (!await ClipboardSetText(reference)) throw new Error("The reference could not be copied.")
+    if (!await ClipboardSetText(reference)) throw new Error(t("The reference could not be copied."))
     return reference
   }, [])
 
@@ -81,7 +82,7 @@ export function useAgentReference(workspace: Workspace, showPanes: () => void) {
   const choosePane = useCallback(async (chosen: { path: string; first: number; last: number }) => {
     const open = await TerminalPanes()
     if (!open.length) {
-      setNotice(`No open rex or tmux pane was found, so the reference was copied instead: ${await put(chosen.path, chosen)}`)
+      setNotice(t("No open rex or tmux pane was found, so the reference was copied instead: {reference}", { reference: await put(chosen.path, chosen) }))
       return
     }
     // The one sent to before is most likely the one meant again.
@@ -108,12 +109,15 @@ export function useAgentReference(workspace: Workspace, showPanes: () => void) {
     }),
   }), [attempt, choosePane, onDisk, put])
 
-  const sendTo = useCallback((pane: terminal.Pane) => void attempt(async () => {
+  const sendTo = useCallback((pane: terminal.Pane, note = "") => void attempt(async () => {
     const chosen = waiting.current
     if (!chosen) return
-    await SendReference(pane.program, pane.id, chosen.path, chosen.first, chosen.last)
+    await SendReference(pane.program, pane.id, chosen.path, chosen.first, chosen.last, note)
     lastPane.current = pane.id
-    setNotice(`The reference is on the input line of “${shortenName(pane.title)}” (${pane.program} · ${pane.place}). Press Return there to send it.`)
+    setNotice(t(note.trim()
+      ? "The reference and your note are on the input line of “{pane}” ({place}). Press Return there to send it."
+      : "The reference is on the input line of “{pane}” ({place}). Press Return there to send it.",
+    { pane: shortenName(pane.title), place: `${pane.program} · ${pane.place}` }))
   }), [attempt])
 
   return { panes, notice, dismissNotice: () => setNotice(null), copySelection, send, sendTo }

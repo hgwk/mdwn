@@ -30,6 +30,7 @@ void mdwnFinishMenus(NSMenu *bar) {
         [app insertItem:[NSMenuItem separatorItem] atIndex:1];
         [app insertItem:[NSMenuItem separatorItem] atIndex:2];
         moveItem(@"Settings…", menuTitled(bar, @"File"), app, 2);
+        moveItem(@"Look for a New Version…", menuTitled(bar, @"File"), app, 1);
     }
 
     NSInteger selectAll = [edit indexOfItemWithTitle:@"Select All"];
@@ -53,7 +54,7 @@ void mdwnFinishMenus(NSMenu *bar) {
 
 static NSMenuItem *findItem(NSMenu *menu, NSString *title) {
     for (NSMenuItem *item in [menu itemArray]) {
-        if ([[item title] isEqualToString:title] && ![item hasSubmenu]) return item;
+        if ([([item identifier] ?: [item title]) isEqualToString:title] && ![item hasSubmenu]) return item;
         NSMenuItem *inside = findItem([item submenu], title);
         if (inside != nil) return inside;
     }

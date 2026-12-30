@@ -10,6 +10,7 @@ import type { ReportOperationFailure } from "@/lib/operation-failure"
 import { goneFolderMessage, isUnavailableWorkspaceError, mayComeBack, recentFailureMessage } from "@/lib/recent-workspace-message"
 import { pathName } from "@/lib/remap-path"
 import type { WorkspaceSnapshot } from "@/types"
+import { t } from "@/lib/i18n"
 
 const recentWorkspaceKey = "mdwn.recent-workspace"
 // Written while the remembered folder is being reopened and removed when that
@@ -70,7 +71,7 @@ export function useRecentWorkspace({
     setBusyCount((current) => current + 1)
     try {
       await runWorkspaceOperation(() => runGuarded(
-        { title: "Save changes before switching folders?", description: "Unsaved changes will otherwise be discarded." },
+        { title: t("Save changes before switching folders?"), description: t("Unsaved changes will otherwise be discarded.") },
         () => true,
         async (begin) => { begin(); applySnapshot(await ReopenWorkspace(path)) },
       ))
@@ -119,8 +120,7 @@ export function useRecentWorkspace({
       localStorage.removeItem(reopeningKey)
       setRecentRetryReady(true)
       setOperationError(
-        `\u201C${shortenName(pathName(recentWorkspace))}\u201D did not finish opening last time, `
-        + "so MDWN has not opened it again. Choose it to try once more, or open a different folder.",
+        t("“{name}” did not finish opening last time, so MDWN has not opened it again. Choose it to try once more, or open a different folder.", { name: shortenName(pathName(recentWorkspace)) }),
       )
       return
     }

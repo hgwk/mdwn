@@ -2,6 +2,7 @@ import { KeepRecoveryCopy, RemoveRecoveryCopy } from "../../wailsjs/go/main/App"
 import { expectTyping, putBackTyping, takeAllTyping, takeTyping, typedOnTheWay, typedSoFar } from "@/lib/held-typing"
 import { folderOfPath } from "@/lib/refuse-open-name"
 import { pathName } from "@/lib/remap-path"
+import { t } from "@/lib/i18n"
 
 /** The file something was typed for, as the folder's list had it when it was
     chosen: another one can be given the name before the reader is back at it. */
@@ -30,7 +31,7 @@ const LONGEST_MS = 5000
 
 const characters = (text: string) => {
   const count = [...text].length
-  return count === 1 ? "The character" : `The ${count} characters`
+  return t(count === 1 ? "The character" : "The {count} characters", { count })
 }
 
 /** A copy is put back as a document of its own. Under the name of the one it was
@@ -38,7 +39,7 @@ const characters = (text: string) => {
 const nameForCopy = (path: string) => path.replace(/(\.[^./]*)?$/, " (typed while opening)$1")
 
 /** A message of the backend's, which ends without a full stop, and more after it. */
-export const withSentence = (message: string, sentence: string) => sentence ? `${message.replace(/\.$/, "")}.${sentence}` : message
+export const withSentence = (message: string, sentence: string) => sentence ? `${message}${/[.。]$/.test(message) ? "" : "."}${sentence}` : message
 
 function entryFor(path: string, file: TypedFor) {
   const before = unopened.get(path)
@@ -132,9 +133,9 @@ export async function keepUnopened(path: string, file: TypedFor): Promise<string
   write(path, entry, entry.text + text)
   await entry.queue
   entry.text += takeTyping(path) ?? ""
-  return ` ${characters(entry.text)} you typed for it will go into it when it opens, and ${entry.kept === entry.text
-    ? "a recovery copy is offered when MDWN next starts."
-    : "until then are only in this window."}`
+  return ` ${t(entry.kept === entry.text
+    ? "{characters} you typed for it will go into it when it opens, and a recovery copy is offered when MDWN next starts."
+    : "{characters} you typed for it will go into it when it opens, and until then are only in this window.", { characters: characters(entry.text) })}`
 }
 
 /** Called with a document that is open. Has what was typed for it earlier go in,
@@ -146,8 +147,8 @@ export function reclaimTyping(path: string, identity: string | undefined): strin
   if (entry.text && (!entry.identity || entry.identity !== identity)) {
     // Without what was typed since, which has gone into this one.
     write(path, entry, entry.text)
-    return `“${pathName(path)}” is not the file it was. ${characters(entry.text)} you typed for the earlier one were not put into it; `
-      + "a recovery copy is offered when MDWN next starts."
+    return t("“{name}” is not the file it was. {characters} you typed for the earlier one were not put into it; a recovery copy is offered when MDWN next starts.",
+      { name: pathName(path), characters: characters(entry.text) })
   }
   if (entry.text) putBackTyping(path, entry.text)
   removeCopy(entry)

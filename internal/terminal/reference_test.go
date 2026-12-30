@@ -71,3 +71,19 @@ func TestOnlyAnAbsolutePathAndRealLinesHaveAReference(t *testing.T) {
 		}
 	}
 }
+
+func TestANoteGoesAfterTheReferenceOnOneLine(t *testing.T) {
+	for note, want := range map[string]string{
+		"":                         "@/w/a.md#L2",
+		"  \n ":                    "@/w/a.md#L2",
+		"shorten this":             "@/w/a.md#L2 shorten this",
+		"first\r\nsecond\u2028\tx": "@/w/a.md#L2 first second x",
+	} {
+		if got := WithNote("@/w/a.md#L2", note); got != want {
+			t.Errorf("WithNote(%q) = %q, want %q", note, got, want)
+		}
+	}
+	if typeable(WithNote("@/w/a.md", "a\x1b[2Jb")) == nil {
+		t.Error("an escape character in a note was taken")
+	}
+}

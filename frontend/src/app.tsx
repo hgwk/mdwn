@@ -48,6 +48,7 @@ import { awaitedTyping } from "@/lib/unopened-typing"
 import { usePastVersions } from "@/hooks/use-past-versions"
 import { usePickers } from "@/hooks/use-pickers"
 import { useWindowEvents } from "@/hooks/use-window-events"
+import { t } from "@/lib/i18n"
 
 // Not needed until it is opened.
 const SettingsPanel = lazy(async () => ({ default: (await import("@/components/settings-panel")).SettingsPanel }))
@@ -68,7 +69,7 @@ export function App() {
   const comparison = useDocumentComparison(workspace.documents, workspace.activePath, workspace.sessionIdForPath, workspace.snapshot?.path, tabsReturning)
   const commandGuideVisible = useCommandGuide()
   const pickers = usePickers()
-  const { sidebar, sidebarOpen, toggleSidebar, settingsPane, settingsOpen, settingsFocusNonce, openSettings, closeSettings, drawn, reach, outline } = usePanes(() => workspace.reportActionError("There is no room for the outline beside the text. Widen the window, or hide the sidebar or the settings."))
+  const { sidebar, sidebarOpen, toggleSidebar, settingsPane, settingsOpen, settingsFocusNonce, openSettings, closeSettings, drawn, reach, outline } = usePanes(() => workspace.reportActionError(t("There is no room for the outline beside the text. Widen the window, or hide the sidebar or the settings.")))
   const versions = usePastVersions(workspace, () => pickers.show("pastVersions"))
   const { outsideChangeCount, ...outsideChanges } = useOutsideChanges((content) => { versions.cancel(); comparison.compareWithBefore(content) })
   const {
@@ -217,6 +218,7 @@ export function App() {
             trashDisplayName={trashSupport.displayName}
             onResizeStart={sidebar.beginResize}
             onResizeBy={sidebar.adjust}
+            onResizeReset={sidebar.reset}
           />
         )}
 

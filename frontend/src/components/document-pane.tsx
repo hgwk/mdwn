@@ -18,6 +18,7 @@ import type { usePastVersions } from "@/hooks/use-past-versions"
 import type { useRecoveredEdits } from "@/hooks/use-recovered-edits"
 import type { useWorkspace } from "@/hooks/use-workspace"
 import type { DocumentSession, WorkspaceSnapshot } from "@/types"
+import { t } from "@/lib/i18n"
 
 interface DocumentPaneProps {
   region: Ref<HTMLElement>
@@ -65,7 +66,7 @@ export function DocumentPane({
       className="relative flex min-w-0 flex-1 flex-col"
     >
       <OpeningNotice path={workspace.openingPath} />
-      <OpeningNotice path={workspace.openingPath ? null : preparingToPrint} doing="Preparing to print" after={0} />
+      <OpeningNotice path={workspace.openingPath ? null : preparingToPrint} doing={t("Preparing to print")} after={0} />
       {workspace.openingPath && workspace.typingWaits && (
         <HeldTyping
           key={workspace.openingPath}
@@ -83,13 +84,13 @@ export function DocumentPane({
       {both.comparison ? (
         <ComparisonPane
           {...both.comparison}
-          choice={{ label: "Keep both", busy: both.busy, onChoose: () => void both.keep() }}
+          choice={{ label: t("Keep both"), busy: both.busy, onChoose: () => void both.keep() }}
           onClose={both.cancel}
         />
       ) : versions.comparison ? (
         <ComparisonPane
           {...versions.comparison}
-          choice={activeDocument?.readOnly ? undefined : { label: "Restore this version", busy: versions.busy, onChoose: () => void versions.restore() }}
+          choice={activeDocument?.readOnly ? undefined : { label: t("Restore this version"), busy: versions.busy, onChoose: () => void versions.restore() }}
           onClose={versions.cancel}
         />
       ) : compared ? (

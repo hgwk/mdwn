@@ -94,6 +94,37 @@ describe("keeping the screen in step with the disk", () => {
     },
   )
 
+  /** The watch tells a change once, and it can come before the save that preceded it has answered. */
+  it("shows a change told while a save was on its way once that is done", async () => {
+    bindings.DiskWatchActive.mockResolvedValue(true)
+    bindings.ReadDocument.mockResolvedValue({ ...note, content: "new\nend\n", version: "v2" })
+    const options = { saving: true }
+    const { documentsRef } = mount([note], options)
+
+    await diskChanged()
+    await wait(1000)
+    expect(bindings.ReadDocument).not.toHaveBeenCalled()
+    options.saving = false
+    await wait(300)
+
+    expect(documentsRef.current[0].content).toBe("new\nend\n")
+  })
+
+  it("reads again when a save ended while the file was being read", async () => {
+    bindings.DiskWatchActive.mockResolvedValue(true)
+    let finish!: (value: unknown) => void
+    bindings.ReadDocument.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+      .mockResolvedValue({ ...note, content: "new\nend\n", version: "v3" })
+    const { documentsRef } = mount([note])
+    await diskChanged()
+
+    documentsRef.current = [{ ...note, version: "v2" }]
+    await act(async () => { finish({ ...note, content: "new\nend\n", version: "v3" }) })
+    await wait(300)
+
+    expect(documentsRef.current[0]).toMatchObject({ content: "new\nend\n", version: "v3" })
+  })
+
   /** Typed into while its file was being read: the reader's text wins. */
   it("keeps what was typed while the file was being read", async () => {
     let finish!: (value: unknown) => void

@@ -6,6 +6,7 @@ import { Wordmark } from "@/components/wordmark"
 import { shortenPath } from "@/lib/display-name"
 import { isMac } from "@/lib/platform"
 import { pathName } from "@/lib/remap-path"
+import { t } from "@/lib/i18n"
 
 interface EmptyWorkspaceProps {
   busy: boolean
@@ -55,7 +56,7 @@ export function EmptyWorkspace({ busy, error, recentName, recentFolders = [], on
             <span className="sr-only">MDWN</span>
           </h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            Open a folder to edit the Markdown documents inside it. They stay plain files on disk, where other apps can open them too.
+            {t("Open a folder to edit the Markdown documents inside it. They stay plain files on disk, where other apps can open them too.")}
           </p>
         </div>
       {/* Words, not a block. A filled button with an icon was the loudest thing
@@ -65,7 +66,7 @@ export function EmptyWorkspace({ busy, error, recentName, recentFolders = [], on
           so the whole screen is one column of text. */}
         <div className="mt-7 flex flex-wrap items-baseline gap-4">
           <Button variant="link" size="sm" className="h-auto px-0 font-medium" ref={openFolder} onClick={() => void onOpen()} disabled={busy} aria-describedby={openShortcutId}>
-            {busy ? "Opening…" : "Open folder"}
+            {busy ? t("Opening…") : t("Open folder")}
           </Button>
           {/* Beside the control it belongs to, and named by it rather than only
               placed next to it. The hint used to be this row's last child, so
@@ -77,14 +78,14 @@ export function EmptyWorkspace({ busy, error, recentName, recentFolders = [], on
           </span>
           {recentName && onRetryRecent && (
             <Button variant="link" size="sm" className="h-auto min-w-0 max-w-full px-0 text-muted-foreground" ref={retryRecent} onClick={() => void onRetryRecent()} disabled={busy}>
-              <span className="truncate">Retry {recentName}</span>
+              <span className="truncate">{t("Retry {name}", { name: recentName })}</span>
             </Button>
           )}
         </div>
         {recentFolders.length > 0 && onOpenRecent && (
           <section aria-labelledby={recentHeadingId} className="mt-9">
-            <h2 id={recentHeadingId} className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Recent</h2>
-            <ul aria-label="Recent folders" className="mt-2.5 flex flex-col gap-1.5">
+            <h2 id={recentHeadingId} className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">{t("Recent")}</h2>
+            <ul aria-label={t("Recent folders")} className="mt-2.5 flex flex-col gap-1.5">
               {recentFolders.slice(0, 5).map((path) => (
                 <li key={path} className="flex min-w-0 items-baseline gap-2">
                   <Button variant="link" size="sm" className="h-auto min-w-0 px-0" onClick={() => void onOpenRecent(path)} disabled={busy}>
@@ -101,7 +102,7 @@ export function EmptyWorkspace({ busy, error, recentName, recentFolders = [], on
             the save strip says its own, out of the way of the eye. */}
         {busy && (
           <span role="status" aria-live="polite" className="sr-only">
-            Opening the folder.
+            {t("Opening the folder.")}
           </span>
         )}
         {error && (

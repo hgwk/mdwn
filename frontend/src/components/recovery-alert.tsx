@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import type { useRecoveredEdits } from "@/hooks/use-recovered-edits"
 import { shortenName, shortenPath } from "@/lib/display-name"
+import { t } from "@/lib/i18n"
 
 interface RecoveryAlertProps {
   recovered: Pick<ReturnType<typeof useRecoveredEdits>,
@@ -28,22 +29,24 @@ export function RecoveryAlert({ recovered, failure, onDismissFailure, onDismisse
       {offer && (
         <Strip>
           <span className="min-w-0 flex-1 basis-72 [overflow-wrap:anywhere]">
-            The text of “{shortenPath(offer.label)}” in “{shortenName(offer.folder)}” from {when(offer.savedAt)} was
-            not on disk when MDWN closed.{offer.total > 1 && ` ${offer.total - 1} more after this one.`}
+            {t("The text of “{name}” in “{folder}” from {time} was not on disk when MDWN closed.", {
+              name: shortenPath(offer.label), folder: shortenName(offer.folder), time: when(offer.savedAt),
+            })}
+            {offer.total > 1 && ` ${t("{count} more after this one.", { count: offer.total - 1 })}`}
             {offer.refusal && <span className="block text-muted-foreground">{offer.refusal}</span>}
           </span>
-          <Button size="xs" variant="outline" disabled={offer.busy} onClick={() => void recovered.compare()}>Compare</Button>
-          <Button size="xs" variant="outline" disabled={offer.busy} onClick={() => void recovered.restore().then(onDismissed)}>Restore</Button>
+          <Button size="xs" variant="outline" disabled={offer.busy} onClick={() => void recovered.compare()}>{t("Compare")}</Button>
+          <Button size="xs" variant="outline" disabled={offer.busy} onClick={() => void recovered.restore().then(onDismissed)}>{t("Restore")}</Button>
           {/* The next copy's button takes this one's place, so the second half
               of a double click would discard a text not yet seen. */}
           <Button size="xs" variant="outline" disabled={offer.busy} onClick={(event) => {
             if (event.detail < 2) void recovered.discard().then(onDismissed)
-          }}>Discard</Button>
-          <Button size="icon-xs" variant="ghost" aria-label="Ask again next time" title="Ask again next time" disabled={offer.busy} onClick={() => { onDismissed(); recovered.later() }}><X /></Button>
+          }}>{t("Discard")}</Button>
+          <Button size="icon-xs" variant="ghost" aria-label={t("Ask again next time")} title={t("Ask again next time")} disabled={offer.busy} onClick={() => { onDismissed(); recovered.later() }}><X /></Button>
         </Strip>
       )}
-      {notice && <Strip><Words>{notice}</Words>{dismiss("Dismiss recovery notice", recovered.dismissNotice)}</Strip>}
-      {failure && <Strip><Words>{failure}</Words>{dismiss("Dismiss recovery copy failure", onDismissFailure)}</Strip>}
+      {notice && <Strip><Words>{notice}</Words>{dismiss(t("Dismiss recovery notice"), recovered.dismissNotice)}</Strip>}
+      {failure && <Strip><Words>{failure}</Words>{dismiss(t("Dismiss recovery copy failure"), onDismissFailure)}</Strip>}
     </>
   )
 }

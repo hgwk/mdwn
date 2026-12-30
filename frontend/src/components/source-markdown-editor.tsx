@@ -19,6 +19,7 @@ import { keepDocumentState, showDocument, stateForDocument } from "@/editor/kept
 import { loadOutsideMarking, takeTextFromOutside } from "@/editor/outside-text"
 import { placeCaret } from "@/editor/placed-caret"
 import { readerEdits } from "@/editor/reader-edits"
+import { t } from "@/lib/i18n"
 
 interface SourceMarkdownEditorProps {
   /** Which open document this is. Undefined means nothing is remembered, which
@@ -95,7 +96,7 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
       // The name identifies the surface; the way out is a description, which
       // is announced after it - and announced on arrival, which is when a
       // reader needs to hear it.
-      EditorView.contentAttributes.of({ "aria-label": "Markdown source", "aria-describedby": hintId }),
+      EditorView.contentAttributes.of({ "aria-label": t("Markdown source"), "aria-describedby": hintId }),
       EditorView.updateListener.of((update) => {
         if (update.docChanged && !synchronizingExternalContent.current) {
           onChangeRef.current(documentText(update.state))
@@ -281,8 +282,8 @@ export function SourceMarkdownEditor({ documentSession, content, onChange, readO
           matters, because the next thing a reader does is type. It comes before
           the way out for the same reason. */}
       <span id={hintId} hidden>
-        {cannotSave ? "This document cannot be saved: it or its folder is read-only. " : ""}
-        Press Escape to leave the editor.
+        {cannotSave ? `${t("This document cannot be saved: it or its folder is read-only.")} ` : ""}
+        {t("Press Escape to leave the editor.")}
       </span>
       <div ref={host} className="min-h-0 flex-1 overflow-hidden" />
     </>

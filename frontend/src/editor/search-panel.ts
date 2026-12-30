@@ -3,6 +3,7 @@ import { EditorState, type Text } from "@codemirror/state"
 import { EditorView, runScopeHandlers, type Panel, type ViewUpdate } from "@codemirror/view"
 
 import { exactQuery, typedSearch } from "@/editor/search-query"
+import { t } from "@/lib/i18n"
 
 /**
  * The find panel: CodeMirror's fields and commands, with the number of matches
@@ -27,8 +28,8 @@ class SearchPanel implements Panel {
   private query: SearchQuery
   private matches: Matches | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
-  private readonly words = this.field("search", "Find")
-  private readonly replacement = this.field("replace", "Replace")
+  private readonly words = this.field("search", t("Find"))
+  private readonly replacement = this.field("replace", t("Replace"))
   private readonly matchCase = this.option("case")
   private readonly regexp = this.option("re")
   private readonly wholeWord = this.option("word")
@@ -40,19 +41,19 @@ class SearchPanel implements Panel {
     this.words.setAttribute("main-field", "true")
     const button = (name: string, label: string, run: (view: EditorView) => boolean) =>
       element("button", { className: "cm-button", name, type: "button", onclick: () => run(view) }, label)
-    const close = element("button", { name: "close", type: "button", ariaLabel: "Close find", onclick: () => closeSearchPanel(view) }, "×")
+    const close = element("button", { name: "close", type: "button", ariaLabel: t("Close find"), onclick: () => closeSearchPanel(view) }, "×")
     this.dom = element("div", { className: "cm-search", onkeydown: (event: KeyboardEvent) => this.keydown(event) },
       this.words, this.count,
-      button("next", "Next", findNext),
-      button("prev", "Previous", findPrevious),
-      button("select", "Select all matches", () => this.selectAll()),
-      element("label", {}, this.matchCase, "Match case"),
-      element("label", {}, this.regexp, "Regular expression"),
-      element("label", {}, this.wholeWord, "Whole words only"),
+      button("next", t("Next"), findNext),
+      button("prev", t("Previous"), findPrevious),
+      button("select", t("Select all matches"), () => this.selectAll()),
+      element("label", {}, this.matchCase, t("Match case")),
+      element("label", {}, this.regexp, t("Regular expression")),
+      element("label", {}, this.wholeWord, t("Whole words only")),
       ...(view.state.readOnly ? [] : [
         element("br", {}), this.replacement,
-        button("replace", "Replace", replaceNext),
-        button("replaceAll", "Replace all", replaceAll),
+        button("replace", t("Replace"), replaceNext),
+        button("replaceAll", t("Replace all"), replaceAll),
       ]),
       close,
     )
@@ -102,7 +103,7 @@ class SearchPanel implements Panel {
     if (selectMatches(this.view)) return true
     this.recount()
     const found = this.matches?.starts.length ?? 0
-    if (found) this.count.textContent = `${found} matches, too many to select (1000 at most)`
+    if (found) this.count.textContent = t("{count} matches, too many to select (1000 at most)", { count: found })
     return false
   }
 
@@ -159,12 +160,12 @@ class SearchPanel implements Panel {
 
 function said({ query, starts, ends }: Matches, state: EditorState): string {
   if (!query.search) return ""
-  if (!query.valid) return "Not a valid expression"
-  if (!starts.length) return "No matches"
+  if (!query.valid) return t("Not a valid expression")
+  if (!starts.length) return t("No matches")
   const { from, to } = state.selection.main
   const index = starts.indexOf(from)
-  if (index >= 0 && ends[index] === to) return `${index + 1} of ${starts.length}`
-  return starts.length === 1 ? "1 match" : `${starts.length} matches`
+  if (index >= 0 && ends[index] === to) return t("{index} of {count}", { index: index + 1, count: starts.length })
+  return t(starts.length === 1 ? "1 match" : "{count} matches", { count: starts.length })
 }
 
 export const searchPanel = [

@@ -11,6 +11,7 @@ import { mathDrawn } from "@/editor/math"
 import { drawDiagramsOnPaper, onPaper } from "@/editor/mermaid-blocks"
 import { fitTables, keepTogether } from "@/editor/print-pages"
 import { readZoom } from "@/lib/zoom"
+import { t } from "@/lib/i18n"
 
 /**
  * A document printed through the system's dialog, which also saves it as a PDF.
@@ -117,7 +118,7 @@ function drawAll(view: EditorView) {
     if (isWhole(view)) return
   }
   // Better said than printed with a part missing.
-  throw new Error("The document could not be drawn whole, so it was not printed.")
+  throw new Error(t("The document could not be drawn whole, so it was not printed."))
 }
 
 /** As long as pictures are waited for: one from the web may never come. */

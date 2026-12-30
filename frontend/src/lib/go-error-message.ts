@@ -1,6 +1,7 @@
 import { shortenName } from "@/lib/display-name"
 import { folderProblem } from "@/lib/folder-problem"
 import { readGoQuotedName } from "@/lib/go-quoted-name"
+import { backendMessage } from "@/lib/i18n"
 
 export { readGoQuotedName }
 
@@ -36,8 +37,10 @@ export function rawErrorMessage(cause: unknown): string {
  */
 export function displayErrorMessage(cause: unknown): string {
   const message = rawErrorMessage(cause)
-  const plain = folderProblem(message)
-  if (plain) return plain
+  return folderProblem(message) ?? backendMessage(withReadableNames(message))
+}
+
+function withReadableNames(message: string): string {
   let readable = ""
   let index = 0
   while (index < message.length) {

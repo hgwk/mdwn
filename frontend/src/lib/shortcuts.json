@@ -223,6 +223,24 @@
     "nativeMenuGroup": 5
   },
   {
+    "command": "put-back-change",
+    "label": "Put back text before change",
+    "key": "",
+    "shift": false,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Put Back Text Before Change",
+    "nativeMenuGroup": 5
+  },
+  {
+    "command": "keep-change",
+    "label": "Keep change",
+    "key": "",
+    "shift": false,
+    "nativeMenu": "View",
+    "nativeMenuLabel": "Keep Change",
+    "nativeMenuGroup": 5
+  },
+  {
     "command": "compare-changes",
     "label": "Compare with text before changes",
     "key": "",
@@ -296,6 +314,15 @@
     "nativeMenu": "File",
     "nativeMenuLabel": "Print…",
     "nativeMenuGroup": 4
+  },
+  {
+    "command": "new-version",
+    "label": "Look for a new version",
+    "key": "",
+    "shift": false,
+    "nativeMenu": "File",
+    "nativeMenuLabel": "Look for a New Version…",
+    "nativeMenuGroup": 5
   },
   {
     "command": "open-settings",

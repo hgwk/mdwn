@@ -10,6 +10,7 @@ import {
 } from "@/lib/document-save-issue"
 import { readGoQuotedName } from "@/lib/go-error-message"
 import { pathName } from "@/lib/remap-path"
+import { backendMessage, t, tn } from "@/lib/i18n"
 
 interface SaveAlertProps {
   issue: DocumentSaveIssue | null
@@ -44,32 +45,45 @@ const cleanError = (value: string) => value.replace(/^Error:\s*/, "").trim()
 function reasonOnly(message: string, path: string): string {
   const quoted = readGoQuotedName(message)
   if (!quoted || !sameDocumentName(path, quoted.name)) return message
-  const rest = message.slice(quoted.end).trim()
+  // The other languages set what is wrong after a colon.
+  const rest = message.slice(quoted.end).replace(/^[:：\s]+/, "").trim()
   if (!rest) return message
   return rest.charAt(0).toUpperCase() + rest.slice(1)
 }
 
 function IssueText({ issue, label }: { issue: DocumentSaveIssue; label: string }) {
-  const location = issue.locationName ? `“${issue.locationName}”` : null
+  const folder = issue.locationName ?? ""
+  const say = (text: string) => <>{t(text, { name: label, folder })}</>
   switch (issue.kind) {
     case "conflict":
-      return <>“{label}” changed on disk since you opened it. Saving now would overwrite the other change.</>
+      return say(t("“{name}” changed on disk since you opened it. Saving now would overwrite the other change."))
     case "missing":
-      return <>“{label}” is no longer on disk. The text here may be the only copy left.</>
+      return say(t("“{name}” is no longer on disk. The text here may be the only copy left."))
     case "workspace-unavailable":
-      return <>“{label}” cannot be saved because {location ? <>workspace folder {location}</> : "the workspace folder"} is unavailable. Its text is still held in MDWN. {issue.detail?.toLowerCase().includes("permission denied") ? "Restore access to the folder, then retry." : "Reconnect or put the folder back, then retry."}</>
+      return <>{say(folder
+        ? t("“{name}” cannot be saved because workspace folder “{folder}” is unavailable. Its text is still held in MDWN.")
+        : t("“{name}” cannot be saved because the workspace folder is unavailable. Its text is still held in MDWN."))} {t(issue.detail?.toLowerCase().includes("permission denied")
+        ? "Restore access to the folder, then retry." : "Reconnect or put the folder back, then retry.")}</>
     case "workspace-missing":
-      return <>“{label}” cannot be saved because {location ? <>workspace location {location}</> : "the workspace location"} is no longer a folder. Your edit is still held in MDWN. Restore the original workspace folder, then retry.</>
+      return say(folder
+        ? t("“{name}” cannot be saved because workspace location “{folder}” is no longer a folder. Your edit is still held in MDWN. Restore the original workspace folder, then retry.")
+        : t("“{name}” cannot be saved because the workspace location is no longer a folder. Your edit is still held in MDWN. Restore the original workspace folder, then retry."))
     case "parent-missing":
-      return <>“{label}” cannot be saved because {location ? <>its parent folder {location} is missing</> : "a parent folder is missing"}. Its text is still held in MDWN. Recreate the folder, then retry.</>
+      return say(folder
+        ? t("“{name}” cannot be saved because its parent folder “{folder}” is missing. Its text is still held in MDWN. Recreate the folder, then retry.")
+        : t("“{name}” cannot be saved because a parent folder is missing. Its text is still held in MDWN. Recreate the folder, then retry."))
     case "workspace-replaced":
-      return <>“{label}” cannot be saved because {location ? <>workspace folder {location}</> : "the workspace folder"} was replaced. Your edit is still held in MDWN. Put the original workspace folder back, then retry.</>
+      return say(folder
+        ? t("“{name}” cannot be saved because workspace folder “{folder}” was replaced. Your edit is still held in MDWN. Put the original workspace folder back, then retry.")
+        : t("“{name}” cannot be saved because the workspace folder was replaced. Your edit is still held in MDWN. Put the original workspace folder back, then retry."))
     case "read-only":
-      return <>“{label}” cannot be saved: the document or its folder is read-only. Your edit is still held in MDWN. Allow writing, then retry.</>
+      return say(t("“{name}” cannot be saved: the document or its folder is read-only. Your edit is still held in MDWN. Allow writing, then retry."))
     case "locked":
-      return <>“{label}” cannot be saved because it is open in another program{issue.program && <>, “<bdi>{issue.program}</bdi>”</>}. Your edit is still held in MDWN, and is saved once that program lets go of the file.</>
+      return issue.program
+        ? <>{tn("“{name}” cannot be saved because it is open in another program, “{program}”. Your edit is still held in MDWN, and is saved once that program lets go of the file.", { name: label, program: <bdi>{issue.program}</bdi> })}</>
+        : say(t("“{name}” cannot be saved because it is open in another program. Your edit is still held in MDWN, and is saved once that program lets go of the file."))
     default:
-      return <>“{label}” could not be saved.</>
+      return say(t("“{name}” could not be saved."))
   }
 }
 
@@ -90,7 +104,7 @@ export function SaveAlert({
       <div role="status" className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b bg-muted px-4 py-2 text-[11px] leading-5 text-muted-foreground">
         <span aria-hidden className="size-1.5 shrink-0 bg-muted-foreground" />
         <span className="min-w-0 flex-1 basis-72 [overflow-wrap:anywhere]">
-          “{shortenPath(readOnlyName ?? "")}” cannot be saved: the document or its folder is read-only.
+          {t("“{name}” cannot be saved: the document or its folder is read-only.", { name: shortenPath(readOnlyName ?? "") })}
         </span>
       </div>
     )
@@ -123,28 +137,28 @@ export function SaveAlert({
       <span aria-hidden className="size-1.5 shrink-0 bg-destructive" />
       <span className="min-w-0 flex-1 basis-72 [overflow-wrap:anywhere]" title={issue?.path}>
         {issue && label ? <IssueText issue={issue} label={label} /> : actionDetail}
-        {issue?.detail && <span className="block text-muted-foreground">{issue.detail}</span>}
-        {issue?.kind === "generic" && issue.message !== `“${label}” could not be saved.` && (
+        {issue?.detail && <span className="block text-muted-foreground">{backendMessage(issue.detail)}</span>}
+        {issue?.kind === "generic" && issue.message !== t("“{name}” could not be saved.", { name: label ?? "" }) && (
           <span className="block text-muted-foreground">{reasonOnly(issue.message, issue.path)}</span>
         )}
         {issue?.kind === "conflict" && both && both !== "ready" && (
-          <span className="block text-muted-foreground">Both changes touch line {both.overlapLine}, so only one version can be kept.</span>
+          <span className="block text-muted-foreground">{t("Both changes touch line {line}, so only one version can be kept.", { line: both.overlapLine })}</span>
         )}
         {issue?.kind === "conflict" && removes > 0 && (
-          <span className="block text-muted-foreground">Keeping yours removes {removes === 1 ? "1 line that is" : `${removes} lines that are`} only on disk.</span>
+          <span className="block text-muted-foreground">{t(removes === 1 ? "Keeping yours removes 1 line that is only on disk." : "Keeping yours removes {count} lines that are only on disk.", { count: removes })}</span>
         )}
         {showActionDetail && <span className="block text-muted-foreground">{actionDetail}</span>}
       </span>
       {issue?.kind === "missing" ? (
         <Button ref={restoreAgain} size="xs" variant="outline" disabled={busy} onClick={() => onRestore(issue.path)}>
-          {busy ? "Checking…" : "Save it again"}
+          {busy ? t("Checking…") : t("Save it again")}
         </Button>
       ) : issue && isRetryableDocumentSaveIssue(issue.kind) ? (
         <>
           <Button ref={retrySave} size="xs" variant="outline" disabled={busy} onClick={() => onRetry(issue.path)}>
-            {busy ? "Retrying…" : "Retry save"}
+            {busy ? t("Retrying…") : t("Retry save")}
           </Button>
-          <Button size="icon-xs" variant="ghost" aria-label="Dismiss save failure" disabled={busy} onClick={() => onDismiss(issue.path)}>
+          <Button size="icon-xs" variant="ghost" aria-label={t("Dismiss save failure")} disabled={busy} onClick={() => onDismiss(issue.path)}>
             <X />
           </Button>
         </>
@@ -152,25 +166,25 @@ export function SaveAlert({
         <span className="flex flex-wrap justify-end gap-x-3 gap-y-1">
           {both === "ready" && (
             <Button size="xs" variant="outline" disabled={busy} onClick={onPreviewBoth}>
-              Keep both…
+              {t("Keep both…")}
             </Button>
           )}
           <Button ref={keepMine} size="xs" variant="outline" disabled={busy} onClick={() => onResolve(issue.path, "keepMine")}>
-            Keep my version
+            {t("Keep my version")}
           </Button>
           <Button ref={useDisk} size="xs" variant="outline" disabled={busy} onClick={() => onResolve(issue.path, "useDisk")}>
-            Use the version on disk
+            {t("Use the version on disk")}
           </Button>
         </span>
       ) : issue?.kind === "conflict" ? (
-        <span role="status" className="shrink-0 text-muted-foreground">Checking the disk…</span>
+        <span role="status" className="shrink-0 text-muted-foreground">{t("Checking the disk…")}</span>
       ) : (
-        <Button size="icon-xs" variant="ghost" aria-label={issue ? "Dismiss save failure" : "Dismiss action error"} onClick={() => onDismiss(issue?.path ?? null)}>
+        <Button size="icon-xs" variant="ghost" aria-label={issue ? t("Dismiss save failure") : t("Dismiss action error")} onClick={() => onDismiss(issue?.path ?? null)}>
           <X />
         </Button>
       )}
       </div>
-      {issue && busy && <span role="status" aria-live="polite" className="sr-only">Working on {fullLabel}.</span>}
+      {issue && busy && <span role="status" aria-live="polite" className="sr-only">{t("Working on {name}.", { name: fullLabel ?? "" })}</span>}
     </>
   )
 }

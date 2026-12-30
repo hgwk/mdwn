@@ -7,6 +7,7 @@ import { frontEditor } from "@/lib/front-editor"
 import { requestRevealLine } from "@/lib/reveal-line"
 import { cn } from "@/lib/utils"
 import { readZoom } from "@/lib/zoom"
+import { t } from "@/lib/i18n"
 
 const ROW_PX = 24
 /** Rows drawn past each end of what is in view, for the next flick to land on. */
@@ -62,16 +63,16 @@ export function OutlinePane({ content }: { content: string }) {
   if (stop >= to) drawn.push(stop)
   return (
     <aside
-      aria-label="Outline"
+      aria-label={t("Outline")}
       style={{ width: outlineWidth }}
       className="mdwn-outline flex shrink-0 flex-col border-s bg-sidebar font-sans text-sidebar-foreground"
     >
-      <h2 className="border-b px-3 py-2 text-xs font-medium">Outline</h2>
-      {headings.length === 0 && <p className="px-3 py-3 text-[11px] leading-5 text-muted-foreground">This document has no headings.</p>}
+      <h2 className="border-b px-3 py-2 text-xs font-medium">{t("Outline")}</h2>
+      {headings.length === 0 && <p className="px-3 py-3 text-[11px] leading-5 text-muted-foreground">{t("This document has no headings.")}</p>}
       <div
         ref={tree}
         role="tree"
-        aria-label="Outline"
+        aria-label={t("Outline")}
         hidden={headings.length === 0}
         className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
         onScroll={(event) => setFirstInView(Math.floor(event.currentTarget.scrollTop / ROW_PX))}
@@ -101,7 +102,7 @@ export function OutlinePane({ content }: { content: string }) {
                   index === current && "bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_2px_0_0_var(--spine)]",
                 )}
               >
-                {text || "(empty heading)"}
+                {text || t("(empty heading)")}
               </div>
             )
           })}

@@ -6,6 +6,7 @@ import type { CurrentCheck, RecoveryOptions } from "@/hooks/use-document-recover
 import { noteLocalWrite } from "@/lib/document-discard-baseline"
 import { classifyDocumentSaveFailure, type DocumentSaveIssue } from "@/lib/document-save-issue"
 import type { MergedChanges } from "@/lib/merge-changes"
+import { t } from "@/lib/i18n"
 
 interface MergedSaveOptions extends RecoveryOptions {
   beginIssueAction: (path: string) => boolean
@@ -61,7 +62,7 @@ export function useMergedSave(options: MergedSaveOptions) {
           }
           await recordSaveFailure(path, cause, isCurrent)
           const next = issues.current.get(path)
-          if (next?.kind === "conflict") publishIssue({ ...next, detail: "The file changed again before both could be kept." })
+          if (next?.kind === "conflict") publishIssue({ ...next, detail: t("The file changed again before both could be kept.") })
           return false
         }
       })

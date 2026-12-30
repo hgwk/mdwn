@@ -41,6 +41,8 @@ export const LISTING_CHECK_MS = 4000
     still compared this often, for a change a watch can miss - a file changed
     by another computer on a network volume tells this one nothing. */
 export const WATCHED_CHECK_MS = 30_000
+/** How often a save is looked at to be done, for a change told during it. */
+const AFTER_SAVE_MS = 200
 /** How long the folder is left alone after a listing, unless the window comes
     back into focus. A listing holds the lock saves wait on, so the slower it is
     the smaller the share of the time it may take: a tenth of a second after one of 0.1 s, ten
@@ -99,6 +101,21 @@ export function useDiskChanges(sessions: DiskChangeSessions, workspace: DiskChan
       return watched
     }
 
+    /** Documents a comparison passed over because of a save of the app's own. A
+        change told meanwhile is told once: they are looked at when it is done. */
+    const passedOver = new Set<string>()
+    let afterSave: number | undefined
+    const lookAfterSave = (path: string, asked: boolean) => {
+      passedOver.add(path)
+      afterSave ??= window.setTimeout(() => {
+        afterSave = undefined
+        const paths = [...passedOver]
+        if (paths.every((each) => isSaving(latest.current.sessions, each))) return lookAfterSave(path, asked)
+        passedOver.clear()
+        void checkDocuments(asked)
+      }, AFTER_SAVE_MS)
+    }
+
     const checkDocuments = async (asked: boolean) => {
       if (document.visibilityState === "hidden") return
       if (checkingDocuments) {
@@ -112,6 +129,7 @@ export function useDiskChanges(sessions: DiskChangeSessions, workspace: DiskChan
         open.forgetSettled(open.documentsRef.current)
         for (const before of open.documentsRef.current) {
           if (stopped) return
+          if (isSaving(open, before.path)) lookAfterSave(before.path, asked)
           if (!holdsNothingOfTheReaders(open, before)) continue
           if (!asked && before.content.length > LARGE_DOCUMENT_CHARACTERS) continue
           let disk: Awaited<ReturnType<typeof ReadDocument>>
@@ -123,7 +141,11 @@ export function useDiskChanges(sessions: DiskChangeSessions, workspace: DiskChan
           }
           const now = open.documentsRef.current.find((item) => item.path === before.path)
           // Typed into, saved, or closed while the file was being read.
-          if (stopped || now !== before || !holdsNothingOfTheReaders(open, now)) continue
+          if (stopped) return
+          if (now !== before || !holdsNothingOfTheReaders(open, now)) {
+            if (now) lookAfterSave(now.path, asked)
+            continue
+          }
           // Taken when the syllable is done; see onComposed.
           const editor = frontEditor()
           if (editor && documentText(editor.state) === now.content && wouldBreakComposition(editor, disk.content)) continue
@@ -230,11 +252,14 @@ export function useDiskChanges(sessions: DiskChangeSessions, workspace: DiskChan
       window.clearInterval(documents)
       window.clearInterval(folder)
       window.clearTimeout(listingAfterRest)
+      window.clearTimeout(afterSave)
       window.removeEventListener("focus", onFocus)
       window.removeEventListener("compositionend", onComposed)
     }
   }, [])
 }
+
+const isSaving = (sessions: DiskChangeSessions, path: string) => sessions.saveStateForPath(path) === "Saving…"
 
 function holdsNothingOfTheReaders(sessions: DiskChangeSessions, document: DocumentSession): boolean {
   if (sessions.isGone(document.path)) return true

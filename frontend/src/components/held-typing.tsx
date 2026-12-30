@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from "react"
 import { readerIsAskingToBeInTheDocument } from "@/components/tree-row-focus"
 import { picturesIn } from "@/editor/paste-image"
 import { pathName } from "@/lib/remap-path"
+import { t } from "@/lib/i18n"
 
 interface HeldTypingProps {
   /** What is on its way: a path, or a name while there is no file. */
@@ -59,7 +60,7 @@ export function HeldTyping({ path, onTyped, onStay, onRefused }: HeldTypingProps
     <textarea
       ref={field}
       data-typed-for={path}
-      aria-label={`Text for ${pathName(path)}, which is still opening`}
+      aria-label={t("Text for {name}, which is still opening", { name: pathName(path) })}
       autoComplete="off"
       spellCheck={false}
       tabIndex={-1}
@@ -67,7 +68,7 @@ export function HeldTyping({ path, onTyped, onStay, onRefused }: HeldTypingProps
       // Only words can wait here. A picture is a file beside a document there is none of yet.
       onPaste={(event) => {
         if (picturesIn(event.clipboardData.files).length) {
-          onRefused?.(`The picture was not put into “${pathName(path)}”, which was still opening. Paste it again once it is open.`)
+          onRefused?.(t("The picture was not put into “{name}”, which was still opening. Paste it again once it is open.", { name: pathName(path) }))
         }
       }}
       onKeyDown={(event) => {

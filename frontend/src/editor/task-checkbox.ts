@@ -1,6 +1,7 @@
 import { type EditorState, type Range } from "@codemirror/state"
 import { Decoration, type EditorView, WidgetType } from "@codemirror/view"
 import type { SyntaxNodeRef } from "@lezer/common"
+import { t } from "@/lib/i18n"
 
 /**
  * A task's "[ ]" drawn as a checkbox that can be pressed, as Obsidian draws it.
@@ -26,7 +27,7 @@ class TaskCheckbox extends WidgetType {
     box.checked = this.checked
     box.tabIndex = -1
     box.className = "cm-md-task"
-    box.setAttribute("aria-label", this.checked ? "Done task" : "Open task")
+    box.setAttribute("aria-label", this.checked ? t("Done task") : t("Open task"))
     // On the press, not the click: the press would otherwise put the caret on
     // this line, which reveals its syntax and takes the box away under the
     // pointer before the click arrives.

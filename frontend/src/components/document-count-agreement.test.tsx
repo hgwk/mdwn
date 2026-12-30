@@ -50,7 +50,7 @@ describe("how many documents a folder holds", () => {
         onRenameTo={async () => {}} onTrash={() => {}} onMoveRequest={() => {}} onMove={async () => {}}
         onSetLabel={() => {}} onSetIcon={async () => {}} onResetIcon={() => {}} onNewDocument={() => {}}
         onNewFolder={() => {}} onOpenWorkspace={() => {}} trashSupported trashDisplayName="Trash"
-        onResizeStart={() => {}} onResizeBy={() => {}}
+        onResizeStart={() => {}} onResizeBy={() => {}} onResizeReset={() => {}}
       />,
     )
     const inTheFooter = spoken(sidebar.container.querySelector("footer")?.textContent ?? "")

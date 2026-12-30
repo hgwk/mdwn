@@ -18,6 +18,10 @@ export function AnswerCommand(arg1, arg2) {
   return window['go']['main']['App']['AnswerCommand'](arg1, arg2);
 }
 
+export function ChooseLanguage(arg1) {
+  return window['go']['main']['App']['ChooseLanguage'](arg1);
+}
+
 export function CommandDocumentClosed(arg1, arg2) {
   return window['go']['main']['App']['CommandDocumentClosed'](arg1, arg2);
 }
@@ -68,6 +72,14 @@ export function KeepRecoveryCopy(arg1, arg2) {
 
 export function KeepVersion(arg1) {
   return window['go']['main']['App']['KeepVersion'](arg1);
+}
+
+export function Language() {
+  return window['go']['main']['App']['Language']();
+}
+
+export function LanguageChoice() {
+  return window['go']['main']['App']['LanguageChoice']();
 }
 
 export function MoveEntry(arg1, arg2, arg3, arg4) {
@@ -166,8 +178,8 @@ export function SearchWorkspace(arg1, arg2) {
   return window['go']['main']['App']['SearchWorkspace'](arg1, arg2);
 }
 
-export function SendReference(arg1, arg2, arg3, arg4, arg5) {
-  return window['go']['main']['App']['SendReference'](arg1, arg2, arg3, arg4, arg5);
+export function SendReference(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['SendReference'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
 export function SetAvailableCommands(arg1) {

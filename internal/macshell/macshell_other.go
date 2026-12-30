@@ -4,7 +4,13 @@
 // Objective-C. Elsewhere there is nothing to finish.
 package macshell
 
-func Install() {}
+func Install(map[string]string) {}
+
+func Language() string { return "en" }
+
+func LanguageChoice() (language string, available bool) { return "", false }
+
+func ChooseLanguage(string) {}
 
 func EnableMenuItem(string, bool) {}
 

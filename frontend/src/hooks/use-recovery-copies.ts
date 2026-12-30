@@ -4,6 +4,7 @@ import { KeepRecoveryCopy, RemoveRecoveryCopy } from "../../wailsjs/go/main/App"
 import type { useWorkspace } from "@/hooks/use-workspace"
 import { shortenName } from "@/lib/display-name"
 import { displayErrorMessage } from "@/lib/go-error-message"
+import { t } from "@/lib/i18n"
 
 type Workspace = Pick<ReturnType<typeof useWorkspace>,
   "documents" | "documentsRef" | "saveIssues" | "hasSaveIssue" | "isHeldBack" | "isGone" | "editBase" | "sessionIdForPath" | "snapshotRef">
@@ -81,8 +82,8 @@ export function useRecoveryCopies(workspace: Workspace) {
       // tries again.
       if (entry.failed || held.current.get(session) !== entry) return
       entry.failed = true
-      setFailure(`MDWN could not keep a recovery copy of “${shortenName(name)}”: ${displayErrorMessage(cause)}. `
-        + "The edit is still held in this window; keep it open until the document is saved.")
+      setFailure(t("MDWN could not keep a recovery copy of “{name}”: {why}. The edit is still held in this window; keep it open until the document is saved.",
+        { name: shortenName(name), why: displayErrorMessage(cause) }))
     }
   }, [settleFailure])
 

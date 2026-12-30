@@ -9,6 +9,7 @@ import { shortenName } from "@/lib/display-name"
 import { editorPositionOf, rememberEditorPosition } from "@/lib/editor-position"
 import { displayErrorMessage } from "@/lib/go-error-message"
 import { pathName, relativePathSegments } from "@/lib/remap-path"
+import { t } from "@/lib/i18n"
 
 type Workspace = Pick<ReturnType<typeof useWorkspace>,
   "activePath" | "documentsRef" | "snapshotRef" | "isGone" | "removeDocuments" | "replaceDocuments" | "replaceText" | "updateDocument" | "rememberEditBase" | "sessionIdForPath"
@@ -49,14 +50,14 @@ export function useRecoveredEdits(workspace: Workspace, copies: Pick<ReturnType<
       const listing = await RecoveryCopies()
       const told: string[] = []
       if (listing.damaged) {
-        const several = listing.damaged > 1
-        told.push(`${several ? `${listing.damaged} recovery copies are` : "A recovery copy is"} damaged and cannot be restored. `
-          + `What is left of ${several ? "them" : "it"} is in ${listing.folder}.`)
+        told.push(t(listing.damaged > 1
+          ? "{count} recovery copies are damaged and cannot be restored. What is left of them is in {folder}."
+          : "A recovery copy is damaged and cannot be restored. What is left of it is in {folder}.", { count: listing.damaged, folder: listing.folder }))
       }
       if (listing.unreadable) {
-        const several = listing.unreadable > 1
-        told.push(`${several ? `${listing.unreadable} recovery copies` : "A recovery copy"} in ${listing.folder} could not be read. `
-          + `MDWN will try again the next time it opens.`)
+        told.push(t(listing.unreadable > 1
+          ? "{count} recovery copies in {folder} could not be read. MDWN will try again the next time it opens."
+          : "A recovery copy in {folder} could not be read. MDWN will try again the next time it opens.", { count: listing.unreadable, folder: listing.folder }))
       }
       if (told.length) setNotice(told.join(" "))
       for (const copy of listing.copies) {
@@ -67,7 +68,7 @@ export function useRecoveredEdits(workspace: Workspace, copies: Pick<ReturnType<
         })
       }
     }
-    load().catch((cause) => setNotice(`MDWN could not look for recovery copies: ${displayErrorMessage(cause)}.`))
+    load().catch((cause) => setNotice(t("MDWN could not look for recovery copies: {why}.", { why: displayErrorMessage(cause) })))
   }, [])
 
   // Of the document in front, or in its place: neither once another one is.
@@ -99,11 +100,11 @@ export function useRecoveredEdits(workspace: Workspace, copies: Pick<ReturnType<
     const open = () => latest.current.documentsRef.current.find((document) => document.path === path)
     // One whose file is gone is in the window alone, edited or not.
     const isHeldHere = () => open()?.dirty || latest.current.isGone(path)
-    const editedSince = () => setRefusal("The open document holds text that is not on disk. Save or close it, then restore.")
+    const editedSince = () => setRefusal(t("The open document holds text that is not on disk. Save or close it, then restore."))
     if (!inItsFolder()) {
       await latest.current.openRecentFolder(copy.workspace)
       if (!inItsFolder()) {
-        setRefusal(`The folder “${shortenName(pathName(copy.workspace))}” was not opened. Compare shows the text, to copy from.`)
+        setRefusal(t("The folder “{name}” was not opened. Compare shows the text, to copy from.", { name: shortenName(pathName(copy.workspace)) }))
         return
       }
     }
@@ -155,10 +156,10 @@ export function useRecoveredEdits(workspace: Workspace, copies: Pick<ReturnType<
   const relative = first && relativePathSegments(first.workspace, first.path)?.join("/")
   const comparison: ComparedPair | null = first && original ? {
     left: {
-      label: original.readable ? "On disk now" : original.missing ? "No longer on disk" : "On disk now (cannot be read)",
+      label: original.readable ? t("On disk now") : original.missing ? t("No longer on disk") : t("On disk now (cannot be read)"),
       content: original.content, path: first.path,
     },
-    right: { label: "Recovered edit", content: first.content, path: first.path, otherVersion: true },
+    right: { label: t("Recovered edit"), content: first.content, path: first.path, otherVersion: true },
   } : null
   return {
     offer: first ? {

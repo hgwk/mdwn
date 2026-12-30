@@ -6,6 +6,7 @@ import { codeLines } from "@/editor/code-lines"
 import { type DocumentLocation, documentLocation, imageSource } from "@/editor/document-location"
 import { linkTarget, referencesOf } from "@/editor/link-references"
 import { wordsOf } from "@/editor/plain-text"
+import { t } from "@/lib/i18n"
 
 /** The blocks of a document drawn as what they are - a rule as a rule, a quote
     with its bar, a list with its bullets, code on its own ground, a picture as
@@ -74,7 +75,7 @@ class Picture extends WidgetType {
 function missingPicture(alt: string) {
   const missing = document.createElement("span")
   missing.className = "cm-md-image-missing"
-  missing.textContent = alt ? `Image: ${alt}` : "Image"
+  missing.textContent = alt ? t("Image: {description}", { description: alt }) : t("Image")
   return missing
 }
 

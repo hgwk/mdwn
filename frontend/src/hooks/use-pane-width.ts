@@ -10,7 +10,8 @@ export interface PaneWidthRange {
 interface PaneWidthOptions {
   storageKey: string
   range: PaneWidthRange
-  defaultWidth: number
+  /** Asked for while the reader has not chosen one. */
+  defaultWidth: () => number
   /** Which edge of the window the pane is against. A pane on the start edge
       grows as the pointer moves away from it and one on the end edge grows as
       the pointer moves back, which is the only thing the two differ by. */
@@ -21,6 +22,8 @@ export interface PaneWidth {
   width: number
   beginResize: (event: React.PointerEvent) => void
   adjust: (delta: number) => void
+  /** Back to the width it has when the reader has chosen none. */
+  reset: () => void
 }
 
 /**
@@ -42,7 +45,7 @@ export function usePaneWidth({ storageKey, range, defaultWidth, edge }: PaneWidt
 
   const [width, setWidth] = useState(() => {
     const stored = Number(localStorage.getItem(storageKey))
-    return Number.isFinite(stored) && stored > 0 ? clamp(stored) : defaultWidth
+    return Number.isFinite(stored) && stored > 0 ? clamp(stored) : clamp(defaultWidth())
   })
 
   const setAndStore = useCallback((nextWidth: number) => {
@@ -72,7 +75,8 @@ export function usePaneWidth({ storageKey, range, defaultWidth, edge }: PaneWidt
       window.removeEventListener("pointercancel", release)
     }
     const stop = (upEvent: PointerEvent) => {
-      setAndStore(widthAt(upEvent.clientX))
+      // A press that moved nothing chose no width.
+      if (upEvent.clientX !== startX) setAndStore(widthAt(upEvent.clientX))
       release()
     }
     window.addEventListener("pointermove", move)
@@ -80,5 +84,10 @@ export function usePaneWidth({ storageKey, range, defaultWidth, edge }: PaneWidt
     window.addEventListener("pointercancel", release)
   }, [clamp, edge, setAndStore, width])
 
-  return { width, beginResize, adjust: (delta: number) => setAndStore(width + delta) }
+  const reset = () => {
+    localStorage.removeItem(storageKey)
+    setWidth(clamp(defaultWidth()))
+  }
+
+  return { width, beginResize, adjust: (delta: number) => setAndStore(width + delta), reset }
 }
